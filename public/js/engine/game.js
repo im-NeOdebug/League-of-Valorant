@@ -1408,15 +1408,21 @@ export class GameEngine {
       }
 
       // Close-range melee strike (Steve Diamond Sword, Freddy Claw, Mario Bare Fist)
-      const meleeRange = mode === 'sword' ? 5.6 : 4.8;
-      const meleeCol = mode === 'sword' ? 0x22d3ee : mode === 'claw' ? 0xf59e0b : 0xef4444;
+      const isFreddyQ = mode === 'claw' && (unit.freddyQUntil || 0) > this.time;
+      const meleeRange = mode === 'sword' ? 5.6 : isFreddyQ ? (unit.freddyQRange || 6.2) : 4.8;
+      const meleeCol = mode === 'sword' ? 0x22d3ee : isFreddyQ ? 0xdc2626 : mode === 'claw' ? 0xf59e0b : 0xef4444;
       const meleeElem = mode === 'sword' ? 'ice' : mode === 'claw' ? 'shadow' : 'fire';
       if (this.abilities?.vfx) {
-        this.abilities.vfx.spawnMeleeSlash(unit.pos, unit.yaw + Math.PI, meleeElem, meleeCol, meleeRange * 0.65);
+        if (isFreddyQ) {
+          this.abilities.vfx.spawnRedTripleClawSlash(unit.pos, unit.yaw, meleeRange);
+        } else {
+          this.abilities.vfx.spawnMeleeSlash(unit.pos, unit.yaw + Math.PI, meleeElem, meleeCol, meleeRange * 0.65);
+        }
       }
 
       // Boosted melee strike so Steve, Freddy & Mario hit hard once they close in!
-      const rawDmg = 56 + (unit.stats?.ad || 65) * 1.15 + (unit.stats?.ap || 0) * 0.45;
+      const rawDmg = 56 + (unit.stats?.ad || 65) * 1.15 + (unit.stats?.ap || 0) * 0.45 + (isFreddyQ ? (unit.freddyQBonusDmg || 55) : 0);
+      const hits = [];
       let bestHit = null;
       let bestDist = meleeRange;
       for (const tgt of this.getEnemyTargets(unit.team)) {
@@ -1425,19 +1431,30 @@ export class GameEngine {
         const dx = tgt.pos.x - unit.pos.x;
         const dz = tgt.pos.z - unit.pos.z;
         const dist = Math.hypot(dx, dz) - (tgt.hitRadius || tgt.radius || 0.75);
-        if (dist > bestDist) continue;
+        if (dist > meleeRange) continue;
         const dot = (dx * baseDir.x + dz * baseDir.z) / (Math.hypot(dx, dz) || 1);
-        if (dot > 0.25 || dist < 1.8) {
-          bestDist = dist;
-          bestHit = tgt;
+        if (dot > (isFreddyQ ? 0.1 : 0.25) || dist < (isFreddyQ ? 2.2 : 1.8)) {
+          if (isFreddyQ) hits.push(tgt);
+          if (dist < bestDist) {
+            bestDist = dist;
+            bestHit = tgt;
+          }
         }
       }
-      if (bestHit) {
-        const res = applyDamage(unit, bestHit, rawDmg, 'physical', { canCrit: true, isBasicAttack: true });
-        this.onUnitDamaged(unit, bestHit, res.dealt, res.crit, res.killed);
-        if (unit.isLocalPlayer && bestHit.isChampion && !bestHit.isBot && this.network?.roomId) {
-          this.network.send({ type: 'damage_event', targetId: bestHit.id, rawDmg, dmgType: 'physical', isBasic: true });
+      const targetsToHit = isFreddyQ ? hits : (bestHit ? [bestHit] : []);
+      for (const tgt of targetsToHit) {
+        const res = applyDamage(unit, tgt, rawDmg, 'physical', { canCrit: true, isBasicAttack: true });
+        this.onUnitDamaged(unit, tgt, res.dealt, res.crit, res.killed);
+        if (isFreddyQ) {
+          this.abilities._applyCC(unit, tgt, 'slow', unit.freddyQSlowDur || 2.0);
+          tgt.freddyScratchUntil = this.time + 1.1;
         }
+        if (unit.isLocalPlayer && tgt.isChampion && !tgt.isBot && this.network?.roomId) {
+          this.network.send({ type: 'damage_event', targetId: tgt.id, rawDmg, dmgType: 'physical', isBasic: true });
+        }
+      }
+      if (mode === 'claw' && (unit.freddyXUntil || 0) > this.time && (targetsToHit.length > 0)) {
+        this.abilities.consumeFreddyX(unit, targetsToHit[0]);
       }
       return;
     }
@@ -3037,6 +3054,7 @@ export class GameEngine {
     };
     setFx('fx-blind', isBlinded);
     setFx('fx-nearsight', isNearsighted);
+    setFx('fx-freddy-scratch', p.alive && (p.freddyScratchUntil || 0) > now);
     setFx('fx-concuss', (p.concussUntil || 0) > now);
     setFx('fx-stasis', p.stasis);
     setFx('fx-damage', p.alive && now - (p.lastCombatTime || -99) < 0.25 && p.hp < p.maxHp * 0.45);

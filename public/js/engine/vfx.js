@@ -1801,48 +1801,74 @@ export class ElementalVFX {
     }
   }
 
+  spawnBlackShockwave(x, z, radius = 22) {
+    const grp = new THREE.Group();
+    grp.position.set(x, 0.16, z);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.82, 1.0, 48),
+      new THREE.MeshBasicMaterial({ color: 0x050508, transparent: true, opacity: 0.94, side: THREE.DoubleSide, depthWrite: false })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.scale.setScalar(radius * 0.18);
+    const wall = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.0, 1.0, 2.8, 36, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0x09090f, transparent: true, opacity: 0.52, side: THREE.DoubleSide, depthWrite: false })
+    );
+    wall.position.y = 1.4;
+    wall.scale.set(radius * 0.18, 1, radius * 0.18);
+    grp.add(ring, wall);
+    this.scene.add(grp);
+    this.effects.push({ mesh: grp, age: 0, duration: 0.85, expand: 4.8 });
+  }
+
+  spawnRedTripleClawSlash(pos, yaw, range = 6.2) {
+    return this.spawnWhiteTripleClawSlash(pos, yaw, range);
+  }
+
   spawnWhiteTripleClawSlash(pos, yaw, range = 9.0) {
     const grp = new THREE.Group();
     const ux = -Math.sin(yaw);
     const uz = -Math.cos(yaw);
-    grp.position.set(pos.x + ux * 1.4, pos.y + 1.15, pos.z + uz * 1.4);
+    grp.position.set(pos.x + ux * 1.35, pos.y + 1.25, pos.z + uz * 1.35);
     grp.rotation.y = yaw;
 
-    // 3 crisp parallel white claw slash marks slicing diagonally forward
+    // 3 jagged crimson-red claw slashes with dripping blood streaks
+    const clawShape = new THREE.Shape();
+    const len = Math.max(2.6, range * 0.65);
+    clawShape.moveTo(-len * 0.48, -0.04);
+    clawShape.lineTo(-len * 0.22, 0.12);
+    clawShape.lineTo(-len * 0.08, 0.08);
+    clawShape.lineTo(len * 0.12, 0.16);
+    clawShape.lineTo(len * 0.34, 0.10);
+    clawShape.lineTo(len * 0.52, 0.0);
+    clawShape.lineTo(len * 0.30, -0.09);
+    clawShape.lineTo(len * 0.06, -0.14);
+    clawShape.lineTo(-len * 0.18, -0.07);
+    clawShape.lineTo(-len * 0.48, -0.04);
+    const slashGeo = new THREE.ShapeGeometry(clawShape);
+    const slashCols = [0x991b1b, 0xdc2626, 0xb91c1c];
+
     for (let i = -1; i <= 1; i++) {
-      const arcGeo = new THREE.RingGeometry(Math.max(1.2, range * 0.24), Math.max(1.65, range * 0.34), 22, 1, -Math.PI * 0.36, Math.PI * 0.72);
-      const slash = new THREE.Mesh(
-        arcGeo,
-        new THREE.MeshBasicMaterial({
-          color: 0xffffff,
-          transparent: true,
-          opacity: 0.96,
-          side: THREE.DoubleSide,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-        })
-      );
-      slash.rotation.x = -Math.PI * 0.5;
-      slash.rotation.z = -Math.PI * 0.5;
-      slash.position.set(i * 0.42, i * 0.24, -range * 0.22);
-      slash.rotation.y = 0.26;
+      const mat = new THREE.MeshBasicMaterial({
+        color: slashCols[i + 1],
+        transparent: true,
+        opacity: 0.96,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const slash = new THREE.Mesh(slashGeo, mat);
+      slash.position.set(i * 0.42, i * 0.34, -range * 0.28);
+      slash.rotation.y = Math.PI * 0.18;
+      slash.rotation.z = 0.64;
       grp.add(slash);
 
-      // Sharp glowing white streak core for each claw mark
-      const streak = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.18, range * 0.72),
-        new THREE.MeshBasicMaterial({
-          color: 0xffffff,
-          transparent: true,
-          opacity: 0.92,
-          side: THREE.DoubleSide,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-        })
+      // Vertical blood drip streaks hanging from the lower edge
+      const drip = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.11, 0.85 + (i + 1) * 0.22),
+        mat
       );
-      streak.rotation.x = -Math.PI / 2;
-      streak.position.set(i * 0.46, i * 0.16, -range * 0.42);
-      grp.add(streak);
+      drip.position.set(i * 0.42 - 0.55, i * 0.34 - 0.55, -range * 0.28);
+      grp.add(drip);
     }
 
     this.scene.add(grp);

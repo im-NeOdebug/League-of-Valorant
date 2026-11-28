@@ -1018,3 +1018,11 @@ input, select { user-select: text; font-family: inherit; }
   font-weight: 700;
   color: #f8fafc;
 }
+
+#fx-freddy-scratch {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 1000' preserveAspectRatio='none'%3E%3Cpath d='M810 110 L720 190 L630 280 L535 375 L440 465 L345 555 L250 650 L165 735 L195 720 L195 820 L215 715 L315 620 L410 530 L510 435 L605 340 L705 240 L795 145 Z' fill='%23b91c1c'/%3E%3Cpath d='M895 100 L790 215 L690 320 L585 425 L480 530 L380 630 L275 735 L235 795 L295 745 L405 645 L510 540 L620 430 L725 320 L830 205 L910 115 Z' fill='%23dc2626'/%3E%3Cpath d='M875 215 L780 325 L685 430 L585 535 L485 635 L485 835 L505 835 L505 645 L540 610 L635 510 L650 635 L668 635 L668 485 L755 390 L845 280 L890 225 Z' fill='%23991b1b'/%3E%3C/svg%3E");
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  box-shadow: inset 0 0 110px 28px rgba(185, 28, 28, 0.55);
+  transition: opacity 0.14s ease-out;
+}

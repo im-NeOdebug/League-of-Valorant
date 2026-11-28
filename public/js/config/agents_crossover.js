@@ -91,13 +91,13 @@ export const AGENTS_CROSSOVER = [
     abilities: {
       C: {
         name: 'Cúp Điện (Power Outage)', icon: '💡', cd: [14, 13, 12, 11, 10], mana: [50, 50, 50, 50, 50], maxRank: 5,
-        desc: 'Ngắt điện gây 75–175 (+65% AP) ST Phép, Mù (Nearsight) địch 3.0s và tăng +25% Tốc chạy.',
-        kind: 'nearsight', params: { range: 0, width: 11.0, dmg: 75, dmgPerRank: 25, apRatio: 0.65, duration: 3.0, msBoost: 0.25, color: 0x1e293b },
+        desc: 'Phát sóng xung kích đen 22m gây 75–175 (+65% AP) ST Phép, Mù địch 3.0s và tăng +25% Tốc chạy.',
+        kind: 'nearsight', params: { range: 0, width: 22.0, blackShockwave: true, dmg: 75, dmgPerRank: 25, apRatio: 0.65, duration: 3.0, msBoost: 0.25, color: 0x050508 },
       },
       Q: {
         name: 'Vết Cào 87 (Triple Claw)', icon: '🐾', cd: [11, 10, 9, 8, 7], mana: [45, 50, 55, 60, 65], maxRank: 5,
-        desc: 'Cào trước mặt gây 110–250 (+110% AD) ST Vật lý và Làm chậm 50% trong 2.0s.',
-        kind: 'line_cc', params: { range: 11, width: 4.5, dmg: 110, dmgPerRank: 35, adRatio: 1.1, cc: 'slow', ccDur: 2.0, dmgType: 'physical', tripleClaw: true, color: 0xffffff },
+        desc: 'Cường hóa vuốt trong 5s: đòn đánh thường gây thêm 55–155 (+45% AD) ST Vật lý trong phạm vi, Làm chậm 50% trong 2.0s và cào màn hình địch.',
+        kind: 'freddy_q_buff', params: { duration: 5.0, range: 6.2, dmg: 55, dmgPerRank: 25, adRatio: 0.45, cc: 'slow', ccDur: 2.0, dmgType: 'physical', color: 0xdc2626 },
       },
       E: {
         name: 'Vồ Jumpscare', icon: '⚡', cd: [13, 12, 11, 10, 9], mana: [45, 45, 45, 45, 45], maxRank: 5,
@@ -106,8 +106,8 @@ export const AGENTS_CROSSOVER = [
       },
       X: {
         name: 'Đêm Kinh Hoàng (Showtime Jumpscare)', icon: '🎩', cd: [80, 68, 56], mana: [100, 100, 100], maxRank: 3,
-        desc: 'Tàng hình 2.5s rồi nhảy vồ gây 250–450 (+140% AD) ST Vật lý và Choáng 2.0s.',
-        kind: 'buff', params: { stealth: true, msBoost: 0.45, asBoost: 0.40, auraDmg: 125, auraRadius: 7.0, shield: 220, duration: 4.5, color: 0xf59e0b },
+        desc: 'Phát sóng xung kích đen 40m gây Mù địch 3.5s và cường hóa trong 30s (+45% Tốc chạy, +40% Tốc đánh, 220 Lá chắn). Đòn vồ tiếp theo gây 250–450 (+140% AD) ST Vật lý và Choáng 2.0s.',
+        kind: 'freddy_ult', params: { radius: 40.0, duration: 30.0, blindDur: 3.5, msBoost: 0.45, asBoost: 0.40, shield: 220, dmg: 250, dmgPerRank: 100, adRatio: 1.4, cc: 'stun', ccDur: 2.0, color: 0x050508 },
       },
     },
   },

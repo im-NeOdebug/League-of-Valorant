@@ -565,7 +565,7 @@ export class AbilitySystem {
         unit.lichBaneUntil = now + 6.0;
       }
 
-      if (ab.kind === 'chamber_ult' || ab.kind === 'chamber_q' || ab.kind === 'sova_ult' || ab.kind === 'neon_sprint' || ab.kind === 'jett_ult') {
+      if (ab.kind === 'chamber_ult' || ab.kind === 'chamber_q' || ab.kind === 'sova_ult' || ab.kind === 'neon_sprint' || ab.kind === 'jett_ult' || ab.kind === 'freddy_ult') {
         if (ab.kind !== 'chamber_q') unit.cooldowns[slotKey] = 0;
       } else if (maxCharges > 1 && chObj) {
         chObj.cur = Math.max(0, chObj.cur - 1);
@@ -1300,7 +1300,11 @@ export class AbilitySystem {
         const rad = p.radius || p.width || 7.5;
         const detonateFlash = (lx, lz) => {
           soundEngine.playAbility('flash');
-          this._spawnRingVfx(lx, 0.8, lz, rad, color, 0.6, elem);
+          if (p.blackShockwave) {
+            this.vfx.spawnBlackShockwave(lx, lz, rad);
+          } else {
+            this._spawnRingVfx(lx, 0.8, lz, rad, color, 0.6, elem);
+          }
           this._hitEnemyUnitsInRadius(unit, lx, lz, rad, dmg, 'magic', {
             cc: isNear ? 'nearsight' : 'blind',
             ccDur: p.duration || 2.0,
@@ -1912,6 +1916,47 @@ export class AbilitySystem {
         break;
       }
 
+      case 'freddy_q_buff': {
+        soundEngine.playAbility('generic');
+        const dur = p.duration || 5.0;
+        unit.freddyQUntil = now + dur;
+        unit.freddyQBonusDmg = dmg;
+        unit.freddyQRange = p.range || 6.2;
+        unit.freddyQSlowDur = p.ccDur || 2.0;
+        this._spawnRingVfx(unit.pos.x, 0.25, unit.pos.z, 2.8, 0xdc2626, 0.45, 'shadow');
+        break;
+      }
+
+      case 'freddy_ult': {
+        soundEngine.playAbility('flash');
+        const rad = p.radius || 40.0;
+        const dur = p.duration || 30.0;
+        this.vfx.spawnBlackShockwave(unit.pos.x, unit.pos.z, rad);
+        for (const t of this.game.getEnemyTargets(unit.team)) {
+          if (!t.alive || (!t.isChampion && !t.isDummy)) continue;
+          if (Math.hypot(t.pos.x - unit.pos.x, t.pos.z - unit.pos.z) <= rad + (t.radius || 0.7)) {
+            this._applyCC(unit, t, 'nearsight', p.blindDur || 3.5);
+          }
+        }
+        unit.freddyXUntil = now + dur;
+        unit.freddyXDmg = dmg;
+        unit.freddyXStunDur = p.ccDur || 2.0;
+        unit.freddyXRank = effRank;
+        unit.skillStealthUntil = now + dur;
+        if (p.shield) {
+          unit.shield = (unit.shield || 0) + p.shield;
+          unit.shieldUntil = now + dur;
+        }
+        unit.buffs.push({
+          msBoost: p.msBoost || 0.45,
+          asBoost: p.asBoost || 0.40,
+          until: now + dur,
+          isFreddyX: true,
+        });
+        recalcStats(unit);
+        break;
+      }
+
       case 'heal_ally':
       case 'aoe_heal': {
         soundEngine.playAbility('heal');
@@ -2139,6 +2184,33 @@ export class AbilitySystem {
     return true;
   }
 
+  consumeFreddyX(unit, hitTarget) {
+    if (!unit || !(unit.freddyXUntil > 0)) return;
+    const now = this.game.time;
+    const dmg = unit.freddyXDmg || 250;
+    const stunDur = unit.freddyXStunDur || 2.0;
+    const rank = unit.freddyXRank || 1;
+    unit.freddyXUntil = 0;
+    unit.skillStealthUntil = 0;
+    if (Array.isArray(unit.buffs)) {
+      unit.buffs = unit.buffs.filter((b) => !b.isFreddyX);
+    }
+    if (hitTarget && hitTarget.alive) {
+      const res = applyDamage(unit, hitTarget, dmg, 'physical', {});
+      this.game.onUnitDamaged(unit, hitTarget, res.dealt, res.crit, res.killed);
+      this._applyCC(unit, hitTarget, 'stun', stunDur);
+      hitTarget.freddyScratchUntil = now + 1.2;
+      this.vfx.spawnRedTripleClawSlash(unit.pos, unit.yaw, 6.2);
+      soundEngine.playAbility('explosion');
+    }
+    const ab = unit.agent?.abilities?.X;
+    if (ab) {
+      const baseCd = ab.cd?.[Math.min((ab.cd?.length || 1) - 1, rank - 1)] || 80;
+      unit.cooldowns.X = now + calcCooldown(baseCd, unit);
+    }
+    recalcStats(unit);
+  }
+
   update(dt) {
     const now = this.game.time;
 
@@ -2147,6 +2219,9 @@ export class AbilitySystem {
       if (!ch.agent?.abilities) continue;
       if (ch.sovaUlt?.active && (now >= ch.sovaUlt.until || !ch.alive)) {
         this.endSovaUlt(ch, true);
+      }
+      if ((ch.freddyXUntil || 0) > 0 && (now >= ch.freddyXUntil || !ch.alive)) {
+        this.consumeFreddyX(ch, null);
       }
       this.ensureCharges(ch);
       for (const k of ['C', 'Q', 'E', 'X']) {
@@ -2261,6 +2336,9 @@ export class AbilitySystem {
             const res = applyDamage(u, e, d.dmg, d.dmgType, {});
             this.game.onUnitDamaged(u, e, res.dealt, res.crit, res.killed);
             if (d.cc) this._applyCC(u, e, d.cc, d.ccDur);
+            if ((u.freddyXUntil || 0) > now && u.agent?.id === 'freddy') {
+              this.consumeFreddyX(u, e);
+            }
           }
         }
       }

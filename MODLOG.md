@@ -368,3 +368,8 @@ Journal maintained under the `universal-modder` workflow (`mod-any-game` / `asse
 
 ### 2026-11-28 — Clean Concise Ability Descriptions
 - `public/js/config/agents_crossover.js`, `public/js/config/agents_marksman_mage_support.js`, `public/js/config/agents_tank_assassin.js`: Rewrote all champion ability `desc` strings to concisely state only the action/effect, damage, and debuffs/buffs with durations, removing redundant visual/flavor/range/internal-mechanic phrasing.
+
+### 2026-11-28 — Freddy Q Empowered Claw, C/X Black Shockwaves & X 30s Pounce
+- `public/js/config/agents_crossover.js`: Updated Freddy `C` (`width: 22.0`, `blackShockwave: true`), `Q` (`kind: 'freddy_q_buff'`, 5s claw empowerment + bonus physical AoE damage + slow + screen scratch), and `X` (`kind: 'freddy_ult'`, 40m black shockwave blind + 30s empowered pounce state with deferred cooldown).
+- `public/js/engine/vfx.js`, `public/index.html`, `public/css/styles.css`: Replaced `spawnWhiteTripleClawSlash` with 3 jagged crimson-red dripping claw slashes, added `spawnBlackShockwave()`, and added `#fx-freddy-scratch` 3-claw red screen scratch overlay.
+- `public/js/engine/abilities.js`, `public/js/engine/game.js`: Implemented `freddy_q_buff`, `freddy_ult`, `consumeFreddyX()`, melee AoE cleave + bonus damage during `freddyQUntil`, and `freddyScratchUntil` overlay trigger.
