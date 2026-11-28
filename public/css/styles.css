@@ -266,6 +266,10 @@ input, select { user-select: text; font-family: inherit; }
 #fx-tp-darkness.tp-lime {
   background: radial-gradient(circle at center, rgba(190,242,100,0) calc(var(--tp-open, 120%) - 18%), rgba(163,230,53,0.90) var(--tp-open, 120%), rgba(132,204,22,0.98) 100%);
 }
+#fx-tp-darkness.tp-gold-silver {
+  background: radial-gradient(circle at center, rgba(254,240,138,0) calc(var(--tp-open, 120%) - 24%), rgba(226,232,240,0.72) calc(var(--tp-open, 120%) - 8%), rgba(250,204,21,0.92) var(--tp-open, 120%), rgba(248,250,252,0.98) 100%);
+  box-shadow: inset 0 0 90px 26px rgba(250,204,21,0.68), inset 0 0 160px 55px rgba(226,232,240,0.52);
+}
 #fx-tp-darkness {
   transition: none;
   background: radial-gradient(circle at center, rgba(4,3,14,0) calc(var(--tp-open, 120%) - 18%), rgba(4,3,14,0.95) var(--tp-open, 120%), rgba(2,1,8,1) 100%);

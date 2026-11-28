@@ -431,6 +431,7 @@ export class AbilitySystem {
           tpDelay: existingAnchor.tpDelay,
           tpDarkness: !!existingAnchor.tpDarkness,
           tpGold,
+          tpTint: existingAnchor.tpTint || '',
           color: aColor,
           elem,
           shield,
@@ -754,6 +755,7 @@ export class AbilitySystem {
             tpDelay: p.tpDelay,
             tpDarkness: !!p.tpDarkness,
             tpGold: !!p.tpGold,
+            tpTint: p.tpTint || '',
             color,
             elem,
             shield: shieldAmt,
@@ -1081,11 +1083,12 @@ export class AbilitySystem {
       case 'waylay_q': {
         soundEngine.playAbility('dash');
         const isDouble = !!opts.rightClick;
-        const dist = isDouble ? (p.distDouble || 10) : (p.distSingle || 12);
+        const dist = isDouble ? (p.distDouble || 14) : (p.distSingle || 15);
         const dur = 0.24;
         const d3 = dir.clone().normalize();
         const launch3D = (vec, dLen) => {
           unit.dashingUntil = this.game.time + dur;
+          unit.dashing3D = vec.y > 0.08;
           unit.dashWindFxUntil = this.game.time + 0.5;
           this.activeDashes.push({
             unit, dirX: vec.x, dirY: vec.y, dirZ: vec.z,
@@ -1316,51 +1319,86 @@ export class AbilitySystem {
       }
 
       case 'line_cc': {
-        soundEngine.playAbility(p.tripleClaw ? 'generic' : 'explosion');
         const range = p.range || 24;
         const width = p.width || 5.0;
         const flatLen = Math.hypot(dir.x, dir.z) || 1;
         const ux = dir.x / flatLen;
         const uz = dir.z / flatLen;
-        if (p.tripleClaw) {
-          this.vfx.spawnWhiteTripleClawSlash(unit.pos, unit.yaw, range);
-        } else {
-          const endPos = new THREE.Vector3(unit.pos.x + ux * range, 1.0, unit.pos.z + uz * range);
-          this._spawnBeamVfx(new THREE.Vector3(unit.pos.x, 1.0, unit.pos.z), endPos, color, width * 0.32, 0.48, elem);
-          for (let k = 1; k <= 4; k++) {
-            const sx = unit.pos.x + ux * (range * (k / 4.2));
-            const sz = unit.pos.z + uz * (range * (k / 4.2));
-            this.vfx.spawnImpactBurst(sx, 0.2, sz, width * 0.65, elem, color, 0.45);
+        const ox = unit.pos.x;
+        const oz = unit.pos.z;
+
+        const executeLineCC = () => {
+          soundEngine.playAbility(p.tripleClaw ? 'generic' : 'explosion');
+          if (p.tripleClaw) {
+            this.vfx.spawnWhiteTripleClawSlash(unit.pos, unit.yaw, range);
+          } else {
+            const endPos = new THREE.Vector3(ox + ux * range, 1.0, oz + uz * range);
+            this._spawnBeamVfx(new THREE.Vector3(ox, 1.0, oz), endPos, color, width * 0.32, 0.48, elem);
+            for (let k = 1; k <= 4; k++) {
+              const sx = ox + ux * (range * (k / 4.2));
+              const sz = oz + uz * (range * (k / 4.2));
+              this.vfx.spawnImpactBurst(sx, 0.2, sz, width * 0.65, elem, color, 0.45);
+            }
           }
-        }
-        for (const t of this.game.getEnemyTargets(unit.team)) {
-          if (!t.alive) continue;
-          const vx = t.pos.x - unit.pos.x;
-          const vz = t.pos.z - unit.pos.z;
-          const proj = vx * ux + vz * uz;
-          if (proj >= 0 && proj <= range) {
-            const perp = Math.abs(vx * (-uz) + vz * ux);
-            if (perp <= width * 0.5 + (t.radius || 0.7)) {
-              const res = applyDamage(unit, t, dmg, p.dmgType || 'magic', {});
-              this.game.onUnitDamaged(unit, t, res.dealt, res.crit, res.killed);
-              if (p.cc) this._applyCC(unit, t, p.cc, p.ccDur || 2.0);
-              if (p.reveal && t.isChampion) t.revealedUntil = Math.max(t.revealedUntil || 0, now + 5.0);
-              if (p.knockback && t.isChampion) {
-                t.pos.x += ux * 5.0;
-                t.pos.z += uz * 5.0;
-                resolveCircleCollisions(t.pos, 0.75, this.walls);
+          const tNow = this.game.time;
+          for (const t of this.game.getEnemyTargets(unit.team)) {
+            if (!t.alive) continue;
+            const vx = t.pos.x - ox;
+            const vz = t.pos.z - oz;
+            const proj = vx * ux + vz * uz;
+            if (proj >= 0 && proj <= range) {
+              const perp = Math.abs(vx * (-uz) + vz * ux);
+              if (perp <= width * 0.5 + (t.radius || 0.7)) {
+                const res = applyDamage(unit, t, dmg, p.dmgType || 'magic', {});
+                this.game.onUnitDamaged(unit, t, res.dealt, res.crit, res.killed);
+                if (p.cc) this._applyCC(unit, t, p.cc, p.ccDur || 2.0);
+                if (p.reveal && t.isChampion) t.revealedUntil = Math.max(t.revealedUntil || 0, tNow + 5.0);
+                if (p.knockback && t.isChampion) {
+                  t.pos.x += ux * 5.0;
+                  t.pos.z += uz * 5.0;
+                  resolveCircleCollisions(t.pos, 0.75, this.walls);
+                }
               }
             }
           }
-        }
-        if (p.msBoost || p.selfBuffArmor || p.asBoost) {
-          unit.buffs.push({
-            msBoost: p.msBoost || 0,
-            armorBonus: p.selfBuffArmor || 0,
-            asBoost: p.asBoost || 0,
-            until: now + (p.duration || 4.0),
+          if (p.msBoost || p.selfBuffArmor || p.asBoost) {
+            unit.buffs.push({
+              msBoost: p.msBoost || 0,
+              armorBonus: p.selfBuffArmor || 0,
+              asBoost: p.asBoost || 0,
+              until: tNow + (p.duration || 4.0),
+            });
+            recalcStats(unit);
+          }
+        };
+
+        if (p.castDelay && p.castDelay > 0) {
+          soundEngine.playAbility('generic');
+          const warnGrp = new THREE.Group();
+          const planeGeo = new THREE.PlaneGeometry(width, range);
+          const warnFill = new THREE.Mesh(
+            planeGeo,
+            new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false })
+          );
+          warnFill.rotation.x = -Math.PI / 2;
+          const warnEdge = new THREE.LineSegments(
+            new THREE.EdgesGeometry(planeGeo),
+            new THREE.LineBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.92 })
+          );
+          warnEdge.rotation.x = -Math.PI / 2;
+          warnGrp.add(warnFill, warnEdge);
+          warnGrp.position.set(ox + ux * (range * 0.5), 0.14, oz + uz * (range * 0.5));
+          warnGrp.rotation.y = Math.atan2(ux, uz);
+          this.game.scene.add(warnGrp);
+          this.delayedCasts.push({
+            executeAt: now + p.castDelay,
+            onExecute: () => {
+              this._disposeObject(warnGrp);
+              if (unit.alive) executeLineCC();
+            },
           });
-          recalcStats(unit);
+        } else {
+          executeLineCC();
         }
         if (p.shieldSelf) {
           unit.shield = (unit.shield || 0) + p.shieldSelf + (p.shieldPerRank || 0) * (effRank - 1);
@@ -2166,12 +2204,17 @@ export class AbilitySystem {
       const u = d.unit;
       if (!u.alive || u.stunUntil > now) {
         u.dashingUntil = 0;
+        u.dashing3D = false;
         this.activeDashes.splice(i, 1);
         continue;
       }
       const stepDt = Math.min(dt, Math.max(0, d.duration - d.elapsed));
       d.elapsed += dt;
       u.pos.x += d.dirX * d.speed * stepDt;
+      if (d.is3D && d.dirY > 0.08) {
+        u.pos.y = Math.min(18, u.pos.y + d.dirY * d.speed * stepDt);
+        u.velY = 0;
+      }
       u.pos.z += d.dirZ * d.speed * stepDt;
       if (u.pos.y >= 3.2) {
         u.velY = Math.max(0, u.velY || 0);
@@ -2199,6 +2242,7 @@ export class AbilitySystem {
 
       if (d.elapsed >= d.duration) {
         u.dashingUntil = 0;
+        u.dashing3D = false;
         if (d.aoeOnEnd || d.dmg > 0) {
           this.vfx.spawnMeleeSlash(u.pos, u.yaw, d.elem, d.color, d.aoeOnEnd || 4.0);
           if (d.aoeOnEnd) {

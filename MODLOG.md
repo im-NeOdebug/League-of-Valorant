@@ -351,3 +351,8 @@ Journal maintained under the `universal-modder` workflow (`mod-any-game` / `asse
 
 ### 2026-11-28 — Fix Red Buff Broken Front Arms / Ground-Stuck Claws
 - `public/js/engine/entities.js`: Added a dedicated `c.type === 'red'` branch in `_animateMonster()` keeping `ArmL`/`ArmR`/`LegL`/`LegR` locked to `baseRot` (because `monster_red.glb` has the front claws baked into `LegL`/`LegR` while upper arms are in `ArmL`/`ArmR`) and animating the whole `modelRoot` with stomp/lunge/slam motion instead.
+
+### 2026-11-28 — Waylay E2 Gold-Silver Screen FX, Q 15m/14m 3D Dash, X 1s Warning Delay
+- `public/js/config/agents_tank_assassin.js`: Updated Waylay `Q` (`distSingle: 15`, `distDouble: 14`), `E` (`tpDarkness: true`, `tpTint: 'tp-gold-silver'`), and `X` (`castDelay: 1.0`).
+- `public/css/styles.css`, `public/js/engine/game.js`: Added `#fx-tp-darkness.tp-gold-silver` gold + silver recall vignette for Waylay E2 and skipped ground gravity clamp while `isDashing && c.dashing3D` so Waylay can dash upward into the sky.
+- `public/js/engine/abilities.js`: Applied `d.dirY` vertical movement in `activeDashes` for 3D dashes (`waylay_q`), and added `castDelay` + ground warning zone (`warnGrp`) to `line_cc` (`waylay` X).

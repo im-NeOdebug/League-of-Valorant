@@ -2472,7 +2472,9 @@ export class GameEngine {
       const floorY = this.abilities.isoDuel && (c === this.abilities.isoDuel.caster || c === this.abilities.isoDuel.target)
         ? 85.4
         : this._getSurfaceHeight(c.pos.x, c.pos.z, c.pos.y);
-      if (c.pos.y > floorY + 0.02 || c.velY > 0) {
+      if ((c.dashingUntil || 0) > now && c.dashing3D) {
+        c.velY = 0;
+      } else if (c.pos.y > floorY + 0.02 || c.velY > 0) {
         c.velY -= 21 * dt;
         // Jett Passive (Drift): hold Jump while airborne to slow-fall glide
         if (c.agent?.id === 'jett' && c.isLocalPlayer && c.pos.y > floorY + 0.15 && c.velY < 0 && this.keysDown.has(kb.jump)) {
@@ -3061,6 +3063,7 @@ export class GameEngine {
     if (tpEl) {
       tpEl.classList.toggle('tp-blue', p.tpDarknessTint === 'tp-blue');
       tpEl.classList.toggle('tp-lime', p.tpDarknessTint === 'tp-lime');
+      tpEl.classList.toggle('tp-gold-silver', p.tpDarknessTint === 'tp-gold-silver');
       if (p.alive && p.tpDarknessActive && (p.tpChannelUntil || 0) > now && p.tpDarknessDur > 0) {
         const prog = Math.max(0, Math.min(1, (now - p.tpDarknessStart) / p.tpDarknessDur));
         tpEl.style.setProperty('--tp-open', `${((1 - prog) * 115).toFixed(1)}%`);
