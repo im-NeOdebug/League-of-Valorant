@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LEAGUE OF VALORANT — RIFT: FIRST STRIKE</title>
+  <link rel="stylesheet" href="./css/styles.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three.module.min.js",
+      "three/addons/loaders/GLTFLoader.js": "./vendor/GLTFLoader.js",
+      "three/addons/utils/SkeletonUtils.js": "./vendor/SkeletonUtils.js",
+      "three/addons/utils/BufferGeometryUtils.js": "./vendor/BufferGeometryUtils.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <!-- ==================== SCREEN 1: MINIMAL HOME / LAUNCHER ==================== -->
+  <section id="screen-home" class="screen active">
+    <div class="home-bg-fx"></div>
+    <div class="home-minimal-shell">
+      <header class="home-header">
+        <h1 class="brand-title">LEAGUE OF <span>VALORANT</span></h1>
+        <div class="server-pill" id="home-server-info">Đang kết nối...</div>
+      </header>
+
+      <div class="home-minimal-card">
+        <input id="home-player-name" class="home-name-input" type="text" maxlength="18" placeholder="Tên người chơi" value="Duong404" />
+
+        <div class="home-primary-btns">
+          <button id="btn-mode-bot" class="btn-hex btn-gold large full">ĐẤU 5V5 VỚI MÁY</button>
+          <button id="btn-mode-practice" class="btn-hex btn-cyan large full">PHÒNG TẬP</button>
+          <button id="btn-mode-online" class="btn-hex btn-outline large full">TẠO PHÒNG ONLINE</button>
+        </div>
+
+        <div class="join-row home-join-compact">
+          <input id="home-room-code" type="text" maxlength="10" placeholder="Mã phòng Online..." />
+          <button id="btn-home-join" class="btn-hex btn-cyan">VÀO PHÒNG</button>
+        </div>
+      </div>
+
+      <div class="home-actions-bar">
+        <button id="btn-open-howto" class="btn-hex btn-outline small">Hướng dẫn</button>
+        <button id="btn-open-settings" class="btn-hex btn-outline small">Cài đặt</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SCREEN 2: AGENT SELECT & ONLINE LOBBY ==================== -->
+  <section id="screen-lobby" class="screen">
+    <header class="lobby-topbar">
+      <div class="lobby-title-wrap">
+        <span class="mini-brand">LEAGUE OF VALORANT</span>
+        <h2>CHỌN ĐẶC VỤ</h2>
+      </div>
+      <div class="lobby-mode-info" id="lobby-mode-label">5v5 CUSTOM · SUMMONER'S RIFT · 9 BOTS</div>
+      <div class="lobby-top-actions">
+        <button id="btn-lobby-howto" class="btn-hex btn-outline small">📖 Hướng dẫn</button>
+        <button id="btn-lobby-settings" class="btn-hex btn-outline small">⚙ Cài đặt</button>
+        <button id="btn-lobby-back" class="btn-hex btn-outline small">← TRANG CHỦ</button>
+      </div>
+    </header>
+
+    <div class="lobby-main">
+      <!-- Left: Online Room & Teams -->
+      <aside class="lobby-panel lobby-room-panel">
+        <div class="panel-header">
+          <span class="kicker">CHƠI CÙNG BẠN BÈ</span>
+          <h3>Phòng chờ trực tuyến</h3>
+        </div>
+
+        <div class="room-controls">
+          <div class="input-pair">
+            <div>
+              <label>Tên của bạn</label>
+              <input id="lobby-name-input" type="text" maxlength="18" value="Duong404" />
+            </div>
+            <div>
+              <label>Mã phòng</label>
+              <input id="lobby-room-input" type="text" maxlength="10" placeholder="VD: 9832C386" />
+            </div>
+          </div>
+          <div class="btn-grid-2">
+            <button id="btn-room-create" class="btn-hex btn-outline">TẠO PHÒNG</button>
+            <button id="btn-room-join" class="btn-hex btn-outline">VÀO PHÒNG</button>
+            <button id="btn-room-copy" class="btn-hex btn-outline">SAO CHÉP LỜI MỜI</button>
+            <button id="btn-room-switch" class="btn-hex btn-outline">ĐỔI ĐỘI</button>
+            <button id="btn-room-ready" class="btn-hex btn-gold">SẴN SÀNG</button>
+            <button id="btn-room-leave" class="btn-hex btn-danger">RỜI PHÒNG</button>
+          </div>
+          <div id="room-status-line" class="room-status-line">Chế độ Offline — sẵn sàng ghép 9 Bot</div>
+        </div>
+
+        <div class="teams-split">
+          <div class="team-column blue">
+            <div class="team-head"><span>Đội Xanh</span><span id="blue-count">1/5</span></div>
+            <div id="blue-slots" class="slots-list"></div>
+          </div>
+          <div class="team-column red">
+            <div class="team-head"><span>Đội Đỏ</span><span id="red-count">0/5</span></div>
+            <div id="red-slots" class="slots-list"></div>
+          </div>
+        </div>
+        <div class="room-hint" id="room-lan-hint">
+          Để chơi cùng bạn bè trên cùng mạng LAN/Wi-Fi hoặc link công khai, gửi Mã phòng hoặc sao chép lời mời.
+        </div>
+      </aside>
+
+      <!-- Center: 3D Rotating Champion Preview -->
+      <div class="lobby-preview-stage">
+        <canvas id="lobby-preview-canvas"></canvas>
+        <div class="preview-anim-bar" id="preview-anim-bar">
+          <button class="anim-btn active" data-anim="idle">Đứng</button>
+          <button class="anim-btn" data-anim="run">Chạy</button>
+          <button class="anim-btn" data-anim="jump">Nhảy</button>
+          <button class="anim-btn" data-anim="death">Hạ gục</button>
+        </div>
+        <div class="preview-caption">Kéo chuột để xoay mô hình 3D</div>
+      </div>
+
+      <!-- Right: Champion Skills, Weapon & Summoner Spells -->
+      <aside class="lobby-panel lobby-detail-panel">
+        <div class="agent-header-block">
+          <div class="agent-header-left">
+            <img id="detail-agent-avatar" class="detail-agent-avatar" src="./assets/avatars/jett.png" alt="JETT" />
+            <div>
+              <span id="detail-role-badge" class="role-badge">SÁT THỦ</span>
+              <span id="detail-origin-badge" class="origin-badge">Valorant</span>
+              <h1 id="detail-agent-name">JETT</h1>
+            </div>
+          </div>
+          <div class="base-stats-mini" id="detail-base-stats"></div>
+        </div>
+        <p id="detail-agent-bio" class="agent-bio"></p>
+
+        <div id="detail-skills-list" class="skills-detail-list"></div>
+
+        <div class="loadout-bottom-row">
+          <div class="default-gun-card">
+            <div class="kicker">VŨ KHÍ KHỞI ĐẦU</div>
+            <img id="lobby-weapon-img" class="lobby-gun-img" src="./assets/weapons/spectre.png" alt="SPECTRE" />
+            <div id="lobby-weapon-name" class="gun-name">SPECTRE</div>
+            <div id="lobby-weapon-sub" class="gun-sub">SMG · 30 viên · Mua Bucky / Judge / Phantom / Ares / Odin trong Cửa hàng [P]</div>
+          </div>
+          <div class="spells-picker">
+            <div class="kicker">PHÉP BỔ TRỢ [F] &amp; [G]</div>
+            <div class="spells-grid" id="lobby-spells-grid"></div>
+          </div>
+        </div>
+
+        <button id="btn-start-match" class="btn-hex btn-gold cta-start">VÀO TRẬN NGAY (5V5 SUMMONER'S RIFT)</button>
+      </aside>
+    </div>
+
+    <!-- Bottom: 5-Class 32-Champion Selector -->
+    <div class="lobby-roster-bar">
+      <div class="roster-toolbar">
+        <div class="roster-title">CHỌN ĐẶC VỤ CỦA BẠN <span id="roster-count-badge">32</span></div>
+        <div class="roster-filters">
+          <input id="roster-search" type="text" placeholder="Tìm kiếm đặc vụ / tướng..." />
+          <select id="roster-class-filter">
+            <option value="all">Tất cả 5 nhóm (32)</option>
+            <option value="tank">Chống chịu (7)</option>
+            <option value="marksman">Xạ thủ (7)</option>
+            <option value="support">Hỗ trợ (6)</option>
+            <option value="mage">Pháp sư (6)</option>
+            <option value="assassin">Sát thủ (6)</option>
+          </select>
+        </div>
+      </div>
+      <div id="roster-classes-grid" class="roster-classes-grid"></div>
+    </div>
+  </section>
+
+  <!-- ==================== SCREEN 2B: LOL-STYLE PRE-MATCH LOADING ==================== -->
+  <section id="screen-loading" class="screen">
+    <div class="lol-load-shell">
+      <div class="lol-load-header">
+        <div class="mini-brand">SUMMONER'S RIFT · RIFT: FIRST STRIKE</div>
+        <h2>ĐANG CHUẨN BỊ CHIẾN TRƯỜNG</h2>
+      </div>
+      <div class="lol-load-team-label blue">ĐỘI XANH</div>
+      <div id="loading-blue-row" class="lol-load-row"></div>
+      <div class="lol-load-center-bar">
+        <div class="lol-load-status-row">
+          <span id="loading-status">Đang đồng bộ bản đồ &amp; mô hình tướng 3D...</span>
+          <b id="loading-pct">0%</b>
+        </div>
+        <div class="lol-load-track"><div id="loading-bar-fill" class="lol-load-fill"></div></div>
+      </div>
+      <div id="loading-red-row" class="lol-load-row"></div>
+      <div class="lol-load-team-label red">ĐỘI ĐỎ</div>
+    </div>
+  </section>
+
+  <!-- ==================== SCREEN 3: IN-GAME FPS MOBA ==================== -->
+  <section id="screen-game" class="screen">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Screen Effect Overlays (Flash, Nearsight, Concuss, Scope, Stasis, Yoru Proximity, TP Darkness, Chamber TP Gold, Dash Wind) -->
+    <div id="fx-blind" class="screen-fx"></div>
+    <div id="fx-nearsight" class="screen-fx"></div>
+    <div id="fx-concuss" class="screen-fx"></div>
+    <div id="fx-damage" class="screen-fx"></div>
+    <div id="fx-stasis" class="screen-fx"></div>
+    <div id="fx-yoru-near" class="screen-fx"></div>
+    <div id="fx-tp-darkness" class="screen-fx"></div>
+    <div id="fx-chamber-tp" class="screen-fx"></div>
+    <div id="fx-dash-wind" class="screen-fx"></div>
+    <div id="fx-chamber-scope" class="screen-fx hidden">
+      <div class="scope-ring">
+        <div class="scope-line scope-h"></div>
+        <div class="scope-line scope-v"></div>
+        <div class="scope-tick scope-t1"></div>
+        <div class="scope-tick scope-t2"></div>
+        <div class="scope-tick scope-b1"></div>
+        <div class="scope-tick scope-b2"></div>
+        <div class="scope-dot"></div>
+        <div class="scope-label">TOUR DE FORCE</div>
+      </div>
+    </div>
+
+    <!-- Floating 3D->2D Overhead Bars & Damage Popups -->
+    <div id="world-ui-layer"></div>
+
+    <!-- Pointer Lock Prompt -->
+    <div id="pointer-lock-banner" class="pointer-lock-banner">
+      <div>NHẤP CHUỘT VÀO MÀN HÌNH ĐỂ KHÓA TÂM BẮN · NHẤN <b>[ESC]</b> ĐỂ MỞ MENU</div>
+    </div>
+    <div id="map-loading-pill" class="map-loading-pill hidden">Đang tải bản đồ Summoner's Rift 3D...</div>
+
+    <!-- Top-Left Compact Objective Timers (Clean HUD) -->
+    <div class="hud-top-left">
+      <div id="hud-obj-timers" class="hud-obj-timers"></div>
+    </div>
+
+    <!-- Top-Center Scoreboard & Announcements -->
+    <div class="hud-top-center">
+      <div class="match-score-pill">
+        <span class="score-blue" id="hud-blue-kills">0</span>
+        <span class="score-vs">vs</span>
+        <span class="score-red" id="hud-red-kills">0</span>
+        <div class="match-clock" id="hud-match-time">00:00</div>
+      </div>
+      <div id="hud-announcement" class="hud-announcement hidden">
+        <div class="ann-row">
+          <img id="ann-killer-img" class="ann-avatar hidden" alt="" />
+          <div class="ann-text-col">
+            <div class="ann-title" id="ann-title">CHIẾN CÔNG ĐẦU</div>
+            <div class="ann-sub" id="ann-sub"></div>
+          </div>
+          <img id="ann-victim-img" class="ann-avatar hidden" alt="" />
+        </div>
+      </div>
+      <div id="hud-iso-duel" class="hud-iso-duel hidden"></div>
+    </div>
+
+    <!-- Top-Right Room/FPS/Ping & Kill Feed -->
+    <div class="hud-top-right">
+      <div class="net-pill">
+        <span id="hud-mode-tag">TRẬN 5V5</span> · <span id="hud-fps">60 FPS</span>
+        <div id="hud-room-tag">PHÒNG OFFLINE / 10 NGƯỜI CHƠI / 0 ms</div>
+      </div>
+      <div id="hud-kill-feed" class="hud-kill-feed"></div>
+    </div>
+
+    <!-- Practice Tool Floating Bar -->
+    <div id="practice-toolbar" class="practice-toolbar hidden">
+      <div class="pt-title">PHÒNG TẬP</div>
+      <select id="pt-agent-select" title="Đổi tướng trực tiếp"></select>
+      <button data-pt="gold">+10.000 Vàng</button>
+      <button data-pt="level">+1 Cấp</button>
+      <button data-pt="cd">Hồi chiêu 0s: TẮT</button>
+      <button data-pt="heal">Hồi đầy Máu/Mana</button>
+      <button data-pt="dummy">Triệu hồi Bù nhìn</button>
+      <button data-pt="wave">Gọi đợt lính</button>
+    </div>
+
+    <!-- Center Crosshair + Brush Stealth + Recall + Death -->
+    <div id="crosshair-wrap" class="crosshair-wrap">
+      <div class="ch-line ch-top"></div>
+      <div class="ch-line ch-bottom"></div>
+      <div class="ch-line ch-left"></div>
+      <div class="ch-line ch-right"></div>
+      <div class="ch-dot"></div>
+      <div id="hitmarker" class="hitmarker"></div>
+      <div id="dmg-dir-arc" class="dmg-dir-arc hidden"></div>
+      <div id="hit-target-hp" class="hit-target-hp hidden">
+        <span id="hit-target-hp-name" class="hit-target-hp-name"></span>
+        <div class="hit-target-hp-bar"><div id="hit-target-hp-fill" class="hit-target-hp-fill"></div></div>
+        <span id="hit-target-hp-text" class="hit-target-hp-text"></span>
+      </div>
+    </div>
+
+    <div id="turret-aggro-warn" class="turret-aggro-warn hidden">⚠ TRỤ ĐANG NHẮM BẠN!</div>
+
+    <div id="brush-status-pill" class="brush-status-pill hidden">
+      <span id="brush-status-text">TÀNG HÌNH TRONG BỤI CỎ</span>
+    </div>
+
+    <div id="hud-buffs-bar" class="hud-buffs-bar"></div>
+
+    <div id="recall-bar-wrap" class="recall-bar-wrap hidden">
+      <div class="recall-label">ĐANG BIẾN VỀ BỆ ĐÁ CỔ... (<span id="recall-secs">6.0</span>s)</div>
+      <div class="recall-track"><div id="recall-fill" class="recall-fill"></div></div>
+    </div>
+
+    <div id="death-overlay" class="death-overlay hidden">
+      <div class="death-title">BẠN ĐÃ BỊ HẠ GỤC</div>
+      <div class="death-timer">Hồi sinh sau <span id="death-secs">10</span>s</div>
+      <div class="death-hint">Nhấn [P] để mở Cửa hàng mua súng hoặc trang bị trong lúc chờ</div>
+    </div>
+
+    <!-- Bottom-Left Chat Box -->
+    <div class="hud-chat-box" id="hud-chat-box">
+      <div class="chat-head">
+        <span>TRÒ CHUYỆN</span>
+        <span class="chat-hint">Enter: Gửi · Shift+Enter: All</span>
+      </div>
+      <div id="chat-messages" class="chat-messages"></div>
+      <div class="chat-input-row hidden" id="chat-input-row">
+        <span id="chat-channel-badge" class="chat-channel">[Team]</span>
+        <input id="chat-input" type="text" maxlength="140" placeholder="Nhập tin nhắn..." />
+      </div>
+    </div>
+
+    <!-- Bottom-Center Authentic LoL HUD -->
+    <div class="hud-bottom-center">
+      <!-- Combat Stats -->
+      <div class="hud-stats-panel">
+        <div class="stats-title">CHỈ SỐ CHIẾN ĐẤU</div>
+        <div class="stats-grid">
+          <div><span class="st-lbl">AD</span><span id="st-ad">60</span></div>
+          <div><span class="st-lbl">AP</span><span id="st-ap">0</span></div>
+          <div><span class="st-lbl">Tốc đánh</span><span id="st-as">0.70</span></div>
+          <div><span class="st-lbl">Chí mạng</span><span id="st-crit">0%</span></div>
+          <div><span class="st-lbl">Giáp</span><span id="st-arm">34</span></div>
+          <div><span class="st-lbl">Kháng phép</span><span id="st-mr">32</span></div>
+          <div><span class="st-lbl">Tốc chạy</span><span id="st-ms">340</span></div>
+          <div><span class="st-lbl">Điểm hồi</span><span id="st-ah">0</span></div>
+        </div>
+      </div>
+
+      <!-- Portrait + Skills + Bars -->
+      <div class="hud-center-core">
+        <div class="portrait-wrap">
+          <img id="hud-portrait" alt="Champion" />
+          <div class="level-badge" id="hud-level">1</div>
+          <div class="champ-name-tag" id="hud-champ-name">JETT</div>
+        </div>
+
+        <div class="center-controls-stack">
+          <div id="skill-points-banner" class="skill-points-banner hidden">
+            CÒN <span id="sp-count">1</span> ĐIỂM KỸ NĂNG · NHẤN [+] HOẶC CTRL+PHÍM
+          </div>
+          <div class="abilities-row">
+            <div class="passive-slot" id="hud-passive" title="">
+              <span class="ab-icon" id="hud-passive-icon">⚡</span>
+              <span class="ab-key">P</span>
+            </div>
+            <div id="hud-abilities-container" class="active-abilities-row"></div>
+            <div class="summoners-col">
+              <div class="spell-slot" id="hud-spell-f"><span class="sp-icon">✨</span><span class="sp-key" id="key-spell-f">F</span><div class="cd-mask"></div></div>
+              <div class="spell-slot" id="hud-spell-g"><span class="sp-icon">🔥</span><span class="sp-key" id="key-spell-g">G</span><div class="cd-mask"></div></div>
+            </div>
+            <div class="utility-col">
+              <div class="util-slot" id="hud-ward-slot" title="Phụ kiện Mắt Kiểm Soát [T]"><img id="hud-trinket-img" class="item-icon-img hud-trinket" src="./assets/items/stealth_ward.png" alt="Phụ kiện" /><small id="key-ward">T</small><div class="cd-mask"></div></div>
+              <div class="util-slot" id="hud-recall-slot" title="Biến về [B]"><span>🌀</span><small id="key-recall">B</small></div>
+            </div>
+          </div>
+
+          <div class="resource-bars">
+            <div class="bar-track hp-track">
+              <div id="hud-hp-fill" class="hp-fill"></div>
+              <div id="hud-shield-fill" class="shield-fill"></div>
+              <span id="hud-hp-text" class="bar-text">600 / 600</span>
+            </div>
+            <div class="bar-track mp-track">
+              <div id="hud-mp-fill" class="mp-fill"></div>
+              <span id="hud-mp-text" class="bar-text">300 / 300</span>
+            </div>
+            <div class="xp-track"><div id="hud-xp-fill" class="xp-fill"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 6 Item Slots + Gold + Shop Button -->
+      <div class="hud-items-panel">
+        <div id="hud-items-grid" class="hud-items-grid"></div>
+        <div class="hud-gold-row">
+          <button id="btn-hud-shop" class="btn-shop-mini">🛒 CỬA HÀNG [<span id="key-shop">P</span>]</button>
+          <span class="gold-amount">🪙 <b id="hud-gold">500</b></span>
+        </div>
+      </div>
+
+      <!-- Active Valorant Weapon Panel -->
+      <div class="hud-weapon-panel">
+        <div class="gun-kicker" id="hud-gun-type">SMG</div>
+        <img id="hud-gun-img" class="hud-gun-img" src="./assets/weapons/spectre.png" alt="SPECTRE" />
+        <div class="gun-title" id="hud-gun-name">SPECTRE</div>
+        <div class="gun-ammo"><span id="hud-ammo-cur">30</span> <small>/ <span id="hud-ammo-max">30</span></small></div>
+        <div id="hud-reload-hint" class="gun-sub">[R] Nạp đạn · Chuột trái Bắn</div>
+      </div>
+    </div>
+
+    <!-- Bottom-Right Team Portraits + Minimap -->
+    <div class="hud-bottom-right">
+      <div id="hud-team-bars" class="hud-team-bars"></div>
+      <div class="minimap-frame">
+        <canvas id="minimap-canvas" width="210" height="210"></canvas>
+      </div>
+    </div>
+
+    <!-- Ability Hover Tooltip -->
+    <div id="hud-tooltip" class="hud-tooltip hidden"></div>
+  </section>
+
+  <!-- ==================== MODALS ==================== -->
+  <!-- SHOP MODAL [P] — AUTHENTIC LOL HEXETCH SHOP -->
+  <div id="modal-shop" class="modal-backdrop hidden">
+    <div class="lol-shop-shell">
+      <!-- Left Pinned Quick-Buy Rail -->
+      <aside class="lol-shop-rail">
+        <div class="lol-rail-card">
+          <div class="lol-rail-pin">📌</div>
+          <div id="shop-rail-consumables" class="lol-rail-grid"></div>
+        </div>
+        <div class="lol-rail-card">
+          <div class="lol-rail-pin">📌</div>
+          <div id="shop-rail-boots" class="lol-rail-grid"></div>
+        </div>
+        <div class="lol-rail-card lol-rail-inv-card">
+          <div class="lol-rail-pin">📌</div>
+          <div class="lol-rail-inv-wrap">
+            <div id="shop-owned-slots" class="lol-inv-grid"></div>
+            <div id="shop-trinket-slot" class="lol-trinket-box"></div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main LoL Shop Window -->
+      <div class="lol-shop-window">
+        <header class="lol-shop-topbar">
+          <nav class="lol-shop-tabs" id="shop-tabs">
+            <button class="shop-tab lol-shop-tab" data-tab="recommended">KHUYÊN DÙNG</button>
+            <button class="shop-tab lol-shop-tab active" data-tab="all">TẤT CẢ</button>
+            <button class="shop-tab lol-shop-tab" data-tab="sets">BỘ TRANG BỊ</button>
+            <button class="shop-tab lol-shop-tab gun-tab" data-tab="guns">🔫 KHO SÚNG VALORANT</button>
+          </nav>
+          <div class="lol-topbar-right">
+            <span class="lol-builds-into-title">GHÉP THÀNH</span>
+            <button class="modal-close lol-close-btn" data-close="modal-shop">✕</button>
+          </div>
+        </header>
+
+        <div class="lol-shop-columns">
+          <!-- Center Catalog Column -->
+          <div class="lol-shop-catalog">
+            <div class="lol-search-row">
+              <span class="lol-search-icon">🔍</span>
+              <input id="shop-search" type="text" placeholder="Nhấp Để Tìm" autocomplete="off" />
+            </div>
+            <div class="lol-class-bar" id="shop-class-bar">
+              <button class="lol-class-btn active" data-role="all" title="Tất cả trang bị">▦</button>
+              <button class="lol-class-btn" data-role="recommended" title="Trang bị khuyên dùng cho tướng">★</button>
+              <button class="lol-class-btn" data-role="tank" title="Đấu sĩ / Chống chịu">🪓</button>
+              <button class="lol-class-btn" data-role="marksman" title="Xạ thủ">🏹</button>
+              <button class="lol-class-btn" data-role="assassin" title="Sát thủ">🗡</button>
+              <button class="lol-class-btn" data-role="mage" title="Pháp sư">📖</button>
+              <button class="lol-class-btn" data-role="support" title="Hỗ trợ">🛡</button>
+              <button id="btn-shop-sort" class="lol-sort-btn" title="Đổi chiều sắp xếp giá vàng">⇅</button>
+            </div>
+
+            <div class="lol-catalog-split">
+              <div class="lol-stat-rail" id="shop-stat-filters">
+                <button class="lol-stat-btn" data-stat="clear" title="Xóa bộ lọc chỉ số">☰✕</button>
+                <button class="lol-stat-btn" data-stat="ad" title="Sức mạnh Công kích (AD)">⚔</button>
+                <button class="lol-stat-btn" data-stat="crit" title="Tỉ lệ Chí mạng">💥</button>
+                <button class="lol-stat-btn" data-stat="as" title="Tốc độ Đánh">➶</button>
+                <button class="lol-stat-btn" data-stat="pen" title="Xuyên giáp / Sát lực">⌖</button>
+                <button class="lol-stat-btn" data-stat="ap" title="Sức mạnh Phép thuật (AP)">✦</button>
+                <button class="lol-stat-btn" data-stat="mana" title="Năng lượng & Hồi Năng lượng">💧</button>
+                <button class="lol-stat-btn" data-stat="mpen" title="Xuyên Kháng phép">✧</button>
+                <button class="lol-stat-btn" data-stat="hp" title="Máu & Hồi máu">♥</button>
+                <button class="lol-stat-btn" data-stat="armor" title="Giáp">⛨</button>
+                <button class="lol-stat-btn" data-stat="mr" title="Kháng phép">◈</button>
+                <button class="lol-stat-btn" data-stat="ah" title="Điểm hồi kỹ năng">⏳</button>
+                <button class="lol-stat-btn" data-stat="ms" title="Tốc độ di chuyển">🪽</button>
+              </div>
+              <div id="shop-grid" class="lol-shop-grid"></div>
+            </div>
+
+            <footer class="lol-shop-footer">
+              <div class="lol-footer-actions">
+                <button id="btn-shop-sell" class="lol-footer-btn" disabled>BÁN</button>
+                <button id="btn-shop-undo" class="lol-footer-btn">HOÀN TÁC</button>
+                <div class="lol-footer-gold">🪙 <span id="shop-gold-val">500</span></div>
+              </div>
+              <div id="shop-status-banner" class="lol-status-banner"></div>
+            </footer>
+          </div>
+
+          <!-- Right Inspector & Recipe Tree Column -->
+          <aside class="lol-shop-detail">
+            <div id="shop-builds-into" class="lol-builds-into"></div>
+            <div id="shop-recipe-tree" class="lol-recipe-tree"></div>
+            <button id="btn-shop-buy" class="lol-buy-btn">MUA VẬT PHẨM</button>
+            <div id="shop-inspect-content" class="lol-inspect-content"></div>
+          </aside>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB SCOREBOARD OVERLAY -->
+  <div id="modal-scoreboard" class="modal-backdrop hidden">
+    <div class="modal-box scoreboard-box">
+      <header class="modal-header">
+        <h3>BẢNG ĐIỂM TRẬN ĐẤU (5V5)</h3>
+        <span id="sb-timer">00:00</span>
+      </header>
+      <div id="scoreboard-content" class="scoreboard-content"></div>
+    </div>
+  </div>
+
+  <!-- HOW TO PLAY MODAL -->
+  <div id="modal-howto" class="modal-backdrop hidden">
+    <div class="modal-box howto-box">
+      <header class="modal-header">
+        <h3>📖 HƯỚNG DẪN CÁCH CHƠI — LEAGUE OF VALORANT</h3>
+        <button class="modal-close" data-close="modal-howto">✕</button>
+      </header>
+      <div class="howto-content">
+        <div class="howto-col">
+          <h4>1. Điều khiển &amp; Chiến đấu góc nhìn thứ 1</h4>
+          <ul>
+            <li><b>WASD + Space</b>: Di chuyển &amp; Nhảy như Valorant/FPS.</li>
+            <li><b>Chuột trái</b>: Bắn súng / Đánh thường. <b>Chuột phải</b>: Ngắm chuẩn / Kích hoạt phụ.</li>
+            <li><b>C / Q / E / X</b>: Sử dụng 4 chiêu thức đặc trưng của Đặc vụ Valorant hoặc Tướng Crossover.</li>
+            <li><b>F / G</b>: Phép bổ trợ Liên Minh (Tốc Biến, Thiêu Đốt, Trừng Phạt, Hồi Máu, Tăng Tốc, Dịch Chuyển, Lá Chắn).</li>
+            <li><b>R</b>: Nạp đạn · <b>P</b>: Mở Cửa hàng · <b>B</b>: Biến về · <b>T</b>: Cắm Mắt · <b>Tab</b>: Bảng điểm · <b>Enter</b>: Chat.</li>
+          </ul>
+          <h4>2. Hệ thống 6 Súng Valorant</h4>
+          <ul>
+            <li>Mọi tướng vào trận mặc định dùng <b>SPECTRE</b> (0 Vàng).</li>
+            <li>Mở Cửa hàng <b>[P]</b> → tab <b>KHO SÚNG VALORANT</b> để mua: <b>Spectre, Bucky, Judge, Phantom, Ares, Odin</b>.</li>
+            <li>Sát thương súng scale theo chỉ số <b>AD (Sức mạnh công kích)</b> và <b>Tốc độ đánh</b> của Liên Minh!</li>
+          </ul>
+        </div>
+        <div class="howto-col">
+          <h4>3. Luật Liên Minh Huyền Thoại 5v5</h4>
+          <ul>
+            <li><b>Đi đường &amp; Farm</b>: Kết liễu lính và quái rừng (Bùa Xanh, Bùa Đỏ, Rồng, Baron) để nhận Vàng &amp; Kinh nghiệm (Cấp 1–18).</li>
+            <li><b>Phá Trụ theo thứ tự</b>: Trụ Ngoài → Trụ Trong → Trụ Nhà Lính → Nhà Lính → 2 Trụ Nhà Chính → <b>Nhà Chính</b>.</li>
+            <li><b>Chỉ số chuẩn LMHT</b>: Giáp giảm ST Vật lý, Kháng phép giảm ST Phép, Xuyên giáp / Sát lực, Hút máu, Chí mạng, Điểm hồi kỹ năng.</li>
+            <li><b>Bụi cỏ Tàng hình</b>: Đứng trong bụi cỏ sẽ <b>tàng hình</b> với địch ở ngoài. Nếu <b>bắn hoặc tấn công</b>, bạn sẽ <b>BỊ LỘ VỊ TRÍ trong 3 giây</b>!</li>
+          </ul>
+          <h4>4. Chơi Online cùng bạn bè qua Mã Phòng</h4>
+          <ul>
+            <li>Chọn <b>5v5 Tùy Chọn Trực Tuyến</b> → nhấn <b>TẠO PHÒNG</b> để lấy Mã Phòng 8 ký tự (VD: <code>9832C386</code>).</li>
+            <li>Gửi Mã Phòng (hoặc link mời) cho bạn bè để họ nhập vào ô Mã phòng và nhấn <b>VÀO PHÒNG</b>.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS / KEYBINDS MODAL -->
+  <div id="modal-settings" class="modal-backdrop hidden">
+    <div class="modal-box settings-box">
+      <header class="modal-header">
+        <h3>⚙ CÀI ĐẶT &amp; CHỈNH PHÍM TẮT</h3>
+        <button class="modal-close" data-close="modal-settings">✕</button>
+      </header>
+      <div class="settings-body">
+        <div class="settings-col">
+          <h4>Đồ họa, Chuột &amp; Âm thanh</h4>
+          <label class="setting-row">
+            <span>Độ nhạy chuột (Sensitivity): <b id="val-sens">1.0</b></span>
+            <input id="set-sens" type="range" min="0.2" max="3.0" step="0.1" />
+          </label>
+          <label class="setting-row">
+            <span>Góc nhìn (FOV): <b id="val-fov">85</b>°</span>
+            <input id="set-fov" type="range" min="65" max="110" step="1" />
+          </label>
+          <label class="setting-row">
+            <span>Đồ họa (Chuẩn LMHT):</span>
+            <select id="set-graphics">
+              <option value="low">Thấp (Tối đa FPS)</option>
+              <option value="medium">Trung bình (Khuyên dùng - Chuẩn LMHT)</option>
+              <option value="high">Cao (Bóng đổ sắc nét)</option>
+            </select>
+          </label>
+          <label class="setting-row">
+            <span>Giới hạn FPS tối đa:</span>
+            <select id="set-fps">
+              <option value="60">60 FPS</option>
+              <option value="120">120 FPS</option>
+              <option value="144">144 FPS</option>
+              <option value="165">165 FPS</option>
+              <option value="240">240 FPS (Mặc định)</option>
+              <option value="0">Không giới hạn</option>
+            </select>
+          </label>
+          <label class="setting-row">
+            <span>Âm lượng tổng: <b id="val-vol">70%</b></span>
+            <input id="set-vol" type="range" min="0" max="1" step="0.05" />
+          </label>
+          <label class="setting-row">
+            <span>Màu tâm ngắm (Crosshair):</span>
+            <input id="set-ch-color" type="color" value="#00ffcc" />
+          </label>
+          <div class="settings-actions">
+            <button id="btn-reset-settings" class="btn-hex btn-outline">Khôi phục mặc định</button>
+            <button id="btn-resume-game" class="btn-hex btn-gold hidden">Tiếp tục chơi</button>
+            <button id="btn-quit-match" class="btn-hex btn-danger hidden">Thoát về Trang chủ</button>
+          </div>
+        </div>
+        <div class="settings-col">
+          <h4>Phím tắt điều khiển (Nhấp để đổi phím)</h4>
+          <div id="keybinds-list" class="keybinds-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- POST-MATCH VICTORY / DEFEAT MODAL -->
+  <div id="modal-endgame" class="modal-backdrop hidden">
+    <div class="modal-box endgame-box">
+      <h1 id="endgame-title">CHIẾN THẮNG</h1>
+      <p id="endgame-subtitle">Nhà chính đối phương đã bị phá hủy!</p>
+      <div id="endgame-stats" class="endgame-stats"></div>
+      <div class="endgame-actions">
+        <button id="btn-endgame-rematch" class="btn-hex btn-cyan large">CHƠI LẠI NGAY</button>
+        <button id="btn-endgame-home" class="btn-hex btn-gold large">QUAY LẠI TRANG CHỦ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast-banner" class="toast-banner hidden"></div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

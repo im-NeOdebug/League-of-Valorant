@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <title>JETT 3D PBR Preview</title>
+  <style>
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: radial-gradient(circle at 50% 35%, #16324f 0%, #07101c 70%); font-family: 'Segoe UI', sans-serif; color: #f0e6d2; }
+    canvas { display: block; width: 100%; height: 100%; }
+    .label { position: fixed; top: 18px; left: 24px; background: rgba(7,16,28,.85); border: 1px solid #c8aa6e; padding: 10px 16px; border-radius: 4px; }
+    .label h1 { margin: 0; font-size: 22px; letter-spacing: 2px; color: #f0e6d2; }
+    .label p { margin: 4px 0 0; font-size: 12px; color: #38bdf8; }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three.module.min.js",
+      "three/addons/loaders/GLTFLoader.js": "./vendor/GLTFLoader.js",
+      "three/addons/utils/SkeletonUtils.js": "./vendor/SkeletonUtils.js",
+      "three/addons/utils/BufferGeometryUtils.js": "./vendor/BufferGeometryUtils.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div class="label">
+    <h1>JETT — MÔ HÌNH 3D PBR MƯỢT</h1>
+    <p>MeshStandardMaterial · CapsuleGeometry · Rim Lighting · 5 Kunai Nổi</p>
+  </div>
+  <script type="module">
+    import * as THREE from 'three';
+    import { AGENT_MAP } from './js/config/agents.js';
+    import { createChampionMesh } from './js/engine/models.js';
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 50);
+    camera.position.set(0.85, 1.35, 3.15);
+    camera.lookAt(0, 1.08, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    document.body.appendChild(renderer.domElement);
+
+    const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x0f172a, 1.45);
+    const key = new THREE.DirectionalLight(0xfff7ed, 2.3);
+    key.position.set(2.8, 4.5, 3.5);
+    const rim = new THREE.DirectionalLight(0x38bdf8, 1.8);
+    rim.position.set(-3.2, 2.4, -2.5);
+    scene.add(hemi, key, rim);
+
+    const ped = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.05, 1.2, 0.14, 32),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35, metalness: 0.7 })
+    );
+    ped.position.y = -0.07;
+    scene.add(ped);
+
+    const jett = createChampionMesh(AGENT_MAP.jett, 'blue');
+    jett.rotation.y = 0.25;
+    scene.add(jett);
+
+    const jettSide = createChampionMesh(AGENT_MAP.jett, 'red');
+    jettSide.position.set(-1.35, 0, -0.4);
+    jettSide.rotation.y = -0.85;
+    scene.add(jettSide);
+
+    renderer.render(scene, camera);
+    window.__PREVIEW_READY = true;
+  </script>
+</body>
+</html>

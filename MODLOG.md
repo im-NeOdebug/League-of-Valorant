@@ -1,0 +1,353 @@
+# MODLOG — LEAGUE OF VALORANT (RIFT: FIRST STRIKE)
+
+Journal maintained under the `universal-modder` workflow (`mod-any-game` / `asset-pipeline` / `game-automation` / `publish-mod`).
+
+## Phase 6 — 25-Point Map, Loading Screen, Mechanics, Combat Scaling, HUD & LoL Item Passive Overhaul (2026-11-27)
+1. **Map Collision Seal, Boundary Walls, 2026 LoL Brushes & Outward Jungle Facing (`map_nav.js`, `map.js`, `entities.js`):**
+   - Flood-filled 651 enclosed Rift terrain cliff pockets, added 2m outer map seal (`|x|>=118 || |z|>=118`), raised raycast ceiling to `10m`, and set `FrontSide` on solid cliff meshes to eliminate see-through underside clipping.
+   - Added 10m invisible map perimeter walls + stone pillars (`bBound = 118.2`), clamped `resolveCircleCollisions`, updated `BRUSH_ZONES` to the 2026 LoL layout (`24` zones), centered Krugs (`±21, ±86`) & Wolves (`∓61, ±25`), and applied outward `homeYaw` across all 14 `JUNGLE_CAMP_DEFS`.
+   - Toned down Drake emissive glow (`envMapIntensity: 0.62`, `emissiveIntensity: 0.14`, `bossAura` opacity `0.10`).
+2. **LoL-Style Pre-Match 5v5 Loading Screen & FPS/Range Optimization (`index.html`, `styles.css`, `main.js`, `keybinds.js`, `game.js`, `entities.js`):**
+   - Added `#screen-loading` displaying both 5v5 rosters & live `0% -> 100%` load bar until Rift GLB + all match champion GLBs + shader compile complete.
+   - Added configurable `#set-fps` (`60 / 120 / 144 / 165 / 240 / 0`, defaulting to `240` FPS in `DEFAULT_SETTINGS`).
+   - Limited hero vision/render range to `80m` (`camera.far = 115`, `isUnitVisibleToTeam`, minion/camp/champion distance culling).
+3. **Adaptive/Dual Gun Scaling, Typed Damage Popups & LoL Items (`stats.js`, `items.js`, `game.js`, `abilities.js`, `hud_ui.js`, `shop_ui.js`):**
+   - Unified `stats.js` timestamps onto `_matchTime`, added Adaptive + dual AD/AP gun scaling, Blue Buff `+20%` CDR (`calcCooldown`), Red Buff single-instance `3s` `1% MaxHP/s` True Damage + `15%` Slow, and implemented passives for `randuin`, `frozen_heart`, `thornmail`, `spirit_visage`, `guardian_angel`, `rylai`, `liandry`, `lich_bane`, `deadmans`, `force_of_nature`, `jaksho`, and `shadowflame`.
+   - Upgraded `spawnDamagePopup` for typed colors (`#ef4444` Physical, `#a855f7` Magic, `#ffffff` True), smaller left-aligned `.dmg-popup-onhit` procs (`+34`, `+89`), and `20%` larger adaptive `Chí mạng!`.
+   - Added HTML5 Drag-and-Drop 6-slot item reordering (`swapItemSlots`) across `#shop-owned-slots` and `#hud-items-grid`.
+4. **Ability Equip-to-Cast, 2-Charge Radial Cooldowns & Two-Way Vision Isolation (`abilities.js`, `vfx.js`, `game.js`, `hud_ui.js`):**
+   - Non-teleport/non-speed/non-buff abilities equip onto the first-person rig (`equipped`, hiding gun) and cast on Left-Click (`Sova` Bow charges on Right-Click hold & releases from crosshair).
+   - Added 2-charge pools (`ensureCharges`) with top-right `#ab-charges-*` badge, clockwise `conic-gradient` radial cooldown (`.cd-mask.radial`), and `.no-charges` dimming across all Smokes, `Raze Q`, and `Omen C`.
+   - Enforced two-way sight isolation across opaque Smokes (`depthWrite: true`, `opacity: 0.97`, interior fog `0.38`) and Ability Walls (`_segIntersectsCircleXZ` / `_segIntersectsWallXZ`).
+5. **Agent Reworks, Minion/Turret Stats & Viewmodels (`agents_*.js`, `models.js`, `abilities.js`, `entities.js`, `game.js`):**
+   - Reduced teleport channel delays to `0.5s`; `Chamber E` set to `0.3s` with `#fx-chamber-tp` golden vignette & particle dissolve.
+   - `Raze`: `Q` 2 charges (`verticalLift: 8.45`, `+30%` height); `C` Boom Bot as shootable `250 HP` entity with `4m` `120°` floor cone visible only to Raze, `+15%` chase speed, `0.5s` / `1m` jump detonation (`1m` radius).
+   - `Sova`: `Owl Drone` damages each target once & applies `3s` see-through Minecraft-style Glowing outline (`createTargetGlowOutline`).
+   - `Neon`: `100` Energy (`Nội năng`), `0`-cost `C` twin `12m` parallel walls forward (`6s`), `E` sprint (`+40%` MS, `5/s` drain, gun hidden, Right-Click `13m` WASD-direction dash & pulls gun immediately), `X` Overdrive (refills Energy, activates `E`, swaps gun for lightning hands shooting continuous on-hit lasers).
+   - `Kirby`: basic attack nerfed to `15 + 2/lvl`, `-20%` orb speed (`35.2`) & AS (`2.08`), immune to non-Valorant ally buffs.
+   - `Steve` & `Freddy`: upright angled Diamond Sword pose + classic Minecraft chop swing; Freddy right-hand claw framed cleanly above minimap.
+   - Minions & Turrets: Melee `180+10/w` HP & `10+2/w` AD; Caster `120+7/w` & `15+2/w`; Cannon `300+30/w` & `30+3/w`; Super `4000+30/w` & `150+15/w`. Turrets `2500` base HP with pre-5:00 Tier-1 `+20%` HP (`3000`) / `+20%` DMG / `-15%` damage taken.
+6. **Follow-Up Fixes — Neon `20m` Twin Walls, Pit-Tucked Outward Jungle Camps & Sova Right-Side Bow / Left-Click / `Q` 2-Charge / `X` 3-Shot (`2026-11-27`):**
+   - Extended Neon `C` (`Fast Lane`) twin walls from `12m` to `20m` (`wallLen: 20, width: 20` in `agents_tank_assassin.js`).
+   - Recalibrated all 14 `JUNGLE_CAMP_DEFS` (`map.js`) + `drakeRune`/`baronRune` + `packOffsets` (`entities.js`) against `NAV_MASK_B64` (`clear2=True` on all 14 camps, Wolves centered at `(-63, 24)` / `(63, -24)` facing outward `homeYaw: 2.35 / -0.78`, Buffs/Raptors/Krugs/Gromp/Drake/Baron all facing cleanly out of pit openings).
+   - Updated Sova (`models.js`, `agents_marksman_mage_support.js`, `abilities.js`, `game.js`, `hud_ui.js`): moved Compound Bow to the right side (`0.22, -0.06, -0.38`), switched bow charge/release & shot controls to Left-Click, added `maxCharges: 2` on `Q` (`Shock Bolt`), and converted `X` (`Hunter's Fury`, `sova_ult`) to a 3-shot piercing 70m bow barrage (`3v -> 2v -> 1v -> CD`).
+   - Live verified (`http://127.0.0.1:8080/`, `0` console errors): Neon 20m walls (`step_12_shot_1.png`), Sova right-side bow + `Q` 2->1 charges (`step_16_shot_1.png`), and `X` 3-shot countdown returning cleanly to Spectre.
+7. **Sky, Jett 30m Q / Glide / 18m Over-Terrain E, Neon Energy Regen & Crit Starburst Icon (`2026-11-27`):**
+   - Removed all sky clouds (`cloudsGroup = null`) and replaced the sky dome with a `102m` player-following white (`0xf8fcff`) to light sky-blue (`0x87cefa`) gradient inside `camera.far = 115` (`map.js`).
+   - Updated Neon passive energy regeneration to `+2` every `3` seconds (`_neonRegenAcc`, `game.js`, `agents_tank_assassin.js`), retaining `20m` `C` twin walls and `5/s` `E` drain.
+   - Updated Jett (`agents_tank_assassin.js`, `abilities.js`, `game.js`): `Q` Updraft height `30m` (`height: 35.5` under `g=21`), Drift passive slows fall (`velY >= -2.2`) when holding `Space` mid-air, `E` Tailwind dashes `18m`, and airborne movement/dashing above `3.2m` flies cleanly over terrain cliffs.
+   - Replaced `" Chí mạng!"` text on crit popups with an inline SVG LoL-style orange-red-yellow crit starburst icon (`.crit-burst-icon`) immediately after the crit number (`hud_ui.js`, `styles.css`).
+   - Live verified (`http://127.0.0.1:8080/`, `0` console errors): cloudless white-to-sky-blue sky (`step_16_shot_1.png`), Jett 30m Updraft aerial view (`step_16_shot_3.png`), crit popup `"70"` + `.crit-burst-icon` SVG (`step_33_shot_1.png`), and Neon energy drain + `+2` every `3s` (`85 -> 87 / 100`, `final_step_50.png`).
+8. **Dark-Fantasy Map/Grass/River, New Sculpted Outer Turrets, Spiked Sharp-Crystal Nexus & Leading Crit Icon (`2026-11-27`):**
+   - Converted `C:\Users\Phu Le\Downloads\league_of_legends_red_towerturret.glb` (stripped studio lamp planes, rotated Z-up -> Y-up, scaled to `10.8m` grounded at `y = 0`, authored dark-fantasy Red & Blue PBR/emissive palettes) into `public/assets/models/turret_red.glb` and `public/assets/models/turret_blue.glb` (`ENT_ASSET_VER = 'v=7'`).
+   - Enhanced both Nexuses (`entities.js`) with 12 gothic dark-stone & bronze base spikes and a razor-sharp faceted inner core crystal with glowing facet edges (`EdgesGeometry` + `flatShading`).
+   - Re-styled stealth brush grass (`getFoliageTextures`, dark shadowed olive-sage reed blades) and river water (deep dark teal-emerald `MeshStandardMaterial` with overcast reflections) and lowered overall map tone/exposure (`0.90`, Rift albedo `0.72, 0.76, 0.73`, overcast slate-blue sky/mist) for a Dark-Fantasy atmosphere (`map.js`, `game.js`).
+   - Moved `.crit-burst-icon` SVG **before** the crit damage number (`[icon]69`, `hud_ui.js`, `styles.css`).
+   - Live verified (`http://127.0.0.1:8080/`, `0` console errors): HTTP 200 on `turret_blue.glb?v=7` / `turret_red.glb?v=7`, new turrets & spiked sharp-crystal Nexus (`step_14_shot_1.png`), and `<svg class="crit-burst-icon">...</svg>69` crit popup (`step_41_shot_1.png`, `final_step_45.png`).
+9. **Live Browser Re-Verification (`http://127.0.0.1:8080/`, 0 console/page errors):**
+   - Verified canvas click activation + `#set-fps` (`240`), Neon `C` twin 12m walls (`step_10_shot_1.png`), Neon `E` energy drain (`100 -> 85`) & WASD Right-Click dash restoring Spectre, Neon `X` Overdrive hands (`step_20_shot_1.png`), Raze `Q` `2->1->0` charges + radial CD (`step_24_shot_1.png`), Raze `C` Boom Bot deploy, Sova `E` Right-Click bow charge & fire, Steve upright Diamond Sword (`step_39_shot_1.png`), Freddy raised claw (`step_39_shot_2.png`), Shop Drag-and-Drop (`[0] <-> [1]`), and Dummy on-hit damage popups (`Nashor +34`, `Lich Bane +89`, Dummy HP `100% -> 96.16%`, `final_step_53.png`).
+
+---
+
+## Phase 5 — Full 27-Agent VALORANT Overhaul, Bespoke Bow & Tour De Force, Articulated 3D Pets, Delayed Teleports & Gliding Dashes, PBR FP Hands & Boss Glare Rebalance (2026-11-27)
+1. **Roster Update (Removed `cypher` & `vyse` -> 32 Champions):**
+   - Removed `cypher` and `vyse` from `agents.js`, `agents_marksman_mage_support.js`, `models.js` (`GLB_AVAILABLE_AGENTS`), `abilities.js`, `vfx.js`, and `index.html` (`32` champions: Chống chịu 7, Xạ thủ 7, Hỗ trợ 6, Pháp sư 6, Sát thủ 6).
+2. **MOBA-Balanced 27 Valorant Kits + Bespoke 1st-Person Ability Props (`agents_tank_assassin.js`, `agents_marksman_mage_support.js`, `models.js`, `game.js`):**
+   - Rebalanced all 27 Valorant agents for 5v5 MOBA combat based on the 30-Agent PDF & `@VALORANTvn` playlist notes so no kit lacks combat impact.
+   - Added bespoke first-person casting props & animations (`createFirstPersonAbilityProp`, `triggerFirstPersonAbilityAnim`).
+3. **Sova Compound Tech Bow (`models.js`, `game.js`):**
+   - Built `createSovaBowViewmodel()` & `setSovaBowDraw()` matching Sova's metallic silver/navy bow with glowing blue inner bevels, dual sight prongs, circular end-cams, bowstring draw/release animation, and gloved hands across `Q` (Shock Bolt), `E` (Recon Bolt), and `X` (Hunter's Fury).
+4. **Chamber Ultimate `[X]` — `Tour De Force` (`models.js`, `abilities.js`, `game.js`, `hud_ui.js`, `index.html`, `styles.css`):**
+   - Built `createTourDeForceViewmodel()` (gold/black/white sniper rifle) with **5 bullets**, Right-Click **Golden 3× Sniper Scope** (`#fx-chamber-scope` + `30°` zoom FOV + `0.42×` scoped sensitivity), slow field on champion hit (`spawnChamberSlowField`), and automatic return to primary gun + Ultimate cooldown after shot 5.
+5. **Articulated 3D Pets & Crosshair-First Pathing (`vfx.js`, `abilities.js`):**
+   - Added `createPetMesh()` for 12 distinct 3D pets (`boombot`, `skye_wolf`, `skye_hawk`, `skye_seeker`, `fade_prowler`, `gekko_wingman`, `gekko_dizzy`, `gekko_thrash`, `yoru_clone`, `sova_drone`, `tejo_drone`, `kj_alarmbot`) with animated wheels/legs/wings/rotors/tails.
+   - Fixed pet trajectory so all pets travel straight along player crosshair (`-sin(yaw), -cos(yaw)`), bounce/slide off map walls, and only lock onto enemies entering forward detection cone (`dot >= 0.45`, except Skye `X` global seek).
+6. **Multi-Pulse Ground Explosions & Detailed AoE Zones (`vfx.js`, `abilities.js`):**
+   - Upgraded `createElementalZone()` with crisp outer boundaries, pulsing danger rings, bubbling acid/lava/devices, and `spawnPulseDetonation()` per-tick shockwaves + Gekko `C` escalating finale blast.
+7. **Position-Changing Abilities, Fog Blind & Yoru `X` Proximity (`abilities.js`, `game.js`, `index.html`, `styles.css`):**
+   - Added **1.5s channel delay** on teleport/relocation skills (`Omen C/X`, `Veto C`, `Yoru E`, `Chamber E`, `Waylay E`, `Phoenix X` return) plus inward-closing radial darkness -> brightness unlock (`#fx-tp-darkness`, `--tp-open`) for Omen & Veto.
+   - Converted mobility dashes (`Jett E`, `Freddy E`, `Waylay Q`, `Raze Q`, `Neon E`, `Mario E`, `Doom Q`, `Kirby X`) into smooth multi-frame gliding physics (`activeDashes`) with 3D wind trails (`spawnDashWindTrail`) and `#fx-dash-wind`.
+   - Reworked Blind (`Mù`) & Nearsight (`Thu hẹp tầm nhìn`) to increase atmospheric `scene.fog.density` (`0.17`–`0.21`) + translucent peripheral haze instead of solid screen blackout.
+   - Added `#fx-yoru-near` pulsing blue screen-border warning when an enemy Yoru in `[X]` (`yoruUltUntil`) is within `3m`.
+   - Guarded `target.buffs` inside `_applyCC` (`abilities.js`) so slow/hinder/concuss hitting non-champion targets never throws `TypeError`.
+8. **Upgraded First-Person Gun-Holding Hands & Lobby GLB Caching (`models.js`, `main.js`, `lobby_ui.js`):**
+   - Replaced `buildTacticalFPHands()` with `createDetailedFPHands()` + `getTacticalHandPBRTextures()` (512×512 Canvas PBR leather/carbon-weave glove maps, ripstop sleeve textures tinted per agent, articulated fingerless/tucked thumb + fingers wrapped cleanly around every weapon grip with zero receiver clipping).
+   - Added Browser `Cache API` (`lov-models-cache-v1`, `v=7`) + startup `preloadCommonModels()`, and removed procedural dummy swap in Lobby (`noFallback: true`).
+9. **Toned Down Baron & Blue/Red Buffs (`entities.js`, `map.js`):**
+   - Reduced Baron neon purple glow (`0x281136`, `emissiveIntensity: 0.14`, albedo `×0.84`, `bossAura` opacity `0.12`) and softened Blue/Red Buffs (`emissiveIntensity: 0.16`, dimmed pit runes).
+10. **Verification Oracle (`http://127.0.0.1:8080/` live browser + visual inspection):**
+   - **Verified PASS (0 console/page errors):** Lobby `32` champions (no Cypher/Vyse, direct GLB preview), tucked PBR FP hands holding Spectre (`step_4_shot_1_fp_hands_v2.png`), Sova Compound Tech Bow (`step_6_shot_1_sova_bow_v2.png`), Sova Owl Drone straight down crosshair (`step_6_shot_2_sova_drone_v2.png`), Chamber Tour De Force + Golden 3× Scope (`step_17_shot_1_chamber_ult.png`, `step_17_shot_2_chamber_scope.png`), Gekko Wingman + Mosh Pit AoE, Raze Boom Bot, Omen 1.5s delayed TP + inward-closing darkness (`--tp-open: 17.7% -> 0`), and Jett `#fx-dash-wind` (`opacity: "1"`). Note: automated 5-shot mouse-click depletion on Tour De Force remained untested in the headless webview due to sandbox pointer-lock restrictions (`WrongDocumentError` guard caught safely).
+
+---
+
+## Phase 4 — WebGL Focus: Restored Ancient Fountain, 1.5× Brush Grass, DOOM Scale & Guns, Clearer Bullet Tracers, Always-On Crosshair, Persistent Map Cache, PvP Respawn Fix, Zero-Loss FPS Optimization & 23 HD Valorant Avatars (2026-11-26)
+1. **Restored Ancient Fountain ("Bệ Đá Cổ") & Map Polish (`public/js/engine/map.js`, `public/js/engine/abilities.js`):**
+   - Built complete sculpted Blue `(-112, +112)` & Red `(+112, -112)` Ancient Fountain sanctuaries facing each Nexus: deep octagonal stone foundation sealing base corners, raised stone deck with golden rim, 5-step grand staircase, animated healing pool & rune ring, 6 fluted rune-brazier sanctuary columns, and 11.5m Fountain Obelisk with spinning crystal & halo.
+   - Fixed `teleport` spell destination (`FOUNTAIN_POS[unit.team]`) and hid the floating Iso 1v1 Arena cylinder (`isoArena.visible = false`) unless Iso's Ultimate duel is active.
+2. **Brush Grass Height `1.5×` (`public/js/engine/map.js`):**
+   - Increased stealth brush grass geometry from `1.24m` to `1.86m` (`createCrossedBillboardGeo(2.55, 1.86, 3)`).
+3. **DOOM SLAYER Standardized Height & Full Valorant Gun Access (`public/js/engine/models.js`, `game.js`, `shop_ui.js`, `bot_ai.js`, `lobby_ui.js`):**
+   - Normalized `TARGET_HEIGHT_BY_AGENT.doomslayer` from `2.15` to `2.03` (matching standard `2.05` Valorant agents) and unlocked all 6 Valorant Agent guns for Doom Slayer.
+4. **Clearer Bullet Tracers & Always-On Crosshair (`public/js/engine/vfx.js`, `public/js/config/weapons.js`, `public/js/ui/hud_ui.js`):**
+   - Upgraded ballistic tracers to crisp dual-layer white-gold core + amber sheath (`segLen = 3.8m`) using shared pooled GPU geometries/materials.
+   - Removed `noCrosshair: true` on `spectre` and enforced `#crosshair-wrap` visibility across all guns.
+5. **Persistent Browser Map Cache & Background Preload (`public/js/engine/map.js`, `public/js/main.js`, `server.py`):**
+   - Added Browser `Cache API` (`lov-map-cache-v3`) caching + `preloadRiftGLB()` invoked immediately at page load so `summoners_rift.glb` downloads/caches while in Lobby.
+   - Updated `server.py` with `Cache-Control: public, max-age=604800` for `assets/` & `vendor/` and bypassed slow on-the-fly Python `gzip.compress` for binary `.glb` files `> 2 MB`.
+6. **Fixed PvP Multiplayer 1-Second Respawn Freeze (`public/js/engine/game.js`, `public/js/ui/hud_ui.js`):**
+   - Fixed `_updateChampions` blocking guest clients (`isClientFollower === true`) from triggering local `respawnChampion(c)`, added immediate `player_state` sync on respawn, guarded duplicate death damage events, and changed `#death-secs` clamp from `Math.max(1, ...)` to `Math.max(0, ...)`.
+7. **Zero-Visual-Loss FPS Optimizations (`map.js`, `vfx.js`, `game.js`, `hud_ui.js`):**
+   - Replaced ~830 individual brush tuft meshes with 22 `THREE.InstancedMesh` batches, froze `matrixAutoUpdate = false` on all 118 static Rift meshes & static Fountain parts, pooled tracer geometries/materials, enabled `powerPreference: 'high-performance'` + smart DPR cap (`1.5`/`1.15`), cached per-frame `getEnemyTargets(team)`, added 20Hz distant bone animation LOD (`≥ 52m`), and throttled 2D minimap redraws to 20Hz.
+8. **23 Official Valorant HD Avatars Integrated (`public/assets/avatars/*.png`, `agents.js`, `index.html`, `lobby_ui.js`, `hud_ui.js`, `styles.css`):**
+   - Cropped all 23 HD color portraits cleanly with dark esports radial backdrop and white-hair preservation (`verify_avatars_sheet_clean.png`) and integrated them across Champion Select, Lobby Detail Header, Offline/Online Team Roster Slots, In-Match HUD Portrait, Team Bar, Tab Scoreboard, Kill Announcements, and Circular Minimap Portraits.
+   - Fixed `gun_spectre.glb` browser stale-cache issue by appending `?v6` cache-busters across all weapon/champion/entity GLB fetches (`models.js`, `entities.js`) and restricting `immutable` cache headers in `server.py` strictly to `?v=` versioned URLs.
+   - Eliminated first-shot & mid-match WebGL shader compilation hitches (`freeze frame`): reduced active scene `PointLight` count from 26–32 down to a constant `6` (replaced 22 turret + 6 jungle PointLights with zero-cost additive aura sprites, moved muzzle flash `PointLight` onto `camera` & turret fireball `PointLight` into a persistent `intensity`-modulated light), pooled bullet tracers & impact sprites in `vfx.js`, pre-generated WebAudio noise buffer in `audio.js`, and added pre-match shader/texture GPU warmup (`_warmupMatchShaders` + `vfx.warmup`) plus post-GLTF `renderer.compile` (`lov-asset-attached`).
+   - **Map & Collision Calibration (`map_nav.js`, `map.js`, `entities.js`):**
+     - Replaced the coarse `120×120` (`2m/cell`) wall mask with an exact **`240×240` (`1m/cell`)** body-height (`0.55m–2.8m`) cliff collision mask extracted directly from `summoners_rift.glb`, eliminating `3,786` 1m cells of overhanging-canopy/dilated phantom invisible walls.
+     - Centered all 14 `JUNGLE_CAMP_DEFS` (plus `drakeRune`/`baronRune` & compact pack offsets) squarely inside their real Rift pits — notably moving Blue/Red Raptors to `(-7, 34)` / `(6, -35)` behind their pit cliffs so they never spill into Mid lane, Red Buffs to `(6, 56)` / `(-7, -56)`, Wolves to `(-60, 24)` / `(60, -24)`, and Drake/Baron to `(41, 51)` / `(-41, -51)`.
+     - Removed the misplaced brushes between Tier 1 and Tier 2 on both Top (`top_1..3`) and Bot (`bot_1..3`), keeping lane brushes strictly at the Top-Left and Bot-Right outer corners between the two Tier 1 towers and nudging jungle brushes clear of rock walls.
+   - Live verified on `http://127.0.0.1:8080/` via browser automation with **0 console errors** (`step_4.png` Lobby & `step_10.png` In-Match on Blue Ancient Fountain).
+
+---
+
+## Phase 3 — Map Un-Mirroring, Exact 22 LoL Turrets + Solid Wall Physics, Realistic Gun VFX, Match Spawn Rules, Combat Balance & UE 5.8 Native C++ Project (2026-11-26)
+1. **Removed Minecraft Block Building/TNT/Creeper System (Kept Steve as Champion):**
+   - Removed `minecraft_system.js`, `KeyV/N/M`, `#hud-mc-bar`, `mc_block_*.glb`, `mc_creeper.glb`, and `mc_place` server relay while keeping `steve.glb` + Diamond Sword intact.
+2. **Fixed Inverted Minimap & Mirrored 3D Rift Coordinates (`summoners_rift.glb`, `map_nav.js`, `map.js`, `hud_ui.js`, `game.js`):**
+   - Un-mirrored `summoners_rift.glb` along Z (`z → -z`, reversed triangle winding), flipped `NAV_MASK_B64` rows, aligned all waypoints/brushes/camps/fountains/spawns to true North-up Three.js coordinates (`-Z = Top/Baron`, `+Z = Bot/Dragon`, Blue Bottom-Left `(-112, +112)`, Red Top-Right `(+112, -112)`), and switched minimap & vision cone to true North-up (`y = (wz + 120) / 240`, `atan2(lookZ, lookX)`).
+3. **Upgraded All 22 LoL Turrets (Visuals + Exact LoL Pedestals + Solid Wall + Strict Damage Rules):**
+   - Sculpted multi-tier carved stone + gold-trimmed sentinel turrets (`turret_blue.glb`, `turret_red.glb`) with winged pauldrons, 4 curved crown prongs, spinning faceted Crystal & HaloRing, and imported all 22 into UE 5.8 (`/Game/LOV/Maps/LOV_Rift_ExactLoL.umap`).
+   - Repositioned all 22 turrets + 6 inhibitors + 2 nexuses pixel-accurately onto the real Summoner's Rift pedestals (visually verified via `diag_turrets_verified.png` and `verify_rift_loaded.png`).
+   - Added solid cylindrical wall collision (`setSolidStructures`, `raycastSolidStructures`) so units cannot walk through or shoot past allied turrets.
+   - Enforced strict turret damage rules in `stats.js`: Turrets ONLY take damage from basic attacks (including gun bullets, melee strikes, minion autos) AND champions MUST stand inside turret attack range (`12.8m`).
+4. **Fixed Gun VFX & Animations (`models.js`, `vfx.js`, `abilities.js`, `game.js`):**
+   - Replaced the cartoon yellow "sun" muzzle flash with a compact tactical spark texture (ultra-subtle on silenced Spectre/Phantom).
+   - Replaced glowing neon laser gun beams with fast-flying thin brass ballistic bullet tracers (`spawnBulletTracer`).
+   - Replaced fire-on-hit explosions with realistic stone dust & tiny metallic sparks on walls/turrets and subtle kinetic hit sparks on units (`spawnBulletImpact`).
+   - Upgraded first-person 3-stage reload animation (rifle tilt + left hand mag drop/insert + bolt jolt) and spring-damped recoil/jitter.
+5. **Exact Match Spawn Rules & Combat Balance (`weapons.js`, `agents_crossover.js`, `stats.js`, `entities.js`, `abilities.js`):**
+   - Minions & normal Jungle camps spawn at `00:15` (`15s`).
+   - Elemental Drake spawns at `03:00` (`180s`), respawns `03:00` (`180s`), grants `+2%` ALL stats per stack (max 3 = `+6%`), and permanently retires once any team reaches 3 Drakes.
+   - Baron Nashor spawns at `15:00` (`900s`), empowers team minions for `02:00` (`120s`) with `+20%` base stats, `1.22×` speed, `1.28×` scale, and purple Baron aura.
+   - Assault rifle max damage range clamped to `1.3 × TURRET_RANGE` (`16.64m`); gun fire rates & AD ratios nerfed; melee champions (`Steve`, `Mario`, `Freddy`) receive `+100%` base HP + stronger melee strikes; AP-scaling abilities buffed (`+45%` AP ratio, `+28%` base, natural AP/lvl for Mages/Supports).
+6. **Cleaned HUD & Redesigned Minimalist Home Screen (`index.html`, `styles.css`, `hud_ui.js`):**
+   - Removed jungle monster names & turret names from in-match world health bars, removed top-left text clutter & system chat spam, and replaced the old home page (including the subtitle banner) with a clean minimalist launcher.
+7. **Bootstrapped Native Unreal Engine 5.8 C++ Project (`../LOV_Unreal5/`):**
+   - Created `LOVUnreal5.uproject` + C++ module (`LOVGameMode`, `LOVTurretActor`, `LOVCharacter`) mirroring all exact rules, one-click `Install_VS2022_BuildTools_UE5.bat`, and built `/Game/LOV/Maps/LOV_Rift_ExactLoL.umap` in UE 5.8.
+
+---
+
+## Project Overview
+- **Project root:** `./` (workspace `league-of-valorant`)
+- **UE 5.8 Reconstruction Project:** `../ue5_builder/LOVBuilder.uproject` (Unreal Engine `5.8.4-58902052+++UE5+Release-5.8`, Python + PBR Material Graph + GLTFExporter + `/Game/LOV/Maps/LOV_Rift_Showcase.umap`)
+- **Runtime Architecture:** Browser 3D FPS-MOBA built on Three.js ES Modules (`public/js/*`, `public/assets/models/*.glb`) + Python asyncio HTTP/WebSocket multiplayer server (`server.py`, Gzip + ETag 304 + `turret_fireball`/`mc_place` relay) + Cloudflare HTTPS/WSS tunnel (`bin/cloudflared.exe`).
+- **Roster:** 34 champions (29 Valorant Agents + 5 Crossovers: Doom Slayer, Steve, Mario, Freddy Fazbear, Kirby; Hush removed).
+- **Mashup Scope (LoL × Valorant × Minecraft — Dương404 clip):** Summoner's Rift 3D + 29 Valorant agents & 6 guns + placeable/breakable Minecraft voxel blocks (`Dirt`, `Cobblestone`, `Oak Planks`, `TNT` with fuse & chain explosions) + roaming articulated River Minecraft Creepers + glowing 3D Turret Fireballs.
+
+## Backups (`um backup`)
+- **Pre-optimization 3D GLB snapshot:** `~/.universal-modder/backups/lov-models-pre-opt/20261126-180032.zip` (65 files, 306.0 MB).
+- **Pre-UE5-rebuild JS snapshot:** `~/.universal-modder/backups/lov-js-pre-ue5-rebuild/20261126-183651.zip` (22 JS files, 0.6 MB).
+- **Pre-UE5-rebuild 3D GLB snapshot:** `~/.universal-modder/backups/lov-models-pre-ue5-rebuild/20261126-183652.zip` (65 GLB files, 125.1 MB).
+- Restore command if ever needed: `um backup restore <name>`
+
+---
+
+## Phase 2 — Unreal Engine 5.8 Asset Pipeline, Rig & Gun Fixes, Turret Fireballs & Full Minecraft Mashup (2026-11-26)
+
+### 1. Unreal Engine 5.8 Native Pipeline (`ue5_builder/ue5_reconstruct_all.py`)
+- Executed headless via `UnrealEditor-Cmd.exe` (`UE 5.8.4`) with `GLTFExporter` enabled (exit code 0, 0 errors).
+- Imported 6 crisp procedural PBR textures (`256×256` Minecraft Dirt/Cobblestone/Oak/TNT/Creeper & molten Fireball plasma) into `/Game/LOV/Textures/`, compiled 6 native UE5 PBR Material graphs (`/Game/LOV/Materials/M_*`), imported & assigned them to 6 StaticMeshes (`/Game/LOV/Meshes/SM_*`), exported GLBs via `unreal.GLTFExporter.export_to_gltf`, imported reconstructed Rift structures/bosses into `/Game/LOV/RiftAssets/`, and saved the lit showcase map `/Game/LOV/Maps/LOV_Rift_Showcase.umap`.
+- Runtime GLBs deployed to `public/assets/models/`: `mc_block_dirt.glb`, `mc_block_cobble.glb`, `mc_block_oak.glb`, `mc_block_tnt.glb`, `mc_creeper.glb` (6-part articulated), `vfx_turret_fireball.glb` (2-part molten core + swept flame corona).
+
+### 2. Root-Cause Fix #1 — Eliminated ALL In-Match Character Stretching (34/34 Champions)
+- **Corrupted skinning & finger-to-cloth seams (`jett.glb`, `neon.glb`, `reyna.glb`):** Discovered original Sketchfab exports bound `L_BeltCloth_03`/`R_Belt_02` (Jett), `L_Strap_262`/`R_Strap_265` (Neon), and `Skirt1_264` (Reyna) onto finger bones (`L_Pinky3`, `L_Index1`, `R_Thumb3`/`Middle3`). Fixed via below-armpit connected-component topological rebinding (`0` ARM↔LEG cross-bound triangles, visually verified clean across all 34 champions).
+- **UE Valorant forearm twist bones (`models.js`):** Kept `L_Elbow`/`R_Elbow` at bind crease (`resetCharPose`) while posing clavicles + shoulders so `Elbow_Twst1..3` never stretch forearms.
+- **Broken matrix/scale/orientation models:** Rebuilt `chamber.glb` (removed duplicate unskinned mesh & 156× IBM error), `doomslayer.glb` (fixed 10,000× `Armature` scale explosion & Z-up), `veto.glb`/`veto_ult.glb` (fixed 96 shrunk 0.01 IBMs, Z-up & wide A-pose), and `mario.glb` (lowered T-pose arms cleanly with zero shoulder artifacts) into upright, meter-scale, 6-part articulated rigs (`Body`, `Head`, `ArmL`, `ArmR`, `LegL`, `LegR`).
+- **Orientation alignment:** Added `astra`, `clove`, `brimstone`, `tejo`, `waylay` to `FLIP_Y_AGENTS` so all 34 champions face forward (`+Z`).
+
+### 3. Root-Cause Fix #2 — First-Person & Third-Person Weapon Holding (`models.js`, `gun_spectre.glb`, `game.js`)
+- **Fixed backwards Spectre (`gun_spectre.glb`):** Rotated 180° around Y so its suppressor muzzle faces cleanly forward (`-Z`), matching `phantom`, `bucky`, `judge`, `ares`, `odin`; upgraded PBR metallic/roughness values across all 6 gun GLBs.
+- **Sleek First-Person Tactical Hands (`buildTacticalFPHands`):** Replaced old floating hands/cuffs with contoured capsule-segmented per-champion tactical gloves, knuckles, accent cuffs, and forearms anchored to exact per-weapon `rGrip`/`lHand` coordinates (`FP_WEAPON_PROFILES`) + dynamic orange muzzle `PointLight`, recoil kick, reload dip, strafe tilt, and Bucky left-hand pump animation. Non-gun crossovers keep right-hand-only viewmodels (Steve's sparkling Diamond Sword properly framed, Freddy claw, Mario fist, Kirby pink orb).
+- **Third-Person Horizontal Hold:** Body-space chest `weaponAnchor` synced with true `getWorldScale()` eliminates 100× oversized guns on `kayo`/`tejo`/`waylay` and ensures every gunner holds weapons horizontally forward at chest height; Steve carries a real 3D Diamond Sword in his right arm.
+
+### 4. Turret 3D Fireballs (Replaced Laser Beams) (`entities.js`, `vfx.js`, `audio.js`, `server.py`)
+- Replaced legacy turret laser beams completely with homing, spinning 3D **Fireball projectiles** (`vfx_turret_fireball.glb` + fiery orange-red additive corona sprites + live `PointLight` + fire/smoke particle trail).
+- Turret damage now triggers **on fireball impact** with a fiery shockwave explosion (`spawnTurretFireballExplosion`) and bespoke WebAudio launch whoosh + impact boom (`playTurretShot`, `playFireballImpact`), relayed over WebSocket (`turret_fireball`).
+
+### 5. Bespoke Interactive Animations for Champions, 8 Jungle Monsters & 8 Minions (`entities.js`, `models.js`)
+- Geometrically articulated all 8 jungle monsters (`blue`, `red`, `baron`, `drake`, `gromp`, `wolf`, `raptor`, `krug`) and all 8 minions (`melee`, `caster`, `cannon`, `super`) into 4–8 named anatomical child nodes with true joint pivots + emissive PBR glow on Buffs/Baron/Drake.
+- **Per-species interactive animations:** Aggro roar, hit flash/flinch, Baron serpentine coil & snapping jaws, Drake rhythmic wingbeats & tail whip, Wolf 4-leg gallop & lunge bite, Raptor sprint & wing flare, Gromp frog hop & throat puff, Blue/Red/Krug titan stride & double-arm ground slam; Cannon minion rolling wheels + barrel recoil + cannonballs, Caster hover + arcane orb projectiles, Melee/Super slash & cleave; Champion recall levitation aura, reload, cast, melee cleave, jump/land squash, hit flash/flinch, death collapse.
+
+### 6. UE5-Inspired Graphics Upgrade (`map.js`, `models.js`, `lobby_ui.js`)
+- Added sunlit procedural HDRI PMREM environment map (`createRiftEnvironmentMap`) attached to both in-match `scene.environment` and Lobby `previewScene.environment` for rich metallic PBR reflections.
+- Upgraded to 3-point lighting with 2048px soft PCF shadows + cool sky rim fill, glowing sun disc, 18 drifting volumetric cloud clusters, 160 floating jungle magic spores/fireflies, and soft contact shadow discs under every champion, monster, minion, and Creeper.
+
+### 7. Complete LoL × Valorant × Minecraft Mashup (`minecraft_system.js`, `game.js`, `hud_ui.js`, `vfx.js`, `audio.js`, `server.py`)
+- **Voxel Block Building & Destruction:** Press `[V]` to place `Dirt`, `Cobblestone`, `Oak Planks`, or `TNT` (`[N]` to cycle, `[M]` to ignite nearest TNT) snapped to a 1.5m grid on Summoner's Rift; supports stacking, parkour/jumping on top (`_getSurfaceHeight`), bullet-blocking & voxel shattering into tumbling 3D debris, and shootable TNT with flashing fuse & chain AoE explosions!
+- **Roaming Minecraft Creepers:** Articulated 6-part `mc_creeper.glb` mobs prowl Top & Bot River (plus Practice Tool spawn button), chase nearby champions, swell/flash/hiss, and detonate in a blocky blast that awards gold/XP on kill.
+
+---
+
+## Phase 1 — Initial Asset Optimization, Smart Bots & HUD Polish (2026-11-26)
+- Compressed oversized embedded 2K/4K PNG textures inside 24 champion GLBs (`305.9 MB → 125.0 MB`, `-59.1%`).
+- Fixed melee/Kirby bot combat distances, anti-suicide turret safety retreat, wall-unstuck steering, live Buffs bar, Dragon/Baron respawn timers, Turret Lock-On banner, Minimap Click-to-Ping, Tab Scoreboard MVP/DMG, and server ETag/Gzip hot cache.
+
+## Verification Oracle
+- **Visual Oracle (Headless Microsoft Edge GPU WebGL + `read_file` screenshot inspection):**
+  - Audited ALL 34 champions running + shooting across 4 lineup renders (`verify_v6a`, `verify_v6b`, `verify_v7_mario_reyna`, `verify_v7_rest1`, `verify_v7_rest2`): **34/34 clean, 0 stretching, 0 T-pose, 0 upside-down/backwards rigs.**
+  - Audited First-Person weapon holds (`verify_fp_spectre2`, `verify_fp_bucky2`, `verify_fp_odin2`, `verify_fp_steve3`): **Forward-facing guns, sleek gloved hands, metallic PMREM reflections, crisp Steve Diamond Sword.**
+  - Audited Summoner's Rift mashup showcase (`verify_rift_showcase`): **Sunlit Rift + Blue Turret + blazing 3D Fireball + articulated Blue/Red/Drake/Baron + crisp Minecraft Dirt/Cobble/Oak/TNT blocks + articulated Creeper.**
+- **Automated Checks:** All 70 `.glb` files pass glTF 2.0 binary & bufferView integrity checks; zero JS syntax errors and zero headless browser console errors on live `http://127.0.0.1:8080/`; HTTP 200 Gzip, ETag 304, and WebSocket `create_room` verified live.
+
+
+## 2026-11-26 — Unreal Engine 5.8 Native C++ Build (`LOV_Unreal5`)
+- **Toolchain:** Visual Studio Build Tools 2026 (`MSVC 14.52.37029`) + Windows 11 SDK (`10.0.22621.0`) + Unreal Engine `5.8.4`.
+- **Native C++ Architecture (`LOV_Unreal5/Source/LOVUnreal5/`):**
+  - `LOVTypes.h`, `LOVAssetCatalog`, `LOVGameMode`, `LOVCharacter`, `LOVTurretActor`, `LOVTurretFireball`, `LOVBulletVFX`, `LOVStructureActor`, `LOVMinionActor`, `LOVJungleMonsterActor`, `LOVHUD`.
+  - Imported all 37 verified GLB asset packs (118-mesh un-mirrored Summoner's Rift, upgraded Blue/Red Turrets, Nexus, Turret Fireball, multi-part Minions, multi-part Jungle Monsters including Drake & Baron, Steve + Valorant roster, 6 guns + 14-part Diamond Sword, True North-up minimap texture) into `/Game/LOVNative/`.
+  - Fixed UE Python `unreal.Rotator(roll, pitch, yaw)` sun orientation (`pitch=-48, yaw=38`) for bright daytime UE 5.8 Lumen GI, SkyAtmosphere, and VolumetricClouds.
+  - Packaged self-contained Oodle-compressed Win64 IoStore `.pak`/`.ucas`/`.utoc` + statically linked native `LOVUnreal5.exe` (`Packaged/Windows/LOVUnreal5/Binaries/Win64/LOVUnreal5.exe`) with 1-click launcher `Play_LOV_Unreal5.bat`.
+
+## 2026-11-27 — Krugs & DoubleSide Cave Fix, Jett Q 20m, Neon E/X, Chamber Q Headhunter, Freddy GLB Hands + Q 3-Slash, Yoru Clone Ally/Enemy Vision
+- **Krugs & Cave Shells (`map.js`)**: Centered `blue_krugs` (`21, 83`) and `red_krugs` (`-21, -85`) inside their pit pockets; set `THREE.DoubleSide` on all `summoners_rift.glb` materials to eliminate see-through cliff/cave shells from aerial angles.
+- **Jett Q (`agents_tank_assassin.js`)**: Updated `Updraft` launch velocity to `29.0` (`20m` peak height).
+- **Neon E & X (`agents_tank_assassin.js`, `models.js`, `game.js`, `hud_ui.js`)**:
+  - `E` dash (`Right-Click`) deducts `5` Energy (`100 -> 95`) and puts `E` on a `3s` cooldown.
+  - `X` (`Overdrive`) renders **right hand ONLY** and projects a **single continuous straight laser beam** from her right hand directly to the crosshair target point (`_updateNeonContinuousLaser`); HUD weapon card displays `TIA SÉT OVERDRIVE`.
+- **Chamber Q (`agents_marksman_mage_support.js`, `models.js`, `abilities.js`, `game.js`, `hud_ui.js`)**:
+  - Upgraded to `8` charges (`maxCharges: 8`) as an exclusive right-handed weapon (`createChamberHeadhunterViewmodel`: held one-handed in right hand ONLY, no left hand, no spin), firing with clockwise radial charge recovery (`8 -> 7`, `cd-mask active radial`).
+- **Freddy (`fp_freddy_claw.glb`, `models.js`, `vfx.js`, `abilities.js`, `hud_ui.js`, `agents_crossover.js`)**:
+  - Optimized `fnaf_movie_freddy_hands.glb` (`25.5 MB -> 2.16 MB`) into `public/assets/models/fp_freddy_claw.glb`, rendered via `SkeletonUtils.clone` with accurate vertex bounds.
+  - Redesigned Freddy's weapon UI card (`ANIMATRONIC · CẬN CHIẾN / MÓNG VUỐT FREDDY` + custom inline claw SVG icon).
+  - Updated Freddy `Q` VFX to a **3-slash pure-white claw scratch** (`spawnWhiteTripleClawSlash`).
+- **Yoru Clone (`abilities.js`, `models.js`, `game.js`, `agents_tank_assassin.js`)**:
+  - Allies see a translucent glowing blue hologram (`hologramColor: 0x38bdf8`), while enemies see an authentic Yoru champion model.
+  - Detonates **only when shot by an enemy**, dealing AoE damage + **2.0s Stun + 2.0s Flash/Blind** before vanishing (disappears silently on timeout if unshot).
+- **Verification**: Live Playwright browser check on `http://127.0.0.1:8080/` passed with `0` console errors and `0` page/network errors; all screenshots visually verified.
+
+## 2026-11-27 — Audio Engine Overhaul (Valorant Guns/Reload, LoL Pings & Takedowns, Jungle "Bạch Bạch") & Yoru Border Fix
+- **Screen Border (`styles.css`, `game.js`)**: Fixed `#fx-yoru-near` CSS animation override so the blue border is hidden (`display: none`) by default and ONLY appears when an enemy Yoru is using `X` (`yoruUltUntil > now`) within `3m`.
+- **Audio Overhaul (`audio.js`, `game.js`, `entities.js`)**:
+  - Replaced old gun shots and square-wave reload beeps with **Valorant-style** multi-layered Web Audio synthesis (`playShot` tailored for `spectre`, `phantom`, `vandal`/`chamber_q`, `operator`/`chamber_ult`, `bucky` with pump *chk-chk*, `judge`, `ares`, `odin`, `neon_ult`; `playReload` with mag latch release, mag-out, solid mag-in thud, and metallic bolt/slide rack).
+  - Added **LoL Ping** chimes (`playPing`: `default`, `danger`, `missing`, `omw`, `assist`) wired to `[Z]`, minimap click, and networked `ping_event`.
+  - Added **LoL Takedown** announcements (`playTakedown`) covering Kills, Assists (Hạ phụ), Double/Triple/Quadra/Pentakill, First Blood, Shutdown, and Ally/Self Slain.
+  - Added organic heavy **"bạch bạch"** melee impact (`playJungleAttack`) for all jungle monsters, replacing the retro blip (`playHit(false)`) in `entities.js`.
+
+## 2026-11-27 — Mega-Update: Audio ("Grarr" + Metallic Clash), New Models (Freddy/KJ/Chamber/KAYO/Steve), Valorant Ability Overhaul, Steve Full Kit & Remove Doomslayer
+- **Audio (`audio.js`)**: Layered feral `"grarr grarr"` growl onto `playJungleAttack`, and upgraded melee swings (`playMelee`) to metallic `"choeng choeng"` steel clash.
+- **Roster (`agents_crossover.js`, `models.js`)**: Removed `doomslayer`.
+- **3D Models (`models.js`, `public/assets/models/`)**:
+  - Deployed `swindles_claw.glb` -> `fp_freddy_claw.glb` (upright right-hand 3-blade gauntlet), `steve_from_minecraft.glb` -> `steve.glb`, `golden_apple.glb` -> `fp_golden_apple.glb`.
+  - Built `createKilljoyTurretMesh` (Hình 2), upgraded `createChamberHeadhunterViewmodel` (Hình 3: mint-jade grip, gold filigree, dual V-horn rear sights), upgraded `kayo_knife` (Hình 4: cyan-to-magenta gradient energy blade), non-spinning orange smartphone for Tejo, `createRazeShowstopperViewmodel` (1-ammo non-spinning bazooka), `createSteveFishingRodViewmodel` (Hình 5), `createSteveShieldMesh` (Hình 6 & 7), and `createSteveGoldenAppleViewmodel`.
+- **Valorant Mechanics (`agents_tank_assassin.js`, `agents_marksman_mage_support.js`, `abilities.js`, `game.js`, `styles.css`)**:
+  - Ground rectangular wall preview in agent color for all wall abilities + direct placement; Sage/Deadlock/Astra walls block enemies & bullets (`800 + 400/500 per rank`).
+  - All flash abilities have 2 max charges (`getMaxCharges`).
+  - Updated Jett Q (`17.5m`), Omen Q (`2.5m` radius, `10m` blind smoke wave), Neon E (`15s` dash lockout while sprint stays usable) & X (`40` ammo, `4 / 0.6s`, `1.2s` reload, `12s`, 0.5x dmg, 70% on-hit), Yoru E (`30s`, dark-blue TP) & X (`1.5s` mask, `20s` stealth+invuln, dark-blue border / 4s red flash), Waylay Q (Left 12m / Right 2×10m 3D vector dash with 0.7s redirect), E (yellow-lime TP), X (`1.5s` delay, `20m × 32m`), KAY/O X (`2s` 15m suppress pulse), Brimstone X (`15m`, `1.5s` delay, `-8%` per `3m`), Chamber E (equip-to-place) & Q/X (100% ADS accuracy), Iso X (`20m × 32m`), Raze E (4 sub-grenades after 0.7s, 1/8 dmg) & X (1-ammo Showstopper), Reyna C (`4m` shootable purple eye) & X (purple border + 4s red flash), Sage C (`2` charges) & E (Left ally / Right self), Skye C (`5s` 4m split heal), Gekko Q/E/X, Fade C/E/X, Viper X (`viperPit`), Killjoy Q/E (3D preview + Right-Click flip, 14m 150° cone)/X (`30m`), Tejo X (equip-to-cast).
+- **Steve Full Kit (`agents_crossover.js`, `abilities.js`, `game.js`, `models.js`)**:
+  - Sword framed from blade upward slicing toward center; C exclusive Fishing Rod (Right-Click throw & 2nd Right-Click pull, Left-Click cancel); Q left-hand Shield 10s (hold Right-Click `-30%` dmg, end heals `10%` maxHp); E right-hand Golden Apple (hold Right-Click 1s -> `12%` shield + `2%/s` regen 5s); X Netherite Mode 20s (`+30%` maxHp, regen, AD, MS, Armor/MR).
+
+## 2026-11-27 — Fade X 12m Radius & Jett X 5-Knife Clock-Face Arc (`fp_jett_knife.glb`)
+- **Fade X (`agents_marksman_mage_support.js`)**: Expanded `fade_nightfall` radius from `4.0m` (`width: 8.0`) to `12.0m` (`width: 24.0`).
+- **Jett X (`fp_jett_knife.glb`, `models.js`, `abilities.js`, `game.js`, `hud_ui.js`, `agents_tank_assassin.js`)**:
+  - Optimized `valorant_jetts_knife.glb` (`8725 KB -> 252 KB`) into `public/assets/models/fp_jett_knife.glb`.
+  - Built `createJettKnivesViewmodel(5)` placing 5 knives in a clock-face arc at **4h, 5h, 6h, 7h, 8h** across the bottom of the screen.
+  - Left-Click fires 1 knife (`5 -> 4`); Right-Click fires all remaining knives in a burst (`fireJettKnives(unit, true)`), then unequips and starts cooldown.
+
+## 2026-11-27 — Yoru E Equip-to-Cast & Left/Right Orb Placement
+- **Yoru E (`abilities.js`, `game.js`)**:
+  - Pressing `E` now equips Gatecrash (`yoru` + `E` in `isInstantCastAbility`).
+  - **Right-Click** places a static Gatecrash anchor at the aimed point within `4m` (`placeStatic: true`, `moving: false`).
+  - **Left-Click** sends the Gatecrash orb moving forward (`moving: true`).
+  - Pressing `E` again while the anchor is active teleports Yoru to it.
+
+## 2026-11-27 — Waylay E Anchor at Current Position
+- **Waylay E (`abilities.js`)**: Placed `anchor_tp` directly at Waylay's current `(unit.pos.x, unit.pos.z)` (`moving: false`).
+
+## 2026-11-27 — KAY/O X Sweeping Shockwave Pulse VFX
+- **KAY/O X (`vfx.js`, `abilities.js`)**: Wired `kayoUltUntil` & `kayoNextPulse` in `case 'buff':` and added `spawnKayoShockwavePulse(x, z, 15.0)` (expanding cyan-violet shockwave ring + vertical pulse wall sweeping outward every `2s` while `X` is active).
+
+## 2026-11-27 — Iso X 1s Purple Ground-Spreading Sweep VFX
+- **Iso X (`vfx.js`, `abilities.js`)**: Added `spawnIsoUltSweep(pos, yaw, 20, 32)` sweeping a purple ground energy wave across the entire `20m × 32m` forward area over `1.0s`, then pulling the nearest enemy champion hit inside that zone into the 1v1 arena.
+
+## 2026-11-27 — Raze X 8.5m Rocket Projectile & Explosion Dome VFX
+- **Raze X (`vfx.js`, `abilities.js`, `game.js`)**: Showstopper now fires a flying rocket projectile that detonates on ground, wall, or enemy impact in an `8.5m` radius with `spawnRazeUltExplosion(x, z, 8.5)` (fiery dome + 8.5m shockwave ring + burst particles).
+
+## 2026-11-27 — Gekko E (10m), Reyna C Eye (8m), Fade E (16m) Radius Expansion
+- **Radii (`agents_marksman_mage_support.js`, `abilities.js`)**:
+  - `gekko.E` (`gekko_dizzy`): expanded `radius` to `10.0m`.
+  - `reyna.C` (`reyna_leer`): expanded `range` to `8.0m`.
+  - `fade.E` (`fade_haunt`): expanded `revealRadius` / `radius` to `16.0m`.
+
+## 2026-11-27 — Fade X 14m Radius
+- **Fade X (`agents_marksman_mage_support.js`)**: Expanded `fade_nightfall` radius to `14.0m` (`width: 28.0`).
+
+## 2026-11-27 — Tejo X Equip-Only -> 2 Left-Clicks to Detonate -> X Again to Cancel
+- **Tejo X (`abilities.js`)**: Pressing `X` only equips Armageddon; 1st Left-Click locks origin reticle (`tejoStrikes`), 2nd Left-Click detonates the blast waves, and pressing `X` again at any point cancels & disposes the reticle without spending mana or cooldown.
+
+## 2026-11-27 — Iso X Equip, Freddy Claw Flip, Steve Sword Fix, KAY/O 24m, Solid Walls, Yoru Mask X & 3D CC Status Visuals
+- **Iso X (`abilities.js`)**: Removed `iso_duel` from `instantKinds` so `X` equips/cancels and Left-Click activates.
+- **Freddy Claw (`models.js`)**: Flipped `fp_freddy_claw.glb` Y-rotation (`Math.PI + 0.18`) so the curved hook tips point outward/forward.
+- **Steve Diamond Sword (`models.js`)**: Stood `weapon_diamond_sword.glb` upright (`rotation.x = Math.PI / 2`) from its flat XZ rest pose, hid hand/sleeve below the screen so only the blade from the crossguard upward is visible, slicing toward the center crosshair.
+- **KAY/O X (`agents_tank_assassin.js`, `abilities.js`)**: Expanded `pulseRadius` from `15m` to `24m`.
+- **Solid Walls (`entities.js`)**: Added `resolveCircleCollisions` for minions so Sage, Astra, and Deadlock walls block minions, allies, enemies, and projectiles.
+- **Yoru X (`fp_yoru_mask.glb`, `models.js`, `abilities.js`, `game.js`, `entities.js`)**: Pressing `X` equips the non-spinning Oni Mask (`fp_yoru_mask.glb`), Left-Click wears it (`1.5s`), making Yoru untargetable by all champions/turrets/minions/pets and immune to stun/flash for `20s`; pressing `X` again exits with a `1.0s` mask-removal delay.
+- **3D CC Status Visuals (`models.js`, `game.js`)**: Added `createStatusEffectRig()` on all champion meshes (`blind`: 2 yellow eye suns; `nearsight`: 2 black eye discs; `fragile`: green body membrane excluding head; `stun`: spinning yellow spiral above head; `root`: glowing ankle chains; `slow`: icy snow cuffs on lower legs).
+
+## 2026-11-27 — Radii (Reyna 15m, Gekko 16m, Fade 20m), Steve X +20% Size & Brush Reveal-on-Damage
+- **Radii (`agents_marksman_mage_support.js`, `abilities.js`)**: `reyna.C` (`15m`), `gekko.E` (`16m`), `fade.E` (`20m`).
+- **Steve X (`game.js`)**: Scales Steve's 3D champion mesh (`1.2x`) and first-person eye height (`+20%`) while `steveUltUntil > now`.
+- **Brush Reveal (`game.js`, `abilities.js`)**: Removed unconditional `revealedUntil` on gunshots/melee/casts; champions in brush are now only revealed (`3.0s`) when dealing damage (`dealt > 0`) to an **enemy champion** in `onUnitDamaged`.
+
+## 2026-11-27 — Deadlock Wall Mesh, Neon 2-Line Preview, Jett 1/4/6/8/11h Knives & Turret Laser/Bomb SFX
+- **Deadlock E (`agents_marksman_mage_support.js`, `vfx.js`, `abilities.js`)**: Dedicated `kind: 'deadlock_wall'` with X-nanowire `createDeadlockBarrierMesh` and horizontal `yaw: yawSnap` collision matching visual mesh.
+- **Neon C Preview (`game.js`)**: Displays 2 parallel straight lines extending forward (`_neonWallPreviewGroup`) when equipped.
+- **Jett X (`models.js`)**: Placed the 5 knives at clock positions **1h, 4h, 6h, 8h, 11h**, lying flat in the screen plane with tips pointing radially outward and handles inward toward Jett.
+- **Turret Audio (`audio.js`)**: Upgraded `playTurretShot()` to a high-tech sci-fi laser cannon chirp and `playFireballImpact()` to a heavy bomb detonation.
+
+## 2026-11-27 — Miks Champion GLB (`miks.glb`) & C Grenade (`fp_miks_grenade.glb`)
+- **Models (`miks.glb`, `fp_miks_grenade.glb`, `models.js`, `agents_marksman_mage_support.js`)**:
+  - Optimized `miks__valorant_agent.glb` -> `public/assets/models/miks.glb` and added `'miks'` to `GLB_AVAILABLE_AGENTS`.
+  - Optimized `miks__grenade.glb` -> `public/assets/models/fp_miks_grenade.glb` and wired `fpProp: 'miks_grenade'` for Miks `C`.
+
+## 2026-11-27 — Cypher Practice Dummy with Debuff Visuals & 0s Cooldown Toggle
+- **Cypher Dummy (`models.js`, `entities.js`, `abilities.js`)**:
+  - Added `'cypher'` to `GLB_AVAILABLE_AGENTS` (`cypher.glb`).
+  - Replaced cylinder dummy in `spawnPracticeDummy` with Cypher champion mesh + `ccRig`, animated every frame in `entities.js` (`blind`, `nearsight`, `fragile`, `stun`, `root`, `slow`).
+  - Separated `stun` (`stunUntil`) and `root` (`rootUntil`) in `_applyCC` so root chains render distinctly from stun spirals.
+- **0s Cooldown Toggle (`game.js`, `index.html`)**: Converted `Hồi chiêu 0s` into a persistent toggle (`Hồi chiêu 0s: BẬT` / `TẮT`) that continuously resets cooldowns, charges, energy, and mana while enabled.
+
+## 2026-11-27 — Miks Lobby Centering & Height (2.05m), Miks C Grenade Center, Practice Map Reset & Yoru X 12s
+- **Miks Model (`models.js`)**: Added `ROTATE_Y_BY_AGENT = { miks: -Math.PI / 2 }` and `miks: 2.05` in `TARGET_HEIGHT_BY_AGENT` so Miks faces forward centered inside the lobby pedestal circle and matches standard champion height/hitbox (`2.05m` / `0.75m`).
+- **Miks C Center (`models.js`, `abilities.js`)**: Added `loadMiksGrenadeMesh()` and attached `fp_miks_grenade.glb` to the center of Miks's `C` detonation zone.
+- **Practice Mode Reset (`game.js`)**: Cleared `entities.dummies` and reset `practiceZeroCd` in `startMatch()` so every Practice Mode entry starts with a clean map and no leftover dummies.
+- **Yoru X Duration (`agents_tank_assassin.js`, `abilities.js`)**: Set Yoru `X` (`yoru_ult`) duration to `12.0s`.
+
+### 2026-11-27 — Raze Boombot Freeze Fix & Steve Diamond Sword Final Pose
+- `public/js/engine/abilities.js`: Removed stray `pr.isRazeRocket` branch inside `this.boomBots` update loop (where `pr` was undefined and threw `ReferenceError` every frame, freezing the screen when Raze deployed Boombot).
+- `public/js/engine/models.js`: Fixed `weapon_diamond_sword.glb` rotation (`-Math.PI / 2 - 0.36` on X) so the blade tip points upward and slightly forward (`-Z`), seated the bottom hilt inside Steve's restored right hand + cyan sleeve (`hand`, `sleeve`), and adjusted `basePos` for `mode === 'sword'` to `(0.30, -0.22, -0.46)`.
+
+### 2026-11-28 — Raze Boombot GLB Model & Stationary Facing Viewmodels (Yoru X / Raze C)
+- `public/assets/models/raze_boombot.glb`: Copied newest `raze_boom_bot__valorant.glb` from Downloads.
+- `public/js/engine/models.js`, `public/js/engine/vfx.js`, `public/js/engine/abilities.js`: Added `loadRazeBoombotMesh()` and used `raze_boombot.glb` for both Raze `C` first-person hold viewmodel and deployed `boombot` pet on the map.
+- `public/js/engine/models.js`, `public/js/engine/game.js`: Added `noBob` alongside `noSpin` for `yoru_mask` and `raze_boombot` so both stay completely still (`đứng im`) without spinning or bobbing when equipped, with faces oriented toward the screen (`+Z`).
+
+### 2026-11-28 — Remove Legacy 3D Fallbacks & Cache Dedicated Ability Models
+- `public/js/engine/models.js`: Added `specialPropProtoCache`, `getCachedSpecialProp()`, and `attachCachedSpecialProp()`, preloaded `fp_golden_apple.glb` alongside `fp_jett_knife.glb`, `fp_yoru_mask.glb`, `fp_miks_grenade.glb`, and `raze_boombot.glb`, and removed all legacy primitive 3D fallback meshes from `jett_knives`, `golden_apple`, `raze_boombot`, `miks_grenade`, and `yoru_mask`.
+- `public/js/engine/vfx.js`: Removed legacy primitive chassis/bumper/eye/wheels/dish fallback meshes from `createPetMesh('boombot')` so deployed Boombot uses the cached `raze_boombot.glb` prototype directly.
+
+### 2026-11-28 — Pet Target Detection Fix (Dummies + 8m Range)
+- `public/js/config/agents_marksman_mage_support.js`: Expanded `raze_boombot` and `kj_alarmbot` `detectRange` from `4.0`m to `8.0`m.
+- `public/js/engine/vfx.js`: Updated `createPetMesh('boombot')` default `coneR` to `8.0`m.
+- `public/js/engine/abilities.js`: Fixed `boomBots` and all `isPet` seekers (`gekko_wingman`, `gekko_thrash`, `kj_alarmbot`, `skye_wolf`, `skye_hawk`, `fade_prowler`, `sova_drone`, `tejo_drone`, `skye_seeker`) so they detect `isDummy` targets in Practice Mode as well as champions (while respecting `yoruUltUntil`), added close-proximity `d <= 2.5` fallback lock-on so pets never run past targets at low FPS, and enforced `Math.max(8.0, ...)` minimum `detectRange`.
+
+### 2026-11-28 — Custom Jungle Monster Attack Audio & Gekko E Flash
+- `public/assets/audio/monster_attack.mp3`: Added user-uploaded jungle monster attack audio.
+- `public/js/engine/audio.js`: Replaced the old synthesized "bạch bạch" thump + growl in `playJungleAttack()` with `./assets/audio/monster_attack.mp3` (decoded into `AudioBuffer` on `unlock()` with HTML5 `Audio` fallback).
+- `public/js/engine/abilities.js`: Updated `gekko_dizzy` (`E`) to play `'flash'` audio on detonate, target both champions and Practice Mode dummies (`isDummy`), respect Yoru `X` flash immunity (`yoruUltUntil`), and apply `'blind'` (flash) + ability damage.
+
+### 2026-11-28 — Remove Champion Overhead HP Bars & Show Hit-Target HP Above Crosshair
+- `public/js/ui/hud_ui.js`: Removed champions from `_updateWorldHealthBars()` so champions no longer see each other's overhead HP bars; added `showHitTargetHp()` / `_updateHitTargetHp()` to display the hit enemy's current HP (`hp / maxHp` + bar) above the crosshair for 1.8s.
+- `public/index.html`, `public/css/styles.css`, `public/js/engine/game.js`: Added `#hit-target-hp` inside `#crosshair-wrap` and wired `onUnitDamaged` to trigger `this.hud.showHitTargetHp(target)`.
+
+### 2026-11-28 — Fix Red Buff Broken Front Arms / Ground-Stuck Claws
+- `public/js/engine/entities.js`: Added a dedicated `c.type === 'red'` branch in `_animateMonster()` keeping `ArmL`/`ArmR`/`LegL`/`LegR` locked to `baseRot` (because `monster_red.glb` has the front claws baked into `LegL`/`LegR` while upper arms are in `ArmL`/`ArmR`) and animating the whole `modelRoot` with stomp/lunge/slam motion instead.
