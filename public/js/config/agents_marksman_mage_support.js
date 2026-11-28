@@ -14,8 +14,8 @@ export const AGENTS_MARKSMAN_MAGE_SUPPORT = [
     abilities: {
       C: {
         name: 'Đèn Kích Thích (Stim Beacon)', icon: '⚡', cd: [15, 14, 13, 12, 11], mana: [50, 50, 50, 50, 50], maxRank: 5,
-        desc: 'Ném đèn khuếch đại vùng 7m trong 7s: +35% Tốc độ bắn và +20% Tốc độ chạy cho toàn bộ đồng minh.',
-        kind: 'zone_buff', params: { fpProp: 'brim_bracer', range: 16, radius: 7.0, duration: 7.0, asBoost: 0.35, msBoost: 0.20, pulseStyle: 'stim_beacon', color: 0xf97316 },
+        desc: 'Ném đèn khuếch đại gió vàng vùng 7m trong 7s: +35% Tốc độ bắn và +20% Tốc độ chạy cho toàn bộ đồng minh.',
+        kind: 'zone_buff', params: { fpProp: 'brim_bracer', element: 'wind', range: 16, radius: 7.0, duration: 7.0, asBoost: 0.35, msBoost: 0.20, pulseStyle: 'stim_beacon', color: 0xfacc15 },
       },
       Q: {
         name: 'Đạn Cháy (Incendiary)', icon: '🔥', cd: [14, 13, 12, 11, 10], mana: [55, 60, 65, 70, 75], maxRank: 5,
@@ -29,8 +29,8 @@ export const AGENTS_MARKSMAN_MAGE_SUPPORT = [
       },
       X: {
         name: 'Không Kích Quỹ Đạo (Orbital Strike)', icon: '🛰️', cd: [95, 80, 65], mana: [100, 100, 100], maxRank: 3,
-        desc: 'CHIÊU CUỐI: Gọi tia laser vệ tinh khổng lồ bán kính 8.5m nổ 5 nhịp cực mạnh gây 320–560 (+120% AP + 80% AD) ST Phép trong 3s.',
-        kind: 'zone_dot', params: { castDelay: 1.5, falloffPer3m: 0.08, fpProp: 'brim_bracer', range: 35, radius: 15.0, dmg: 320, dmgPerRank: 120, apRatio: 1.2, adRatio: 0.8, duration: 3.0, ticks: 5, pulseExplosion: true, pulseStyle: 'orbital_laser', dmgType: 'magic', pillar: true, color: 0xf97316 },
+        desc: 'CHIÊU CUỐI: Cảnh báo vòng tròn đỏ 1.0s rồi gọi tia laser vệ tinh khổng lồ nổ 5 nhịp cực mạnh gây 320–560 (+120% AP + 80% AD) ST Phép trong 3s.',
+        kind: 'zone_dot', params: { castDelay: 1.0, falloffPer3m: 0.08, fpProp: 'brim_bracer', range: 35, radius: 15.0, dmg: 320, dmgPerRank: 120, apRatio: 1.2, adRatio: 0.8, duration: 3.0, ticks: 5, pulseExplosion: true, pulseStyle: 'orbital_laser', dmgType: 'magic', pillar: true, color: 0xf97316 },
       },
     },
   },

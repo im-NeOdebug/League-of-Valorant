@@ -356,3 +356,8 @@ Journal maintained under the `universal-modder` workflow (`mod-any-game` / `asse
 - `public/js/config/agents_tank_assassin.js`: Updated Waylay `Q` (`distSingle: 15`, `distDouble: 14`), `E` (`tpDarkness: true`, `tpTint: 'tp-gold-silver'`), and `X` (`castDelay: 1.0`).
 - `public/css/styles.css`, `public/js/engine/game.js`: Added `#fx-tp-darkness.tp-gold-silver` gold + silver recall vignette for Waylay E2 and skipped ground gravity clamp while `isDashing && c.dashing3D` so Waylay can dash upward into the sky.
 - `public/js/engine/abilities.js`: Applied `d.dirY` vertical movement in `activeDashes` for 3D dashes (`waylay_q`), and added `castDelay` + ground warning zone (`warnGrp`) to `line_cc` (`waylay` X).
+
+### 2026-11-28 — Brimstone C Yellow Wind Swirl & X 1s Red Circle Warning Delay
+- `public/js/config/agents_marksman_mage_support.js`: Updated Brimstone `C` (`Stim Beacon`) to `color: 0xfacc15, element: 'wind'` and `X` (`Orbital Strike`) to `castDelay: 1.0`.
+- `public/js/engine/vfx.js`: Added `stim_beacon` yellow beacon + rotating wind-swirl ring arcs in `createElementalZone()` (replacing fire flames).
+- `public/js/engine/abilities.js`: Applied `p.element` override for `zone_buff`/`zone_dot` (`Stim Beacon` uses yellow `'wind'` trail/ring instead of fire), and added `p.castDelay` red ground circle warning (`CircleGeometry` + `createLandingReticle`) before `Orbital Strike` (`X`) detonates.

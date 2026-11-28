@@ -1720,16 +1720,20 @@ export class AbilitySystem {
         const dur = p.duration || 4.0;
         const ticks = p.ticks || Math.max(1, Math.round(dur * 2));
         const healAllies = p.healAllies ? p.healAllies + (p.healAlliesPerRank || 0) * (effRank - 1) : 0;
+        const zoneElem = p.element || elem;
         const deployZone = (lx, lz) => {
           soundEngine.playAbility(ab.kind === 'zone_dot' ? 'explosion' : 'generic');
-          const zm = this.vfx.createElementalZone(elem, rad, color, { pillar: !!p.pillar, pulseStyle: p.pulseStyle });
+          const zm = this.vfx.createElementalZone(zoneElem, rad, color, { pillar: !!p.pillar, pulseStyle: p.pulseStyle });
           zm.position.set(lx, 0, lz);
           if (p.fpProp === 'miks_grenade') {
             loadMiksGrenadeMesh().then((gMesh) => zm.add(gMesh)).catch(() => {});
           }
           this.game.scene.add(zm);
           this.vfx.trackAnimatedGroup(zm);
-          this._spawnRingVfx(lx, 0, lz, rad * 0.85, color, 0.55, elem);
+          this._spawnRingVfx(lx, 0, lz, rad * 0.85, color, 0.55, zoneElem);
+          if (p.pulseStyle === 'stim_beacon') {
+            this.vfx.spawnDashWindTrail(new THREE.Vector3(lx, 0.5, lz), 0, -1, 0xfacc15);
+          }
           this.zones.push({
             x: lx, z: lz, radius: rad, until: this.game.time + dur,
             nextTick: this.game.time + 0.05, interval: dur / ticks,
@@ -1773,9 +1777,28 @@ export class AbilitySystem {
               if (m === 0) deployZone(zx, zz);
             });
           }
+        } else if (p.castDelay && p.castDelay > 0) {
+          soundEngine.playAbility('generic');
+          const warnGrp = new THREE.Group();
+          const warnDisc = new THREE.Mesh(
+            new THREE.CircleGeometry(rad, 40),
+            new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false })
+          );
+          warnDisc.rotation.x = -Math.PI / 2;
+          warnDisc.position.set(zx, 0.12, zz);
+          const warnRing = this.vfx.createLandingReticle(zx, zz, rad, 0xef4444);
+          warnGrp.add(warnDisc, warnRing);
+          this.game.scene.add(warnGrp);
+          this.delayedCasts.push({
+            executeAt: now + p.castDelay,
+            onExecute: () => {
+              this._disposeObject(warnGrp);
+              if (unit.alive) deployZone(zx, zz);
+            },
+          });
         } else if ((p.range || 0) > 0 && !p.pillar) {
           soundEngine.playAbility('generic');
-          this._launchParabolicThrow(unit, zx, zz, elem, color, deployZone, { reticleRadius: rad * 0.65 });
+          this._launchParabolicThrow(unit, zx, zz, zoneElem, color, deployZone, { reticleRadius: rad * 0.65 });
         } else {
           deployZone(zx, zz);
         }

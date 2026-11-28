@@ -973,6 +973,28 @@ export class ElementalVFX {
       const core = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.52, pStyle === 'kj_lockdown' ? 1.5 : 0.28, 12), new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xeab308, emissiveIntensity: 0.85, metalness: 0.75 }));
       core.position.y = pStyle === 'kj_lockdown' ? 0.75 : 0.15;
       grp.add(core);
+    } else if (pStyle === 'stim_beacon') {
+      const beacon = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28, 0.36, 0.42, 12),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xeab308, emissiveIntensity: 0.9, metalness: 0.55, roughness: 0.25 })
+      );
+      beacon.position.y = 0.21;
+      grp.add(beacon);
+      const windMat = new THREE.MeshBasicMaterial({
+        color: 0xfef08a,
+        transparent: true,
+        opacity: 0.72,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      for (let i = 0; i < 3; i++) {
+        const arc = new THREE.Mesh(new THREE.RingGeometry(radius * (0.36 + i * 0.2), radius * (0.44 + i * 0.2), 28, 1, i * 1.4, Math.PI * 1.15), windMat);
+        arc.rotation.x = -Math.PI / 2;
+        arc.position.y = 0.16 + i * 0.18;
+        grp.add(arc);
+      }
+      grp.userData.spinSpeed = 4.2;
     } else if (element === 'fire' && !opts.pillar) {
       const flameMat = new THREE.MeshBasicMaterial({
         map: this.tex.flame,
