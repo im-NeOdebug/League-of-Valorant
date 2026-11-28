@@ -17,22 +17,22 @@ export const AGENTS_CROSSOVER = [
     abilities: {
       C: {
         name: 'Cần Câu Cá (Fishing Rod)', icon: '🎣', cd: [8, 7.5, 7, 6.5, 6], mana: [30, 30, 30, 30, 30], maxRank: 5,
-        desc: 'Trang bị Cần Câu độc quyền: Chuột phải ném móc parabol găm vào tướng địch đầu tiên, Chuột phải lần 2 kéo địch về phía Steve. Chuột trái để cất cần câu.',
+        desc: 'Trang bị Cần Câu: Chuột phải ném móc vào tướng địch đầu tiên, Chuột phải lần 2 kéo địch về phía Steve.',
         kind: 'steve_rod', params: { range: 26, speed: 34, dmg: 85, dmgPerRank: 25, adRatio: 0.65, dmgType: 'physical', color: 0xeab308 },
       },
       Q: {
         name: 'Khiên Minecraft (Shield)', icon: '🛡️', cd: [14, 13, 12, 11, 10], mana: [40, 40, 40, 40, 40], maxRank: 5,
-        desc: 'Trang bị Khiên ở tay trái trong 10s (vẫn cầm kiếm tay phải). Giữ Chuột phải giơ khiên giảm 30% mọi sát thương nhận vào. Hết 10s hồi 10% Máu tối đa!',
+        desc: 'Trang bị Khiên trong 10s: giữ Chuột phải giảm 30% sát thương nhận vào, hết 10s hồi 10% Máu tối đa.',
         kind: 'steve_shield', params: { duration: 10.0, dmgReduce: 0.30, endHealPct: 0.10, color: 0x94a3b8 },
       },
       E: {
         name: 'Táo Vàng (Golden Apple)', icon: '🍎', cd: [16, 15, 14, 13, 12], mana: [45, 45, 45, 45, 45], maxRank: 5,
-        desc: 'Trang bị Táo Vàng tay phải: Giữ Chuột phải 1s để ăn, nhận Giáp ảo 12% Máu tối đa và hồi 2% Máu tối đa mỗi giây trong 5 giây!',
+        desc: 'Trang bị Táo Vàng: giữ Chuột phải 1s để ăn, nhận Giáp ảo 12% Máu tối đa và hồi 2% Máu tối đa/s trong 5s.',
         kind: 'steve_apple', params: { eatTime: 1.0, shieldPct: 0.12, regenPctPerSec: 0.02, regenDur: 5.0, color: 0xfacc15 },
       },
       X: {
         name: 'Chiến Thần Sinh Tồn (Netherite Mode)', icon: '⚔️', cd: [85, 70, 55], mana: [100, 100, 100], maxRank: 3,
-        desc: 'CHIÊU CUỐI (20s): +30% Máu tối đa, hồi 1.5% (+0.3%/cấp) Máu/s, +20% (+2.5%/cấp) AD, +30 Tốc chạy, +30 (+15/cấp) Giáp & Kháng phép!',
+        desc: 'Trong 20s: +30% Máu tối đa, hồi 1.5% (+0.3%/cấp) Máu/s, +20% (+2.5%/cấp) AD, +30 Tốc chạy, +30 (+15/cấp) Giáp & Kháng phép.',
         kind: 'steve_ult', params: { duration: 20.0, maxHpPct: 0.30, regenPct: 0.015, regenPctPerRank: 0.003, adPct: 0.20, adPctPerRank: 0.025, msFlat: 30, resistFlat: 30, resistPerRank: 15, color: 0x22d3ee },
       },
     },
@@ -54,22 +54,22 @@ export const AGENTS_CROSSOVER = [
     abilities: {
       C: {
         name: 'Hoa Lửa (Fire Flower)', icon: '🔥', cd: [9, 8.5, 8, 7.5, 7], mana: [40, 45, 50, 55, 60], maxRank: 5,
-        desc: 'Ném cầu lửa rực cháy phát nổ bán kính 4.5m gây 105–245 (+85% AP) ST Phép và thiêu đốt nhẹ.',
+        desc: 'Ném cầu lửa phát nổ gây 105–245 (+85% AP) ST Phép.',
         kind: 'projectile_aoe', params: { range: 28, radius: 4.5, speed: 36, dmg: 105, dmgPerRank: 35, apRatio: 0.85, dmgType: 'magic', color: 0xf97316 },
       },
       Q: {
         name: 'Mai Rùa Truy Đuổi (Koopa Shell)', icon: '🐢', cd: [13, 12, 11, 10, 9], mana: [50, 55, 60, 65, 70], maxRank: 5,
-        desc: 'Đá mai rùa tự động truy đuổi tướng địch gần nhất gây 95–215 (+75% AP) ST Phép và Hất tung/Choáng 1.6s.',
+        desc: 'Đá mai rùa truy đuổi tướng địch gần nhất gây 95–215 (+75% AP) ST Phép và Choáng 1.6s.',
         kind: 'seeker', params: { range: 28, speed: 19, radius: 4.5, dmg: 95, dmgPerRank: 30, apRatio: 0.75, cc: 'stun', ccDur: 1.6, dmgType: 'magic', color: 0x16a34a },
       },
       E: {
         name: 'Cú Nhảy Siêu Đẳng (Super Stomp)', icon: '🍄', cd: [13, 12, 11, 10, 9], mana: [45, 45, 45, 45, 45], maxRank: 5,
-        desc: 'Lướt vút tới trước 13m kèm vệt gió vượt chướng ngại vật và dậm mạnh gây 90–210 (+70% AP) ST Phép + Làm chậm 45% 2.5s.',
+        desc: 'Lướt tới trước 13m và dậm gây 90–210 (+70% AP) ST Phép + Làm chậm 45% trong 2.5s.',
         kind: 'dash', params: { distance: 13, dashDuration: 0.38, windTrail: true, verticalLift: 7.0, dmg: 90, dmgPerRank: 30, apRatio: 0.7, cc: 'slow', ccDur: 2.5, aoeOnEnd: 5.5, color: 0xef4444 },
       },
       X: {
         name: 'Ngôi Sao Bất Tử (Super Star)', icon: '🌟', cd: [85, 70, 55], mana: [100, 100, 100], maxRank: 3,
-        desc: 'CHIÊU CUỐI: Hóa thân cầu vồng BẤT TỬ trong 5 giây: Miễn nhiễm mọi sát thương & khống chế, +50% Tốc chạy và chạm vào địch gây 200–380 (+100% AP) ST Phép!',
+        desc: 'Bất tử trong 5s: miễn nhiễm sát thương & khống chế, +50% Tốc chạy và chạm địch gây 200–380 (+100% AP) ST Phép.',
         kind: 'buff', params: { invuln: true, immuneCC: true, msBoost: 0.50, auraDmg: 95, auraRadius: 5.0, duration: 5.0, rainbow: true, color: 0xfacc15 },
       },
     },
@@ -91,22 +91,22 @@ export const AGENTS_CROSSOVER = [
     abilities: {
       C: {
         name: 'Cúp Điện (Power Outage)', icon: '💡', cd: [14, 13, 12, 11, 10], mana: [50, 50, 50, 50, 50], maxRank: 5,
-        desc: 'Ngắt điện bán kính 11m: Thu hẹp tầm nhìn (Nearsight) toàn bộ địch 3.0s, gây 75–175 (+65% AP) ST Phép và tăng +25% Tốc chạy cho Freddy.',
+        desc: 'Ngắt điện gây 75–175 (+65% AP) ST Phép, Mù (Nearsight) địch 3.0s và tăng +25% Tốc chạy.',
         kind: 'nearsight', params: { range: 0, width: 11.0, dmg: 75, dmgPerRank: 25, apRatio: 0.65, duration: 3.0, msBoost: 0.25, color: 0x1e293b },
       },
       Q: {
         name: 'Vết Cào 87 (Triple Claw)', icon: '🐾', cd: [11, 10, 9, 8, 7], mana: [45, 50, 55, 60, 65], maxRank: 5,
-        desc: 'Cào 3 nhát móng trắng sắc bén trước mặt gây 110–250 (+110% AD) ST Vật lý và Làm chậm 50% trong 2.0s.',
+        desc: 'Cào trước mặt gây 110–250 (+110% AD) ST Vật lý và Làm chậm 50% trong 2.0s.',
         kind: 'line_cc', params: { range: 11, width: 4.5, dmg: 110, dmgPerRank: 35, adRatio: 1.1, cc: 'slow', ccDur: 2.0, dmgType: 'physical', tripleClaw: true, color: 0xffffff },
       },
       E: {
         name: 'Vồ Jumpscare', icon: '⚡', cd: [13, 12, 11, 10, 9], mana: [45, 45, 45, 45, 45], maxRank: 5,
-        desc: 'Lướt vút 15m kèm vệt gió xuyên qua con mồi gây 85–185 (+80% AD) ST Vật lý và Hoảng sợ/Choáng nhẹ 1.2s.',
+        desc: 'Lướt 15m xuyên qua mục tiêu gây 85–185 (+80% AD) ST Vật lý và Choáng 1.2s.',
         kind: 'dash', params: { distance: 15, dashDuration: 0.36, windTrail: true, dmg: 85, dmgPerRank: 25, adRatio: 0.8, cc: 'concuss', ccDur: 1.2, color: 0x92400e },
       },
       X: {
         name: 'Đêm Kinh Hoàng (Showtime Jumpscare)', icon: '🎩', cd: [80, 68, 56], mana: [100, 100, 100], maxRank: 3,
-        desc: 'CHIÊU CUỐI: Cúp điện toàn vùng 16m, Tàng hình 2.5s rồi nhảy vồ cực mạnh gây 250–450 (+140% AD) ST Vật lý + Làm choáng 2.0s!',
+        desc: 'Tàng hình 2.5s rồi nhảy vồ gây 250–450 (+140% AD) ST Vật lý và Choáng 2.0s.',
         kind: 'buff', params: { stealth: true, msBoost: 0.45, asBoost: 0.40, auraDmg: 125, auraRadius: 7.0, shield: 220, duration: 4.5, color: 0xf59e0b },
       },
     },
@@ -128,22 +128,22 @@ export const AGENTS_CROSSOVER = [
     abilities: {
       C: {
         name: 'Cà Chua Maxim (Maxim Tomato)', icon: '🍅', cd: [15, 14, 13, 12, 11], mana: [55, 55, 55, 55, 55], maxRank: 5,
-        desc: 'Ném Cà Chua khổng lồ hồi 160–340 (+90% AP) Máu cho Kirby và toàn bộ đồng minh trong bán kính 10m!',
+        desc: 'Hồi 160–340 (+90% AP) Máu cho bản thân và đồng minh xung quanh.',
         kind: 'aoe_heal', params: { radius: 10, heal: 160, healPerRank: 45, apRatio: 0.9, color: 0xf43f5e },
       },
       Q: {
         name: 'Phun Sao Băng (Star Spit)', icon: '⭐', cd: [11, 10, 9, 8, 7], mana: [45, 50, 55, 60, 65], maxRank: 5,
-        desc: 'Bắn ngôi sao vàng khổng lồ gây 105–245 (+85% AP) ST Phép và Đẩy lùi + Choáng 1.5s.',
+        desc: 'Bắn ngôi sao gây 105–245 (+85% AP) ST Phép, Đẩy lùi và Choáng 1.5s.',
         kind: 'projectile_aoe', params: { range: 28, radius: 5.0, speed: 36, dmg: 105, dmgPerRank: 35, apRatio: 0.85, cc: 'concuss', ccDur: 1.5, knockback: true, dmgType: 'magic', color: 0xfde047 },
       },
       E: {
         name: 'Hít Chân Không (Inhale)', icon: '🌪️', cd: [14, 13, 12, 11, 10], mana: [55, 55, 55, 55, 55], maxRank: 5,
-        desc: 'Hút mạnh toàn bộ kẻ địch trong vùng 10m kéo sát lại trước mặt, Làm chậm 50% và gây 85–185 (+65% AP) ST Phép.',
+        desc: 'Hút kẻ địch lại trước mặt, gây 85–185 (+65% AP) ST Phép và Làm chậm 50%.',
         kind: 'zone_cc', params: { range: 8, radius: 10.0, dmg: 85, dmgPerRank: 25, apRatio: 0.65, pullCenter: true, cc: 'slow', ccDur: 2.5, duration: 1.5, color: 0xf9a8d4 },
       },
       X: {
         name: 'Ngôi Sao Bay Siêu Tốc (Warp Star)', icon: '🌠', cd: [85, 70, 55], mana: [100, 100, 100], maxRank: 3,
-        desc: 'CHIÊU CUỐI: Cưỡi Ngôi Sao Bay lướt vút 24m kèm vệt gió nổ tung bán kính 10m gây 240–440 (+115% AP) ST Phép, Choáng 2.2s và Hồi 250 Máu cho đồng minh xung quanh!',
+        desc: 'Lướt 24m và phát nổ gây 240–440 (+115% AP) ST Phép, Choáng 2.2s và hồi 250 Máu cho đồng minh.',
         kind: 'dash', params: { distance: 24, dashDuration: 0.44, windTrail: true, verticalLift: 5.0, dmg: 240, dmgPerRank: 100, apRatio: 1.15, cc: 'stun', ccDur: 2.2, aoeOnEnd: 10.0, healAllies: 250, color: 0xfacc15 },
       },
     },

@@ -365,3 +365,6 @@ Journal maintained under the `universal-modder` workflow (`mod-any-game` / `asse
 ### 2026-11-28 — Waylay Mid-Air Hover Between Double Dash & Hinder (Trì Trệ) Visual FX
 - `public/js/engine/abilities.js`, `public/js/engine/game.js`: Added `unit.hoverUntil = now + (p.doubleDelay || 0.7)` on Waylay double-dash (`waylay_q`) and suspended gravity while `hoverUntil > now` so Waylay hovers mid-air during the delay before the second dash.
 - `public/js/engine/models.js`, `public/js/engine/game.js`, `public/js/engine/entities.js`: Added golden prismatic ring + orbiting shard visual (`hinderPrism`) for Waylay's `hinder` (`Trì Trệ`) debuff on both champions and Practice Mode dummies.
+
+### 2026-11-28 — Clean Concise Ability Descriptions
+- `public/js/config/agents_crossover.js`, `public/js/config/agents_marksman_mage_support.js`, `public/js/config/agents_tank_assassin.js`: Rewrote all champion ability `desc` strings to concisely state only the action/effect, damage, and debuffs/buffs with durations, removing redundant visual/flavor/range/internal-mechanic phrasing.
