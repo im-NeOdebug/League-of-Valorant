@@ -2171,8 +2171,28 @@ function createStatusEffectRig() {
   slowSnow.position.y = 0.32;
   slowSnow.visible = false;
 
-  rig.add(flashSuns, nearEyes, fragileShell, stunSpiral, rootChains, slowSnow);
-  rig.userData = { flashSuns, nearEyes, fragileShell, stunSpiral, rootChains, slowSnow };
+  // 7. Hinder (Trì Trệ - Waylay): golden prismatic rings & floating light shards orbiting body
+  const hinderPrism = new THREE.Group();
+  hinderPrism.position.y = 1.05;
+  const hRingMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.85 });
+  const hRingA = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.024, 8, 28), hRingMat);
+  hRingA.rotation.x = Math.PI * 0.42;
+  hRingA.rotation.y = 0.35;
+  const hRingB = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.022, 8, 28), new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.85 }));
+  hRingB.rotation.x = -Math.PI * 0.38;
+  hRingB.rotation.z = 0.4;
+  hinderPrism.add(hRingA, hRingB);
+  const shardMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2;
+    const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), shardMat);
+    shard.position.set(Math.cos(a) * 0.64, (i % 2 === 0 ? 0.22 : -0.22), Math.sin(a) * 0.64);
+    hinderPrism.add(shard);
+  }
+  hinderPrism.visible = false;
+
+  rig.add(flashSuns, nearEyes, fragileShell, stunSpiral, rootChains, slowSnow, hinderPrism);
+  rig.userData = { flashSuns, nearEyes, fragileShell, stunSpiral, rootChains, slowSnow, hinderPrism };
   return rig;
 }
 
@@ -2489,6 +2509,10 @@ export function animateChampionMesh(mesh, dt, state) {
     ud.stunSpiral.visible = alive && !!cf.stun;
     ud.rootChains.visible = alive && !!cf.root;
     ud.slowSnow.visible = alive && !!cf.slow;
+    if (ud.hinderPrism) {
+      ud.hinderPrism.visible = alive && !!cf.hinder;
+      if (ud.hinderPrism.visible) ud.hinderPrism.rotation.y += dt * 3.2;
+    }
     if (ud.flashSuns.visible) ud.flashSuns.children.forEach((s) => { s.rotation.z += dt * 4.0; });
     if (ud.stunSpiral.visible) ud.stunSpiral.rotation.y += dt * 5.5;
   }

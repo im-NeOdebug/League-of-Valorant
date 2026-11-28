@@ -2472,7 +2472,7 @@ export class GameEngine {
       const floorY = this.abilities.isoDuel && (c === this.abilities.isoDuel.caster || c === this.abilities.isoDuel.target)
         ? 85.4
         : this._getSurfaceHeight(c.pos.x, c.pos.z, c.pos.y);
-      if ((c.dashingUntil || 0) > now && c.dashing3D) {
+      if (((c.dashingUntil || 0) > now && c.dashing3D) || (c.hoverUntil || 0) > now) {
         c.velY = 0;
       } else if (c.pos.y > floorY + 0.02 || c.velY > 0) {
         c.velY -= 21 * dt;
@@ -2526,6 +2526,7 @@ export class GameEngine {
             stun: (c.stunUntil || 0) > now,
             root: (c.rootUntil || 0) > now,
             slow: Array.isArray(c.buffs) && c.buffs.some((b) => (b.slow || 0) > 0 && b.until > now),
+            hinder: Array.isArray(c.buffs) && c.buffs.some((b) => b.hinder && b.until > now),
           },
         });
       } else {

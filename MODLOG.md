@@ -361,3 +361,7 @@ Journal maintained under the `universal-modder` workflow (`mod-any-game` / `asse
 - `public/js/config/agents_marksman_mage_support.js`: Updated Brimstone `C` (`Stim Beacon`) to `color: 0xfacc15, element: 'wind'` and `X` (`Orbital Strike`) to `castDelay: 1.0`.
 - `public/js/engine/vfx.js`: Added `stim_beacon` yellow beacon + rotating wind-swirl ring arcs in `createElementalZone()` (replacing fire flames).
 - `public/js/engine/abilities.js`: Applied `p.element` override for `zone_buff`/`zone_dot` (`Stim Beacon` uses yellow `'wind'` trail/ring instead of fire), and added `p.castDelay` red ground circle warning (`CircleGeometry` + `createLandingReticle`) before `Orbital Strike` (`X`) detonates.
+
+### 2026-11-28 — Waylay Mid-Air Hover Between Double Dash & Hinder (Trì Trệ) Visual FX
+- `public/js/engine/abilities.js`, `public/js/engine/game.js`: Added `unit.hoverUntil = now + (p.doubleDelay || 0.7)` on Waylay double-dash (`waylay_q`) and suspended gravity while `hoverUntil > now` so Waylay hovers mid-air during the delay before the second dash.
+- `public/js/engine/models.js`, `public/js/engine/game.js`, `public/js/engine/entities.js`: Added golden prismatic ring + orbiting shard visual (`hinderPrism`) for Waylay's `hinder` (`Trì Trệ`) debuff on both champions and Practice Mode dummies.

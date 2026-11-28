@@ -1099,10 +1099,12 @@ export class AbilitySystem {
         };
         launch3D(d3, dist);
         if (isDouble) {
+          unit.hoverUntil = now + (p.doubleDelay || 0.7);
           this.delayedCasts.push({
             executeAt: now + (p.doubleDelay || 0.7),
             onExecute: () => {
               if (!unit.alive) return;
+              unit.hoverUntil = 0;
               const newDir = this._forwardDir(unit).normalize();
               soundEngine.playAbility('dash');
               launch3D(newDir, dist);

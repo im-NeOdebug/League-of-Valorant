@@ -1914,6 +1914,7 @@ export class EntityManager {
             stun: (dm.stunUntil || 0) > now || (dm.concussUntil || 0) > now,
             root: (dm.rootUntil || 0) > now,
             slow: Array.isArray(dm.buffs) && dm.buffs.some((b) => (b.slow || 0) > 0 && b.until > now),
+            hinder: Array.isArray(dm.buffs) && dm.buffs.some((b) => b.hinder && b.until > now),
           },
         });
       }
