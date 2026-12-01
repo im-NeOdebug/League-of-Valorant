@@ -2516,7 +2516,7 @@ export class GameEngine {
       const distToCam = this.localPlayer ? Math.hypot(c.pos.x - this.localPlayer.pos.x, c.pos.z - this.localPlayer.pos.z) : 0;
       const inRange80 = distToCam <= 80;
       if (c.glowOutline) {
-        c.glowOutline.visible = !c.isLocalPlayer && c.alive && inRange80 && (c.glowingUntil || 0) > now;
+        c.glowOutline.visible = !c.isLocalPlayer && c.alive && inRange80 && ((c.glowingUntil || 0) > now || (c.revealedUntil || 0) > now);
       }
       const shouldAnim = c.isLocalPlayer || (inRange80 && (distToCam < 52 || ((this._frameCounter + (c.slot || 0)) % 3 === 0)));
       if (shouldAnim) {

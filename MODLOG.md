@@ -373,3 +373,8 @@ Journal maintained under the `universal-modder` workflow (`mod-any-game` / `asse
 - `public/js/config/agents_crossover.js`: Updated Freddy `C` (`width: 22.0`, `blackShockwave: true`), `Q` (`kind: 'freddy_q_buff'`, 5s claw empowerment + bonus physical AoE damage + slow + screen scratch), and `X` (`kind: 'freddy_ult'`, 40m black shockwave blind + 30s empowered pounce state with deferred cooldown).
 - `public/js/engine/vfx.js`, `public/index.html`, `public/css/styles.css`: Replaced `spawnWhiteTripleClawSlash` with 3 jagged crimson-red dripping claw slashes, added `spawnBlackShockwave()`, and added `#fx-freddy-scratch` 3-claw red screen scratch overlay.
 - `public/js/engine/abilities.js`, `public/js/engine/game.js`: Implemented `freddy_q_buff`, `freddy_ult`, `consumeFreddyX()`, melee AoE cleave + bonus damage during `freddyQUntil`, and `freddyScratchUntil` overlay trigger.
+
+### 2026-11-28 — Reveal Glow, <4m Wall Throw Passthrough, Yoru Q Bounce, Raze Q +50% Lift
+- `public/js/engine/game.js`: Enabled `glowOutline` for all enemy champions with `revealedUntil > now` (in addition to `glowingUntil`).
+- `public/js/engine/abilities.js`: Updated `thrownProjectiles` so throws pass through/over walls `< 4m` high and detonate immediately below impact on `>= 4m` walls; added `bounceOnWall` (`0.2s` bounce-back detonation) for Yoru `Q`.
+- `public/js/config/agents_tank_assassin.js`, `public/js/config/agents_marksman_mage_support.js`: Enabled `bounceOnWall: true` on Yoru `Q` and increased Raze `Q` `verticalLift` to `9.75` (`+50%`).

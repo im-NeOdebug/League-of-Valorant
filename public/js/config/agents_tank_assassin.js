@@ -320,7 +320,7 @@ export const AGENTS_TANK_ASSASSIN = [
       Q: {
         name: 'Mù Lòa (Blindside)', icon: '🔵', cd: [12, 11, 10, 9, 8], mana: [50, 50, 50, 50, 50], maxRank: 5,
         desc: 'Ném cầu ánh sáng phát nổ gây Flash 2.0s và 65–145 (+50% AP) ST Phép.',
-        kind: 'flash', params: { fpProp: 'yoru_rift', range: 24, radius: 8.0, dmg: 65, dmgPerRank: 20, apRatio: 0.5, duration: 2.0, color: 0x60a5fa },
+        kind: 'flash', params: { fpProp: 'yoru_rift', bounceOnWall: true, range: 24, radius: 8.0, dmg: 65, dmgPerRank: 20, apRatio: 0.5, duration: 2.0, color: 0x60a5fa },
       },
       E: {
         name: 'Cổng Không Gian (Gatecrash)', icon: '🌌', cd: [15, 14, 13, 12, 11], mana: [55, 55, 55, 55, 55], maxRank: 5,

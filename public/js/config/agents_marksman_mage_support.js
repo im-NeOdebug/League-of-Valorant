@@ -118,8 +118,8 @@ export const AGENTS_MARKSMAN_MAGE_SUPPORT = [
       },
       Q: {
         name: 'Túi Thuốc Nổ (Blast Pack)', icon: '🧨', cd: [12, 11, 10, 9, 8], mana: [40, 40, 40, 40, 40], maxRank: 5,
-        desc: 'Kích nổ túi thuốc phóng Raze lên cao 30% và gây 70–150 (+60% AD) ST Vật lý.',
-        kind: 'dash', params: { fpProp: 'raze_satchel', maxCharges: 2, distance: 13, dashDuration: 0.38, windTrail: true, verticalLift: 8.45, dmg: 70, dmgPerRank: 20, adRatio: 0.6, aoeOnStart: 5.5, color: 0xfacc15 },
+        desc: 'Kích nổ túi thuốc phóng Raze lên cao 50% và gây 70–150 (+60% AD) ST Vật lý.',
+        kind: 'dash', params: { fpProp: 'raze_satchel', maxCharges: 2, distance: 13, dashDuration: 0.38, windTrail: true, verticalLift: 9.75, dmg: 70, dmgPerRank: 20, adRatio: 0.6, aoeOnStart: 5.5, color: 0xfacc15 },
       },
       E: {
         name: 'Lựu Đạn Chùm (Paint Shells)', icon: '💣', cd: [13, 12, 11, 10, 9], mana: [55, 60, 65, 70, 75], maxRank: 5,

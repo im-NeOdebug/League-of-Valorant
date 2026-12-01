@@ -194,6 +194,8 @@ export class AbilitySystem {
       element,
       color,
       detonateOnHit: !!opts.detonateOnHit,
+      bounceOnWall: !!opts.bounceOnWall,
+      bounced: false,
       mesh,
       reticleMesh,
       onLand,
@@ -1317,7 +1319,7 @@ export class AbilitySystem {
         }
         if (ab.kind === 'flash' && !p.decoy) {
           soundEngine.playAbility('generic');
-          this._launchParabolicThrow(unit, tgt.x, tgt.z, elem, color, detonateFlash, { reticleRadius: rad * 0.55 });
+          this._launchParabolicThrow(unit, tgt.x, tgt.z, elem, color, detonateFlash, { reticleRadius: rad * 0.55, bounceOnWall: !!p.bounceOnWall });
         } else {
           detonateFlash(tgt.x, tgt.z);
         }
@@ -2438,9 +2440,33 @@ export class AbilitySystem {
         }
       }
 
-      if (intercepted || directHit || tp.elapsed >= tp.flightTime) {
-        const lx = directHit ? tp.x : tp.tx;
-        const lz = directHit ? tp.z : tp.tz;
+      let wallHit = false;
+      if (!intercepted && tp.elapsed > 0.08 && tp.y < 4.0) {
+        const tallWalls = this.walls.filter((dw) => dw.solid && (dw.height || 4.5) >= 4.0);
+        if (isPointInsideWall(tp.x, tp.z, 0.3, tallWalls)) {
+          if (tp.bounceOnWall && !tp.bounced) {
+            tp.bounced = true;
+            tp.vx = -tp.vx;
+            tp.vz = -tp.vz;
+            tp.vy = Math.max(1.5, tp.vy * 0.45);
+            tp.sx = tp.x;
+            tp.sy = tp.y;
+            tp.sz = tp.z;
+            tp.elapsed = 0;
+            tp.flightTime = 0.2;
+            tp.tx = tp.x + tp.vx * 0.2;
+            tp.tz = tp.z + tp.vz * 0.2;
+            if (tp.reticleMesh) tp.reticleMesh.position.set(tp.tx, 0.12, tp.tz);
+            soundEngine.playAbility('generic');
+            continue;
+          }
+          wallHit = true;
+        }
+      }
+
+      if (intercepted || directHit || wallHit || tp.elapsed >= tp.flightTime) {
+        const lx = (directHit || wallHit) ? tp.x : tp.tx;
+        const lz = (directHit || wallHit) ? tp.z : tp.tz;
         this._disposeObject(tp.mesh);
         if (tp.reticleMesh) this._disposeObject(tp.reticleMesh);
         if (!intercepted && tp.onLand) {
