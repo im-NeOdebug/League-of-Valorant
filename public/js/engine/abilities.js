@@ -2873,6 +2873,36 @@ export class AbilitySystem {
         this.zones.splice(i, 1);
         continue;
       }
+      if (z.pullCenter) {
+        for (const t of this.game.getEnemyTargets(z.owner.team)) {
+          if (!t.alive || (!t.isChampion && !t.isDummy) || (t.immuneCCUntil || 0) > now) continue;
+          const dx = z.x - t.pos.x;
+          const dz = z.z - t.pos.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist <= z.radius + (t.radius || 0.7)) {
+            if (t.buffs) {
+              let pb = t.buffs.find((b) => b.isPullSlow);
+              if (!pb) {
+                pb = { slow: 0.50, until: now + 0.25, isPullSlow: true };
+                t.buffs.push(pb);
+                if (t.isChampion) recalcStats(t);
+              } else {
+                pb.until = now + 0.25;
+              }
+            }
+            if (dist <= 1.25) {
+              t.pullLockUntil = Math.max(t.pullLockUntil || 0, now + 0.15);
+              t.pos.x += dx * Math.min(1, dt * 8);
+              t.pos.z += dz * Math.min(1, dt * 8);
+            } else {
+              const step = Math.min(dist - 1.0, 3.2 * dt);
+              t.pos.x += (dx / dist) * step;
+              t.pos.z += (dz / dist) * step;
+              resolveCircleCollisions(t.pos, t.radius || 0.75, this.walls);
+            }
+          }
+        }
+      }
       if (now >= z.nextTick) {
         z.nextTick = now + z.interval;
         z.tickCount = (z.tickCount || 0) + 1;

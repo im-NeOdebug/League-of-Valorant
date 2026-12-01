@@ -193,12 +193,14 @@ export function updateBotAI(bot, game, dt) {
         dirZ /= dl;
       }
 
-      const speedUnits = (bot.stats?.moveSpeed || 340) / 36;
-      bot.pos.x += dirX * speedUnits * dt;
-      bot.pos.z += dirZ * speedUnits * dt;
-      resolveCircleCollisions(bot.pos, 0.75, game.abilities.walls);
-      bot.yaw = Math.atan2(-dirX, -dirZ);
-      bot.isMoving = true;
+      if (!((bot.rootUntil || 0) > now) && !((bot.pullLockUntil || 0) > now)) {
+        const speedUnits = (bot.stats?.moveSpeed || 340) / 36;
+        bot.pos.x += dirX * speedUnits * dt;
+        bot.pos.z += dirZ * speedUnits * dt;
+        resolveCircleCollisions(bot.pos, 0.75, game.abilities.walls);
+        bot.yaw = Math.atan2(-dirX, -dirZ);
+        bot.isMoving = true;
+      }
     }
   }
 

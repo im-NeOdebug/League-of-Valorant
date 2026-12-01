@@ -378,3 +378,7 @@ Journal maintained under the `universal-modder` workflow (`mod-any-game` / `asse
 - `public/js/engine/game.js`: Enabled `glowOutline` for all enemy champions with `revealedUntil > now` (in addition to `glowingUntil`).
 - `public/js/engine/abilities.js`: Updated `thrownProjectiles` so throws pass through/over walls `< 4m` high and detonate immediately below impact on `>= 4m` walls; added `bounceOnWall` (`0.2s` bounce-back detonation) for Yoru `Q`.
 - `public/js/config/agents_tank_assassin.js`, `public/js/config/agents_marksman_mage_support.js`: Enabled `bounceOnWall: true` on Yoru `Q` and increased Raze `Q` `verticalLift` to `9.75` (`+50%`).
+
+### 2026-11-28 — Pull Zones (Astra C, Kirby E): 50% Slow, Forced Continuous Pull & Center Lock
+- `public/js/engine/abilities.js`: Updated `this.zones` loop for `z.pullCenter` zones to apply a continuous 50% slow (`isPullSlow`), continuously pull enemies inside the radius toward `(z.x, z.z)` at `3.2 m/s` (allowing outward walking at reduced net speed until exiting `z.radius`), and lock movement (`pullLockUntil`) when standing at the center (`dist <= 1.25`).
+- `public/js/engine/game.js`, `public/js/engine/bot_ai.js`: Respected `pullLockUntil` and `rootUntil` in player and bot movement updates.

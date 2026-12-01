@@ -2441,7 +2441,7 @@ export class GameEngine {
       if (c.isLocalPlayer) {
         c.isMoving = false;
         const isDashing = (c.dashingUntil || 0) > now;
-        if (!c.stasis && !(c.stunUntil > now) && !isDashing) {
+        if (!c.stasis && !(c.stunUntil > now) && !(c.rootUntil > now) && !(c.pullLockUntil > now) && !isDashing) {
           let moveF = 0, moveR = 0;
           if (this.keysDown.has(kb.moveForward)) moveF += 1;
           if (this.keysDown.has(kb.moveBackward)) moveF -= 1;
