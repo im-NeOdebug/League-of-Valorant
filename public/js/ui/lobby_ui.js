@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { AGENTS, AGENT_MAP, ROLE_INFO, ROLE_ORDER, getAgentPortraitDataURL } from '../config/agents.js';
 import { SPELL_LIST } from '../config/items.js';
 import { createChampionMesh, animateChampionMesh } from '../engine/models.js';
+import { soundEngine } from '../engine/audio.js';
 import { createRiftEnvironmentMap } from '../engine/map.js';
 import { formatKeyCode } from '../config/keybinds.js';
 
@@ -232,6 +233,7 @@ export class LobbyUI {
 
   selectAgent(agentId) {
     this.selectedAgentId = agentId;
+    soundEngine.playChampionVoice(agentId, 'select');
     this.renderRoster();
     this.renderAgentDetails();
     if (this.network.roomId) {
@@ -294,8 +296,8 @@ export class LobbyUI {
         if (wImg) wImg.style.display = 'none';
         wName.textContent = ag.weaponLabel || ag.name;
         wSub.textContent = ag.weaponMode === 'kirby_orb'
-          ? 'Tấn công tầm xa bằng Đạn Hồng · +20% Máu/Giáp/MR · Không mua súng'
-          : 'Vũ khí cận chiến độc quyền · +100% Máu cơ bản · Không mua súng';
+          ? 'Tấn công tầm xa bằng Đạn Hồng · Cân bằng chỉ số hỗ trợ 5v5 · Không mua súng'
+          : 'Vũ khí cận chiến độc quyền · Cân bằng chỉ số cận chiến 5v5 · Không mua súng';
       } else {
         if (wImg) wImg.style.display = '';
         wName.textContent = 'SPECTRE';

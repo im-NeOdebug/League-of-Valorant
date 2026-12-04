@@ -1,4 +1,5 @@
 import { WEAPON_LIST, WEAPONS } from '../config/weapons.js';
+import { soundEngine } from '../engine/audio.js';
 import {
   ITEMS,
   ITEM_MAP,
@@ -229,6 +230,7 @@ export class ShopUI {
     if (!this.game) return;
     if (document.pointerLockElement === this.game.canvas) document.exitPointerLock();
     document.getElementById('modal-shop')?.classList.remove('hidden');
+    soundEngine.playShopOpen();
     this.render();
   }
 
@@ -236,14 +238,30 @@ export class ShopUI {
     document.getElementById('modal-shop')?.classList.add('hidden');
   }
 
+  _tryPurchase(fn) {
+    const g = this.game;
+    const p = g?.localPlayer;
+    if (!g || !p) return false;
+    if (fn()) {
+      this.render();
+      return true;
+    }
+    if (!g.canShop(p)) {
+      soundEngine.playShopError('out_of_fountain');
+    } else {
+      soundEngine.playShopError('no_gold');
+    }
+    return false;
+  }
+
   _executeBuySelected() {
     const g = this.game;
     const p = g?.localPlayer;
     if (!p || !this.selectedEntry) return;
     if (this.selectedEntry.kind === 'gun') {
-      if (g.buyWeapon(p, this.selectedEntry.data.id)) this.render();
+      this._tryPurchase(() => g.buyWeapon(p, this.selectedEntry.data.id));
     } else if (this.selectedEntry.kind === 'item') {
-      if (g.buyItem(p, this.selectedEntry.data.id)) this.render();
+      this._tryPurchase(() => g.buyItem(p, this.selectedEntry.data.id));
     }
   }
 
@@ -285,11 +303,11 @@ export class ShopUI {
     `;
     tile.addEventListener('click', () => this._selectItem(it));
     tile.addEventListener('dblclick', () => {
-      if (this.game?.buyItem(p, it.id)) this.render();
+      this._tryPurchase(() => this.game?.buyItem(p, it.id));
     });
     tile.addEventListener('contextmenu', (e) => {
       e.preventDefault();
-      if (this.game?.buyItem(p, it.id)) this.render();
+      this._tryPurchase(() => this.game?.buyItem(p, it.id));
     });
     return tile;
   }
@@ -483,11 +501,11 @@ export class ShopUI {
           this._highlightSelectedTiles();
         });
         card.addEventListener('dblclick', () => {
-          if (this.game.buyWeapon(p, gun.id)) this.render();
+          this._tryPurchase(() => this.game.buyWeapon(p, gun.id));
         });
         card.addEventListener('contextmenu', (e) => {
           e.preventDefault();
-          if (this.game.buyWeapon(p, gun.id)) this.render();
+          this._tryPurchase(() => this.game.buyWeapon(p, gun.id));
         });
         gunGrid.appendChild(card);
       }
@@ -528,8 +546,8 @@ export class ShopUI {
             <div class="lol-rec-cost">🪙 ${effectiveCost}</div>
           `;
           card.addEventListener('click', () => this._selectItem(it));
-          card.addEventListener('dblclick', () => { if (this.game.buyItem(p, it.id)) this.render(); });
-          card.addEventListener('contextmenu', (e) => { e.preventDefault(); if (this.game.buyItem(p, it.id)) this.render(); });
+          card.addEventListener('dblclick', () => { this._tryPurchase(() => this.game.buyItem(p, it.id)); });
+          card.addEventListener('contextmenu', (e) => { e.preventDefault(); this._tryPurchase(() => this.game.buyItem(p, it.id)); });
           row.appendChild(card);
         }
         sec.appendChild(row);
@@ -709,11 +727,11 @@ export class ShopUI {
           if (tid !== it.id && ITEM_MAP[tid]) this._selectItem(ITEM_MAP[tid]);
         });
         btn.addEventListener('dblclick', () => {
-          if (g.buyItem(p, tid)) this.render();
+          this._tryPurchase(() => g.buyItem(p, tid));
         });
         btn.addEventListener('contextmenu', (e) => {
           e.preventDefault();
-          if (g.buyItem(p, tid)) this.render();
+          this._tryPurchase(() => g.buyItem(p, tid));
         });
       });
     }

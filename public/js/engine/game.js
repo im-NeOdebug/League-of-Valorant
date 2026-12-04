@@ -12,6 +12,8 @@ import {
   updateMapVisuals,
   getBrushIdAt,
   resolveCircleCollisions,
+  resolveSweptWallCollisions,
+  worldToWallLocal,
 } from './map.js';
 import {
   createChampionMesh,
@@ -34,6 +36,14 @@ import { AbilitySystem } from './abilities.js';
 import { EntityManager, isInTurretRange } from './entities.js';
 import { updateBotAI } from './bot_ai.js';
 import { soundEngine } from './audio.js';
+
+const ULT_BORDER_CLASSES = [
+  'ult-phoenix', 'ult-neon', 'ult-reyna', 'ult-yoru',
+  'ult-chamber', 'ult-jett', 'ult-raze', 'ult-veto',
+  'ult-kayo', 'ult-clove', 'ult-sova', 'ult-iso',
+  'ult-viper', 'ult-steve', 'ult-mario', 'ult-freddy',
+  'ult-expire-red',
+];
 
 export class GameEngine {
   constructor({ canvas, settings, network, hud, shop, onEndMatch, onOpenSettings }) {
@@ -68,6 +78,7 @@ export class GameEngine {
     this._muzzleFlashTimer = 0;
     this._crosshairSpreadTimer = 0;
     this._crosshairEl = document.getElementById('crosshair-wrap');
+    this._lastUltBorderSig = '';
 
     // Permanent FP muzzle PointLight on camera (intensity modulated instead of toggling .visible -> zero shader recompile on shot 1!)
     this.fpMuzzleLight = new THREE.PointLight(0xffd28a, 0, 3.2);
@@ -239,6 +250,9 @@ export class GameEngine {
 
     this.hud.init(this);
     this.shop.init(this);
+    soundEngine.unlock();
+    if (this.localPlayer?.agent?.id) soundEngine.preloadChampion(this.localPlayer.agent.id);
+    this._matchStartAnnDone = false;
     this._warmupMatchShaders();
     this.running = true;
     this._lastFrame = performance.now();
@@ -280,19 +294,19 @@ export class GameEngine {
   _equipFirstPersonGun(gunId) {
     if (this.fpWeapon) this.camera.remove(this.fpWeapon);
     if (this.localPlayer?.neonUltUntil > this.time) {
-      this.fpWeapon = createNeonUltHandsViewmodel(this.localPlayer?.agent?.colors);
+      this.fpWeapon = createNeonUltHandsViewmodel(this.localPlayer?.agent);
     } else if (this.localPlayer?.chamberUlt?.active) {
-      this.fpWeapon = createTourDeForceViewmodel(this.localPlayer?.agent?.colors);
+      this.fpWeapon = createTourDeForceViewmodel(this.localPlayer?.agent);
     } else if (this.localPlayer?.chamberQActive) {
-      this.fpWeapon = createChamberHeadhunterViewmodel(this.localPlayer?.agent?.colors);
+      this.fpWeapon = createChamberHeadhunterViewmodel(this.localPlayer?.agent);
     } else if (this.localPlayer?.razeUlt?.active) {
-      this.fpWeapon = createRazeShowstopperViewmodel();
+      this.fpWeapon = createRazeShowstopperViewmodel(this.localPlayer?.agent);
     } else if (this.localPlayer?.jettUlt?.active) {
-      this.fpWeapon = createJettKnivesViewmodel(this.localPlayer.jettUlt.knives);
+      this.fpWeapon = createJettKnivesViewmodel(this.localPlayer.jettUlt.knives, this.localPlayer?.agent);
     } else if (this.localPlayer?.steveRodActive) {
-      this.fpWeapon = createSteveFishingRodViewmodel();
+      this.fpWeapon = createSteveFishingRodViewmodel(this.localPlayer?.agent);
     } else if (this.localPlayer?.steveAppleActive) {
-      this.fpWeapon = createSteveGoldenAppleViewmodel();
+      this.fpWeapon = createSteveGoldenAppleViewmodel(this.localPlayer?.agent);
     } else {
       this.fpWeapon = createFirstPersonWeapon(gunId, this.localPlayer?.agent);
     }
@@ -354,7 +368,7 @@ export class GameEngine {
   attachSteveShield(unit, show) {
     if (!unit?.isLocalPlayer) return;
     if (show && !this.fpSteveShield) {
-      this.fpSteveShield = createSteveShieldMesh();
+      this.fpSteveShield = createSteveShieldMesh(unit.agent);
       this.camera.add(this.fpSteveShield);
     }
     if (this.fpSteveShield) this.fpSteveShield.visible = !!show;
@@ -365,7 +379,7 @@ export class GameEngine {
     unit.chamberQActive = true;
     if (unit.isLocalPlayer) {
       if (this.fpWeapon) this.camera.remove(this.fpWeapon);
-      this.fpWeapon = createChamberHeadhunterViewmodel(unit.agent?.colors);
+      this.fpWeapon = createChamberHeadhunterViewmodel(unit.agent);
       this.camera.add(this.fpWeapon);
       this._needsShaderCompile = true;
     }
@@ -382,7 +396,7 @@ export class GameEngine {
   equipNeonUltHands(unit) {
     if (!unit?.isLocalPlayer) return;
     if (this.fpWeapon) this.camera.remove(this.fpWeapon);
-    this.fpWeapon = createNeonUltHandsViewmodel(unit.agent?.colors);
+    this.fpWeapon = createNeonUltHandsViewmodel(unit.agent);
     this.camera.add(this.fpWeapon);
     this._needsShaderCompile = true;
   }
@@ -423,7 +437,7 @@ export class GameEngine {
     unit.dashingUntil = now + dur;
     unit.dashWindFxUntil = now + 0.55;
     recalcStats(unit);
-    soundEngine.playAbility('dash');
+    soundEngine.playAbility('dash', { agentId: 'neon', slotKey: 'E', isLocal: !!unit.isLocalPlayer, skipVoice: true });
     this.abilities.activeDashes.push({
       unit,
       dirX: ux,
@@ -444,7 +458,7 @@ export class GameEngine {
   equipChamberTourDeForce(unit) {
     if (!unit?.isLocalPlayer) return;
     if (this.fpWeapon) this.camera.remove(this.fpWeapon);
-    this.fpWeapon = createTourDeForceViewmodel(unit.agent?.colors);
+    this.fpWeapon = createTourDeForceViewmodel(unit.agent);
     this.camera.add(this.fpWeapon);
     this._needsShaderCompile = true;
   }
@@ -471,7 +485,7 @@ export class GameEngine {
       this.camera.remove(this.fpAbilityRig);
       this.fpAbilityRig = null;
     }
-    const rig = createFirstPersonAbilityProp(propType, this.localPlayer?.agent?.colors, color, params);
+    const rig = createFirstPersonAbilityProp(propType, this.localPlayer?.agent, color, params);
     this.fpAbilityRig = rig;
     this.camera.add(rig);
     const isBow = propType === 'sova_bow';
@@ -480,33 +494,119 @@ export class GameEngine {
     this._needsShaderCompile = true;
   }
 
+  _clearUnitUltStates(c, removeWorldDeployables = false) {
+    if (!c) return;
+    const startCd = !removeWorldDeployables;
+    if (c.chamberUlt?.active) this.unequipChamberTourDeForce(c, startCd);
+    if (c.chamberQActive) this.unequipChamberHeadhunter(c);
+    if (c.jettUlt?.active) this.unequipJettKnives(c, startCd);
+    if (c.sovaUlt?.active && this.abilities?.endSovaUlt) {
+      this.abilities.endSovaUlt(c, startCd);
+    }
+
+    c.razeUlt = null;
+    c.sovaUlt = null;
+    c.chamberUlt = null;
+    c.chamberQActive = false;
+    c.chamberTpUntil = 0;
+    c.jettUlt = null;
+    c.neonSprintActive = false;
+    c.neonUltUntil = 0;
+    c.neonUltReloadUntil = 0;
+    c.reynaUltUntil = 0;
+    c.yoruUltUntil = 0;
+    c.yoruExiting = false;
+    c.ultFormUntil = 0;
+    c.kayoUltUntil = 0;
+    c.reviveGraceUntil = 0;
+    c.steveUltUntil = 0;
+    c.steveRodActive = false;
+    c.steveAppleActive = false;
+    c.steveShieldUntil = 0;
+    c.steveShieldBlocking = false;
+    c.marioUltUntil = 0;
+    c.freddyXUntil = 0;
+    c.freddyQUntil = 0;
+    c.skillStealthUntil = 0;
+    c.invulnUntil = 0;
+    c.immuneCCUntil = 0;
+    c.equippedAbility = null;
+    c.dashingUntil = 0;
+    c.dashing3D = false;
+    c.hoverUntil = 0;
+    c.skyeHealChannel = null;
+
+    if (c.isLocalPlayer) {
+      this.attachSteveShield(c, false);
+      if (this.fpEquippedAbilityRig) {
+        this.camera.remove(this.fpEquippedAbilityRig);
+        this.fpEquippedAbilityRig = null;
+        this.fpEquippedAbilityKey = null;
+      }
+      if (this.fpAbilityRig) {
+        this.camera.remove(this.fpAbilityRig);
+        this.fpAbilityRig = null;
+        this.fpAbilityAnim = null;
+      }
+      const ultBorderEl = document.getElementById('fx-ult-border');
+      if (ultBorderEl) {
+        ultBorderEl.classList.remove(...ULT_BORDER_CLASSES);
+        ultBorderEl.style.opacity = '0';
+      }
+      this._lastUltBorderSig = '';
+      this._equipFirstPersonGun(c.gunId || 'spectre');
+    }
+
+    if (removeWorldDeployables && this.abilities) {
+      const prefix = `${c.id}_`;
+      for (const [key, anc] of Array.from(this.abilities.anchors.entries())) {
+        if (key.startsWith(prefix)) {
+          this.abilities._disposeObject?.(anc.mesh);
+          this.abilities.anchors.delete(key);
+        }
+      }
+      const strike = this.abilities.tejoStrikes?.get(c.id);
+      if (strike) {
+        this.abilities._disposeObject?.(strike.beaconMesh);
+        this.abilities.tejoStrikes.delete(c.id);
+      }
+      const duel = this.abilities.isoDuel;
+      if (duel && (duel.caster === c || duel.target === c)) {
+        if (duel.caster && duel.caster !== c && duel.cOrig) {
+          duel.caster.pos.set(duel.cOrig.x, getGroundHeight(duel.cOrig.x, duel.cOrig.z), duel.cOrig.z);
+        }
+        if (duel.target && duel.target !== c && duel.tOrig) {
+          duel.target.pos.set(duel.tOrig.x, getGroundHeight(duel.tOrig.x, duel.tOrig.z), duel.tOrig.z);
+        }
+        this.abilities.isoDuel = null;
+      }
+      for (const list of [
+        this.abilities.zones,
+        this.abilities.smokes,
+        this.abilities.walls,
+        this.abilities.traps,
+        this.abilities.deployables,
+      ]) {
+        if (!Array.isArray(list)) continue;
+        for (let i = list.length - 1; i >= 0; i--) {
+          if (list[i]?.owner === c) {
+            if (list[i].mesh) this.abilities._disposeObject?.(list[i].mesh);
+            list.splice(i, 1);
+          }
+        }
+      }
+    }
+  }
+
   switchLocalChampion(agentId) {
     const p = this.localPlayer;
     const newAgent = AGENT_MAP[agentId];
     if (!p || !newAgent || this.mode !== 'practice') return;
-    if (p.chamberUlt?.active) this.unequipChamberTourDeForce(p, false);
-    if (this.fpEquippedAbilityRig) {
-      this.camera.remove(this.fpEquippedAbilityRig);
-      this.fpEquippedAbilityRig = null;
-      this.fpEquippedAbilityKey = null;
-    }
+    this._clearUnitUltStates(p, true);
     p.agent = newAgent;
     p.skillRanks = { C: 1, Q: 1, E: 1, X: 1 };
     p.cooldowns = {};
     p.abilityCharges = {};
-    p.equippedAbility = null;
-    p.sovaUlt = null;
-    p.neonSprintActive = false;
-    p.neonUltUntil = 0;
-    p.chamberQActive = false;
-    p.chamberTpUntil = 0;
-    p.jettUlt = null;
-    p.steveRodActive = false;
-    p.steveAppleActive = false;
-    p.steveShieldUntil = 0;
-    p.steveShieldBlocking = false;
-    p.steveUltUntil = 0;
-    this.attachSteveShield(p, false);
     this.scene.remove(p.mesh);
     p.mesh = createChampionMesh(newAgent, p.team);
     const glowOutline = this.abilities?.vfx?.createTargetGlowOutline?.(2.05, 0.72, 0x38bdf8);
@@ -521,6 +621,8 @@ export class GameEngine {
     p.mp = p.maxMp;
     p.energy = newAgent.usesEnergy ? p.maxMp : 0;
     p.maxEnergy = newAgent.usesEnergy ? p.maxMp : 0;
+    soundEngine.preloadChampion(newAgent.id);
+    soundEngine.playChampionVoice(newAgent.id, 'select');
     this._equipFirstPersonGun(p.gunId);
     this.hud.init(this);
     this.hud.showAnnouncement('ĐỔI TƯỚNG PHÒNG TẬP', `Đang điều khiển ${newAgent.name}`, newAgent, null);
@@ -584,7 +686,24 @@ export class GameEngine {
       else if (e.code === kb.reload) this.reloadWeapon(this.localPlayer);
       else if (e.code === kb.recall) this.startRecall(this.localPlayer);
       else if (e.code === kb.ward) this.tryPlaceWard(this.localPlayer);
-      else if (e.code === (kb.ping || 'KeyZ')) this.triggerPing(this.localPlayer);
+      else if (e.code === (kb.ping || 'KeyZ')) {
+        if (!e.repeat && !this._pingHolding) {
+          this._pingHolding = true;
+          this._pingWheelOpen = false;
+          this._pingWheelDx = 0;
+          this._pingWheelDy = 0;
+          this._pingLastCX = null;
+          this._pingLastCY = null;
+          this._pingWheelChoice = 'default';
+          clearTimeout(this._pingHoldTimer);
+          this._pingHoldTimer = setTimeout(() => {
+            if (!this._pingHolding || !this.running) return;
+            this._pingWheelOpen = true;
+            this._updatePingWheelUI();
+            document.getElementById('ping-wheel')?.classList.remove('hidden');
+          }, 180);
+        }
+      }
       else if (e.code === kb.jump && this.localPlayer.pos.y <= this._getSurfaceHeight(this.localPlayer.pos.x, this.localPlayer.pos.z, this.localPlayer.pos.y) + 0.12 && this.localPlayer.alive) {
         this.localPlayer.velY = 8.1;
       } else {
@@ -596,12 +715,42 @@ export class GameEngine {
 
     this._onKeyUp = (e) => {
       this.keysDown.delete(e.code);
+      const pingCode = this.settings.keybinds.ping || 'KeyZ';
+      if (e.code === pingCode && this._pingHolding) {
+        this._pingHolding = false;
+        clearTimeout(this._pingHoldTimer);
+        const choice = this._pingWheelOpen ? (this._pingWheelChoice || 'default') : 'default';
+        this._pingWheelOpen = false;
+        document.getElementById('ping-wheel')?.classList.add('hidden');
+        if (this.localPlayer) this.triggerPing(this.localPlayer, choice);
+      }
       if (e.code === this.settings.keybinds.scoreboard) {
         document.getElementById('modal-scoreboard')?.classList.add('hidden');
       }
     };
 
     this._onMouseMove = (e) => {
+      if (this._pingWheelOpen && this.running) {
+        let mx = e.movementX || 0;
+        let my = e.movementY || 0;
+        if (mx === 0 && my === 0 && typeof e.clientX === 'number') {
+          if (typeof this._pingLastCX === 'number') {
+            mx = e.clientX - this._pingLastCX;
+            my = e.clientY - this._pingLastCY;
+          }
+          this._pingLastCX = e.clientX;
+          this._pingLastCY = e.clientY;
+        }
+        this._pingWheelDx = Math.max(-90, Math.min(90, (this._pingWheelDx || 0) + mx));
+        this._pingWheelDy = Math.max(-90, Math.min(90, (this._pingWheelDy || 0) + my));
+        const dx = this._pingWheelDx;
+        const dy = this._pingWheelDy;
+        if (Math.hypot(dx, dy) < 20) this._pingWheelChoice = 'default';
+        else if (Math.abs(dy) >= Math.abs(dx)) this._pingWheelChoice = dy < 0 ? 'danger' : 'assist';
+        else this._pingWheelChoice = dx < 0 ? 'missing' : 'omw';
+        this._updatePingWheelUI();
+        return;
+      }
       if (!this.running || document.pointerLockElement !== this.canvas || !this.localPlayer) return;
       const gCfg = WEAPONS[this.localPlayer.gunId || 'spectre'];
       const isChamberScoped = !!this.localPlayer.chamberUlt?.active && this.mouseDownRight;
@@ -663,10 +812,12 @@ export class GameEngine {
             const dx = p.pos.x - tgt.pos.x;
             const dz = p.pos.z - tgt.pos.z;
             const d = Math.hypot(dx, dz) || 1;
+            const prevX = tgt.pos.x;
+            const prevZ = tgt.pos.z;
             tgt.pos.x = p.pos.x - (dx / d) * 2.2;
             tgt.pos.z = p.pos.z - (dz / d) * 2.2;
-            resolveCircleCollisions(tgt.pos, 0.75, this.abilities.walls);
-            soundEngine.playAbility('dash');
+            resolveSweptWallCollisions(prevX, prevZ, tgt.pos, 0.75, this.abilities.walls);
+            soundEngine.playAbility('dash', { agentId: 'steve', slotKey: 'C', isLocal: true, skipVoice: true });
             p.steveHookedTarget = null;
           } else {
             const eyePos = new THREE.Vector3(p.pos.x, p.pos.y + 1.5, p.pos.z);
@@ -680,7 +831,7 @@ export class GameEngine {
             } else {
               const endPt = hit ? hit.point : eyePos.clone().addScaledVector(dir, 22);
               this.abilities.vfx.spawnElementalBeam(eyePos, endPt, 'electric', 0xeab308, 0.04, 0.25);
-              soundEngine.playAbility('generic');
+              soundEngine.playAbility('generic', { agentId: 'steve', slotKey: 'C', isLocal: true, skipVoice: true });
             }
           }
           return;
@@ -719,6 +870,10 @@ export class GameEngine {
       this.mouseDownLeft = false;
       this.mouseDownRight = false;
       this.fireHoldTime = 0;
+      this._pingHolding = false;
+      this._pingWheelOpen = false;
+      clearTimeout(this._pingHoldTimer);
+      document.getElementById('ping-wheel')?.classList.add('hidden');
     };
 
     this._onContextMenu = (e) => e.preventDefault();
@@ -796,10 +951,12 @@ export class GameEngine {
 
     this.network.on('ping_event', (msg) => {
       if (this.localPlayer && msg.team === this.localPlayer.team) {
-        this.abilities.spawnPingVfx(msg.x, msg.z, 0x0ac8b9);
-        this.activePings.push({ x: msg.x, z: msg.z, until: this.time + 3.0 });
-        soundEngine.playPing(msg.pingType || 'default');
-        this.hud.addChatMessage('Ping', `${msg.senderName} đã ping vị trí (${Math.round(msg.x)}, ${Math.round(msg.z)})`, 'Team', msg.team);
+        const pt = msg.pingType || 'default';
+        const pCols = { danger: 0xef4444, missing: 0xfacc15, omw: 0x22c55e, assist: 0x38bdf8, default: 0x0ac8b9 };
+        this.abilities.spawnPingVfx(msg.x, msg.z, pCols[pt] || 0x0ac8b9);
+        this.activePings.push({ x: msg.x, z: msg.z, pingType: pt, until: this.time + 3.0 });
+        soundEngine.playPing(pt);
+        this.hud.addChatMessage('Ping', `${msg.senderName} đã ping [${pt.toUpperCase()}] (${Math.round(msg.x)}, ${Math.round(msg.z)})`, 'Team', msg.team);
       }
     });
 
@@ -894,23 +1051,43 @@ export class GameEngine {
   }
 
   _segIntersectsWallXZ(ax, az, bx, bz, wall) {
-    const cos = Math.cos(-wall.yaw);
-    const sin = Math.sin(-wall.yaw);
-    const dx1 = ax - wall.x, dz1 = az - wall.z;
-    const dx2 = bx - wall.x, dz2 = bz - wall.z;
-    const lx1 = dx1 * cos - dz1 * sin;
-    const lz1 = dx1 * sin + dz1 * cos;
-    const lx2 = dx2 * cos - dz2 * sin;
-    const lz2 = dx2 * sin + dz2 * cos;
-    const hw = wall.width * 0.5;
-    if (Math.abs(lz1) < 0.8 && Math.abs(lx1) <= hw) return true;
-    if (Math.abs(lz2) < 0.8 && Math.abs(lx2) <= hw) return true;
-    if ((lz1 > 0 && lz2 > 0) || (lz1 < 0 && lz2 < 0)) return false;
-    const denom = lz2 - lz1;
-    if (Math.abs(denom) < 1e-6) return false;
-    const t = -lz1 / denom;
-    const ix = lx1 + (lx2 - lx1) * t;
-    return Math.abs(ix) <= hw;
+    if (!wall) return false;
+    const yaw = wall.yaw || 0;
+    const p1 = worldToWallLocal(ax - wall.x, az - wall.z, yaw);
+    const p2 = worldToWallLocal(bx - wall.x, bz - wall.z, yaw);
+    const hw = (wall.width || 0) * 0.5;
+    const hd = wall.halfDepth ?? (wall.solid ? 0.95 : 0.65);
+
+    const dx = p2.lx - p1.lx;
+    const dz = p2.lz - p1.lz;
+    let tMin = 0;
+    let tMax = 1;
+
+    if (Math.abs(dx) < 1e-8) {
+      if (p1.lx < -hw || p1.lx > hw) return false;
+    } else {
+      const invDx = 1 / dx;
+      let tx0 = (-hw - p1.lx) * invDx;
+      let tx1 = (hw - p1.lx) * invDx;
+      if (tx0 > tx1) { const tmp = tx0; tx0 = tx1; tx1 = tmp; }
+      tMin = Math.max(tMin, tx0);
+      tMax = Math.min(tMax, tx1);
+      if (tMin > tMax) return false;
+    }
+
+    if (Math.abs(dz) < 1e-8) {
+      if (p1.lz < -hd || p1.lz > hd) return false;
+    } else {
+      const invDz = 1 / dz;
+      let tz0 = (-hd - p1.lz) * invDz;
+      let tz1 = (hd - p1.lz) * invDz;
+      if (tz0 > tz1) { const tmp = tz0; tz0 = tz1; tz1 = tmp; }
+      tMin = Math.max(tMin, tz0);
+      tMax = Math.min(tMax, tz1);
+      if (tMin > tMax) return false;
+    }
+
+    return tMin <= tMax && tMax >= 0 && tMin <= 1;
   }
 
   isUnitVisibleToTeam(unit, observerTeam) {
@@ -984,7 +1161,16 @@ export class GameEngine {
     return true;
   }
 
-  triggerPing(unit) {
+  _updatePingWheelUI() {
+    const wheel = document.getElementById('ping-wheel');
+    if (!wheel) return;
+    const choice = this._pingWheelChoice || 'default';
+    wheel.querySelectorAll('[data-ping]').forEach((el) => {
+      el.classList.toggle('active', el.dataset.ping === choice);
+    });
+  }
+
+  triggerPing(unit, pingType = 'default') {
     if (!unit) return;
     const dir = new THREE.Vector3(
       -Math.sin(unit.yaw) * Math.cos(unit.pitch),
@@ -998,15 +1184,23 @@ export class GameEngine {
       px = unit.pos.x + dir.x * t;
       pz = unit.pos.z + dir.z * t;
     }
-    this.triggerPingAt(unit, px, pz);
+    this.triggerPingAt(unit, px, pz, pingType);
   }
 
   triggerPingAt(unit, px, pz, pingType = 'default') {
     if (!unit) return;
-    this.abilities.spawnPingVfx(px, pz, 0x0ac8b9);
-    this.activePings.push({ x: px, z: pz, until: this.time + 3.0 });
+    const pingCols = { danger: 0xef4444, missing: 0xfacc15, omw: 0x22c55e, assist: 0x38bdf8, default: 0x0ac8b9 };
+    const pingLabels = {
+      danger: '⚠️ Nguy hiểm',
+      missing: '❓ Kẻ địch mất tích',
+      omw: '🏃 Đang tới',
+      assist: '🛡️ Cần hỗ trợ',
+      default: '📍 Chú ý',
+    };
+    this.abilities.spawnPingVfx(px, pz, pingCols[pingType] || 0x0ac8b9);
+    this.activePings.push({ x: px, z: pz, pingType, until: this.time + 3.0 });
     soundEngine.playPing(pingType);
-    this.hud.addChatMessage('Ping', `${unit.agent.name} đã ping vị trí (${Math.round(px)}, ${Math.round(pz)})`, 'Team', unit.team);
+    this.hud.addChatMessage('Ping', `${unit.agent.name}: ${pingLabels[pingType] || '📍 Chú ý'} (${Math.round(px)}, ${Math.round(pz)})`, 'Team', unit.team);
     if (this.network?.roomId) {
       this.network.send({ type: 'ping_event', x: px, z: pz, team: unit.team, senderName: unit.agent.name, pingType });
     }
@@ -1038,13 +1232,34 @@ export class GameEngine {
     if (unit.isLocalPlayer) soundEngine.playReload(unit.gunId || 'spectre');
   }
 
+  _damageBulletBlocker(blocker, dmg = 30) {
+    if (!blocker || typeof blocker.hp !== 'number') return;
+    blocker.hp -= dmg;
+    if (blocker.hp <= 0) {
+      if (this.abilities?.walls) {
+        const wIdx = this.abilities.walls.indexOf(blocker);
+        if (wIdx >= 0) {
+          if (blocker.mesh) this.abilities._disposeObject?.(blocker.mesh);
+          this.abilities.walls.splice(wIdx, 1);
+        }
+      }
+      if (this.abilities?.smokes) {
+        const sIdx = this.abilities.smokes.indexOf(blocker);
+        if (sIdx >= 0) {
+          if (blocker.mesh) this.abilities._disposeObject?.(blocker.mesh);
+          this.abilities.smokes.splice(sIdx, 1);
+        }
+      }
+    }
+  }
+
   _applyAttackOnHits(unit, tgt, isLaser = false) {
     const onHits = [];
     if (!tgt || tgt.isStructure) return onHits;
     const now = this.time;
     const ad = unit.stats?.ad || 60;
     const ap = unit.stats?.ap || 0;
-    const baseAd = unit.agent?.base?.ad || 58;
+    const baseAd = unit.agent?.baseStats?.ad || 58;
 
     if (unit.shotCount % 3 === 0 && unit.items.includes('kraken')) {
       const kRes = applyDamage(unit, tgt, 60 + unit.level * 5 + ad * 0.35, 'true', {});
@@ -1130,7 +1345,7 @@ export class GameEngine {
         color: 0xf97316,
         mesh: rocketMesh,
       });
-      soundEngine.playAbility('explosion');
+      soundEngine.playAbility('explosion', { agentId: 'raze', slotKey: 'X', isLocal: !!unit.isLocalPlayer, skipVoice: true });
       if (unit.isLocalPlayer) this._equipFirstPersonGun(unit.gunId || 'spectre');
       return;
     }
@@ -1182,6 +1397,7 @@ export class GameEngine {
           this.onUnitDamaged(unit, tgt, res.dealt, res.crit, res.killed, hit.isHeadshot, { dmgType: 'magic', onHits });
         }
       } else if (hit) {
+        if (hit.wallHit) this._damageBulletBlocker(hit.wallHit, 22);
         this.abilities.spawnImpactSpark(hit.point, 'world', false);
       }
       return;
@@ -1268,6 +1484,7 @@ export class GameEngine {
           this.onUnitDamaged(unit, tgt, res.dealt, res.crit, res.killed, hit.isHeadshot, { dmgType: 'physical', onHits });
         }
       } else if (hit) {
+        if (hit.wallHit) this._damageBulletBlocker(hit.wallHit, 55);
         this.abilities.spawnImpactSpark(hit.point, 'world', false);
       }
 
@@ -1349,6 +1566,7 @@ export class GameEngine {
           this.abilities.spawnChamberSlowField(unit, hit.point.x, hit.point.z, cu.slowRadius || 5.5, cu.slowDuration || 4.0);
         }
       } else if (hit) {
+        if (hit.wallHit) this._damageBulletBlocker(hit.wallHit, 120);
         this.abilities.spawnImpactSpark(hit.point, 'world', false);
       }
 
@@ -1479,7 +1697,7 @@ export class GameEngine {
     // 3-second reveal after attacking inside brush!
 
     if (unit.isLocalPlayer) {
-      soundEngine.playShot(gun.id);
+      soundEngine.playShot(gun.id, { ammoRemaining: unit.ammo });
       if (this.fpWeapon) {
         const u = this.fpWeapon.userData;
         u.recoilKick = Math.min(1.0, (u.recoilKick || 0) + (gun.pellets > 1 ? 0.95 : 0.48));
@@ -1492,6 +1710,11 @@ export class GameEngine {
       }
       this._crosshairEl?.style.setProperty('--spread', '5px');
       this._crosshairSpreadTimer = 0.085;
+    } else if (this.localPlayer) {
+      const dShot = Math.hypot(unit.pos.x - this.localPlayer.pos.x, unit.pos.z - this.localPlayer.pos.z);
+      if (dShot <= 22) {
+        soundEngine.playShot(gun.id, { volumeMult: Math.max(0.08, (1 - dShot / 22) * 0.28) });
+      }
     }
 
     const eyePos = new THREE.Vector3(unit.pos.x, unit.pos.y + 1.55, unit.pos.z);
@@ -1557,7 +1780,7 @@ export class GameEngine {
       }
 
       if (hit && hit.wallHit) {
-        hit.wallHit.hp -= 30 / pellets;
+        this._damageBulletBlocker(hit.wallHit, 30 / pellets);
       } else if (hit && hit.target) {
         const tgt = hit.target;
         if (tgt.isTurret && !tgt.hasEnemyMinionsInRange) {
@@ -1615,14 +1838,84 @@ export class GameEngine {
       if (alliedStructT !== null && alliedStructT < bestT) bestT = alliedStructT;
 
       for (const dw of this.abilities.walls) {
-        if (!dw.blockBullets) continue;
-        const dx = dw.x - origin.x, dz = dw.z - origin.z;
-        const t = dx * dir.x + dz * dir.z;
-        if (t > 0 && t < bestT) {
-          const px = origin.x + dir.x * t, pz = origin.z + dir.z * t;
-          if (Math.hypot(px - dw.x, pz - dw.z) <= dw.width * 0.45) {
-            bestT = t;
-            wallHit = dw;
+        if (!dw || !dw.blockBullets) continue;
+        const yaw = dw.yaw || 0;
+        const oL = worldToWallLocal(origin.x - dw.x, origin.z - dw.z, yaw);
+        const dL = worldToWallLocal(dir.x, dir.z, yaw);
+        const hw = (dw.width || 0) * 0.5;
+        const hd = dw.halfDepth ?? (dw.solid ? 0.95 : 0.65);
+        const wallH = dw.height ?? 5.0;
+
+        let tEnter = 0.05;
+        let tExit = bestT;
+
+        if (Math.abs(dL.lx) < 1e-8) {
+          if (oL.lx < -hw || oL.lx > hw) continue;
+        } else {
+          const invX = 1 / dL.lx;
+          let tx0 = (-hw - oL.lx) * invX;
+          let tx1 = (hw - oL.lx) * invX;
+          if (tx0 > tx1) { const tmp = tx0; tx0 = tx1; tx1 = tmp; }
+          tEnter = Math.max(tEnter, tx0);
+          tExit = Math.min(tExit, tx1);
+          if (tEnter > tExit) continue;
+        }
+
+        if (Math.abs(dL.lz) < 1e-8) {
+          if (oL.lz < -hd || oL.lz > hd) continue;
+        } else {
+          const invZ = 1 / dL.lz;
+          let tz0 = (-hd - oL.lz) * invZ;
+          let tz1 = (hd - oL.lz) * invZ;
+          if (tz0 > tz1) { const tmp = tz0; tz0 = tz1; tz1 = tmp; }
+          tEnter = Math.max(tEnter, tz0);
+          tExit = Math.min(tExit, tz1);
+          if (tEnter > tExit) continue;
+        }
+
+        if (Math.abs(dir.y) < 1e-8) {
+          if (origin.y < 0 || origin.y > wallH) continue;
+        } else {
+          const invY = 1 / dir.y;
+          let ty0 = (0 - origin.y) * invY;
+          let ty1 = (wallH - origin.y) * invY;
+          if (ty0 > ty1) { const tmp = ty0; ty0 = ty1; ty1 = tmp; }
+          tEnter = Math.max(tEnter, ty0);
+          tExit = Math.min(tExit, ty1);
+          if (tEnter > tExit) continue;
+        }
+
+        const hy = origin.y + dir.y * tEnter;
+        if (tEnter >= 0.05 && tEnter < bestT && hy >= 0 && hy <= wallH) {
+          bestT = tEnter;
+          wallHit = dw;
+          blockHit = null;
+        }
+      }
+
+      for (const sm of this.abilities.smokes) {
+        if (!sm || !sm.blockBullets) continue;
+        if (typeof sm.hp === 'number' && sm.hp <= 0) continue;
+        const r = sm.radius || 5.8;
+        const cy = sm.y ?? 0.5;
+        const ox = origin.x - sm.x;
+        const oy = origin.y - cy;
+        const oz = origin.z - sm.z;
+        const a = dir.x * dir.x + dir.y * dir.y + dir.z * dir.z;
+        if (a < 1e-6) continue;
+        const b = 2 * (ox * dir.x + oy * dir.y + oz * dir.z);
+        const c = ox * ox + oy * oy + oz * oz - r * r;
+        const disc = b * b - 4 * a * c;
+        if (disc < 0) continue;
+        const sd = Math.sqrt(disc);
+        const t0 = (-b - sd) / (2 * a);
+        const t1 = (-b + sd) / (2 * a);
+        const tHit = t0 > 0.05 ? t0 : (t1 > 0.05 ? t1 : -1);
+        if (tHit > 0.05 && tHit < bestT) {
+          const hy = origin.y + dir.y * tHit;
+          if (hy >= -0.2 && hy <= cy + r + 0.2) {
+            bestT = tHit;
+            wallHit = sm;
             blockHit = null;
           }
         }
@@ -1789,9 +2082,11 @@ export class GameEngine {
           if (nextCnt >= 3) {
             this.drakeRetired = true;
             target.respawnAt = 0;
+            soundEngine.playAnnouncer('drake_soul', { priority: 2 });
             this.hud.showAnnouncement('ĐỦ 3 RỒNG NGUYÊN TỐ (+6% MỌI CHỈ SỐ)!', `${attacker.agent.name} hoàn tất Linh Hồn Rồng — Rồng sẽ không xuất hiện nữa!`, attacker.agent, null);
           } else {
             target.respawnAt = this.time + 180;
+            soundEngine.playAnnouncer('drake_slain', { priority: 1 });
             this.hud.showAnnouncement(`RỒNG NGUYÊN TỐ (${nextCnt}/3)`, `${attacker.agent.name} mang +${nextCnt * 2}% mọi chỉ số cho cả đội!`, attacker.agent, null);
           }
         } else {
@@ -1808,6 +2103,7 @@ export class GameEngine {
               recalcStats(ally);
             }
           }
+          soundEngine.playAnnouncer('baron_slain', { priority: 2 });
           this.hud.showAnnouncement('BARON NASHOR ĐÃ BỊ TIÊU DIỆT!', `${attacker.agent.name} cường hóa toàn bộ Lính (+20% chỉ số, to & nhanh hơn) trong 2 phút!`, attacker.agent, null);
         }
       } else {
@@ -1826,10 +2122,12 @@ export class GameEngine {
         attacker.gold += 250;
         for (const ally of this.champions) if (ally.team === attacker.team && ally !== attacker) ally.gold += 100;
       }
+      soundEngine.playAnnouncer('turret_destroyed', { priority: 1 });
       this.hud.showAnnouncement('TRỤ ĐÃ BỊ PHÁ HỦY!', `${target.team === 'blue' ? 'Đội Xanh' : 'Đội Đỏ'} mất trụ ${target.lane.toUpperCase()}`, attacker?.agent, null);
     } else if (target.isInhib) {
       target.respawnAt = this.time + 300;
       target.mesh.visible = false;
+      soundEngine.playAnnouncer('inhib_destroyed', { priority: 1 });
       this.hud.showAnnouncement('NHÀ LÍNH ĐÃ SỤP ĐỔ!', `Lính Siêu Cấp sẽ xuất hiện ở đường ${target.lane.toUpperCase()}`, attacker?.agent, null);
     } else if (target.isNexus) {
       this._finishMatch(target.team === 'red' ? 'blue' : 'red');
@@ -1839,15 +2137,7 @@ export class GameEngine {
   handleChampionDeath(victim, killer) {
     if (this.abilities.tryInterceptDeath(victim)) return;
 
-    if (victim.chamberUlt?.active) {
-      this.unequipChamberTourDeForce(victim, true);
-    }
-    if (victim.chamberQActive) {
-      this.unequipChamberHeadhunter(victim);
-    }
-    if (victim.jettUlt?.active) {
-      this.unequipJettKnives(victim, true);
-    }
+    this._clearUnitUltStates(victim, false);
 
     const hadBounty = (victim.killStreak || 0) >= 3;
     victim.deaths++;
@@ -1939,6 +2229,9 @@ export class GameEngine {
     champ.respawnAt = 0;
     champ.aiWp = 1;
     champ.aiRetreating = false;
+    if (champ.isLocalPlayer) {
+      this._equipFirstPersonGun(champ.gunId || 'spectre');
+    }
     // Immediately flush alive state to all remote players in PvP multiplayer!
     if (champ.isLocalPlayer && this.network?.roomId) {
       this.lastNetSync = -99;
@@ -2017,7 +2310,7 @@ export class GameEngine {
     recalcStats(champ);
     if (champ.isLocalPlayer) {
       this._equipFirstPersonGun(gunId);
-      soundEngine.playGold();
+      soundEngine.playShopBuy('gun', false);
     }
     return true;
   }
@@ -2029,7 +2322,7 @@ export class GameEngine {
 
     if (it.trinket) {
       champ.trinket = itemId;
-      if (champ.isLocalPlayer) soundEngine.playGold();
+      if (champ.isLocalPlayer) soundEngine.playShopBuy('item', false);
       return true;
     }
 
@@ -2052,7 +2345,7 @@ export class GameEngine {
       champ.shopUndoStack?.push({ kind: 'elixir', itemId, cost: it.cost });
       champ._matchTime = this.time;
       recalcStats(champ);
-      if (champ.isLocalPlayer) soundEngine.playGold();
+      if (champ.isLocalPlayer) soundEngine.playShopBuy('item', false);
       return true;
     }
 
@@ -2071,7 +2364,7 @@ export class GameEngine {
     champ.shopUndoStack?.push({ kind: 'item', itemId, cost: effectiveCost, restoredItems });
     champ._matchTime = this.time;
     recalcStats(champ);
-    if (champ.isLocalPlayer) soundEngine.playGold();
+    if (champ.isLocalPlayer) soundEngine.playShopBuy('item', it.tier === 'legendary');
     return true;
   }
 
@@ -2109,6 +2402,7 @@ export class GameEngine {
     }
     champ._matchTime = this.time;
     recalcStats(champ);
+    if (champ.isLocalPlayer) soundEngine.playShopUndo();
     return true;
   }
 
@@ -2120,6 +2414,7 @@ export class GameEngine {
     champ.items[slotIdx] = null;
     champ.gold += Math.round((it?.cost || 100) * 0.7);
     recalcStats(champ);
+    if (champ.isLocalPlayer) soundEngine.playShopSell();
     return true;
   }
 
@@ -2245,6 +2540,10 @@ export class GameEngine {
     this._lastFrame = ts;
     this.time += dt;
     this._frameCounter++;
+    if (!this._matchStartAnnDone && this.time >= 1.2) {
+      this._matchStartAnnDone = true;
+      soundEngine.playAnnouncer('match_start');
+    }
 
     this.fpsCounter.frames++;
     if (ts - this.fpsCounter.last >= 500) {
@@ -2434,6 +2733,8 @@ export class GameEngine {
           c.pos.set(fountain.x, getGroundHeight(fountain.x, fountain.z), fountain.z);
           c.hp = c.maxHp;
           c.mp = c.maxMp;
+          c.burnUntil = 0;
+          c.redBurnUntil = 0;
           soundEngine.playAbility('blink');
         }
       }
@@ -2456,13 +2757,15 @@ export class GameEngine {
             const wx = -sinY * moveF + cosY * moveR;
             const wz = -cosY * moveF - sinY * moveR;
             const speedUnits = (c.stats?.moveSpeed || 340) / 36;
+            const prevX = c.pos.x;
+            const prevZ = c.pos.z;
             c.pos.x += wx * speedUnits * dt;
             c.pos.z += wz * speedUnits * dt;
-            if (c.pos.y >= 3.2) {
+            if (c.pos.y < 10.5) {
+              resolveSweptWallCollisions(prevX, prevZ, c.pos, 0.75, this.abilities.walls);
+            } else {
               c.pos.x = Math.max(-116.8, Math.min(116.8, c.pos.x));
               c.pos.z = Math.max(-116.8, Math.min(116.8, c.pos.z));
-            } else {
-              resolveCircleCollisions(c.pos, 0.75, this.abilities.walls);
             }
             c.isMoving = true;
           }
@@ -2531,6 +2834,7 @@ export class GameEngine {
           recalling: (c.recallTimer || 0) > 0,
           hitStamp: c.lastHitStamp || 0,
           throwing: (c.throwAnimUntil || 0) > now,
+          castAnim: c.castAnim,
           ultFormActive: (c.ultFormUntil || 0) > now,
           gunId: c.gunId,
           hasShield: c.shield > 0,
@@ -2573,7 +2877,57 @@ export class GameEngine {
       }
 
       const wallT = raycastMapWalls(orb.pos, orb.dir, step);
-      if (wallT !== null) {
+      let blockedPt = wallT !== null ? orb.pos.clone().addScaledVector(orb.dir, wallT) : null;
+      let hitBlocker = null;
+
+      if (!blockedPt && this.abilities) {
+        const nextPos = orb.pos.clone().addScaledVector(orb.dir, step);
+        for (const dw of this.abilities.walls || []) {
+          if (!dw || !dw.blockBullets) continue;
+          const wallH = dw.height ?? 5.0;
+          const avgY = (orb.pos.y + nextPos.y) * 0.5;
+          if ((orb.pos.y > wallH && nextPos.y > wallH) || avgY < -0.2) continue;
+          if (this._segIntersectsWallXZ(orb.pos.x, orb.pos.z, nextPos.x, nextPos.z, dw)) {
+            blockedPt = orb.pos.clone().addScaledVector(orb.dir, step * 0.5);
+            hitBlocker = dw;
+            break;
+          }
+        }
+        if (!blockedPt) {
+          for (const sm of this.abilities.smokes || []) {
+            if (!sm || !sm.blockBullets) continue;
+            if (typeof sm.hp === 'number' && sm.hp <= 0) continue;
+            const r = sm.radius || 5.8;
+            const cy = sm.y ?? 0.5;
+            const ox = orb.pos.x - sm.x;
+            const oy = orb.pos.y - cy;
+            const oz = orb.pos.z - sm.z;
+            const b = 2 * (ox * orb.dir.x + oy * orb.dir.y + oz * orb.dir.z);
+            const cVal = ox * ox + oy * oy + oz * oz - r * r;
+            const disc = b * b - 4 * cVal;
+            if (disc >= 0) {
+              const sd = Math.sqrt(disc);
+              const t0 = (-b - sd) * 0.5;
+              const t1 = (-b + sd) * 0.5;
+              const tHit = t0 >= 0 ? t0 : (t1 >= 0 ? t1 : -1);
+              if (tHit >= 0 && tHit <= step) {
+                const pt = orb.pos.clone().addScaledVector(orb.dir, tHit);
+                if (pt.y >= -0.2 && pt.y <= cy + r + 0.2) {
+                  blockedPt = pt;
+                  hitBlocker = sm;
+                  break;
+                }
+              }
+            }
+          }
+        }
+      }
+
+      if (blockedPt) {
+        if (hitBlocker) this._damageBulletBlocker(hitBlocker, orb.dmg || 25);
+        if (this.abilities?.vfx) {
+          this.abilities.vfx.spawnImpactBurst(blockedPt.x, blockedPt.y, blockedPt.z, 1.1, 'cosmic', 0xf472b6, 0.22);
+        }
         this.scene.remove(orb.mesh);
         this.kirbyOrbs.splice(i, 1);
         continue;
@@ -2650,12 +3004,13 @@ export class GameEngine {
         });
         if (res.dealt > 0) this.onUnitDamaged(unit, tgt, res.dealt, res.crit, res.killed, hit.isHeadshot);
       } else if (hit) {
+        if (hit.wallHit) this._damageBulletBlocker(hit.wallHit, 55);
         this.abilities.spawnImpactSpark(hit.point, 'world', false);
       }
     }
 
     if (unit.isLocalPlayer) {
-      soundEngine.playAbility('slash');
+      soundEngine.playAbility('slash', { agentId: 'jett', slotKey: 'X', isLocal: true, skipVoice: true });
       if (this.fpWeapon?.userData?.knifeSlots) {
         const slots = this.fpWeapon.userData.knifeSlots;
         for (let i = 0; i < slots.length; i++) {
@@ -2889,7 +3244,7 @@ export class GameEngine {
       const desiredKey = `${eq.slotKey}_${eq.p?.fpProp || 'orb'}`;
       if (this.fpEquippedAbilityKey !== desiredKey) {
         if (this.fpEquippedAbilityRig) this.camera.remove(this.fpEquippedAbilityRig);
-        const rig = createFirstPersonAbilityProp(eq.p?.fpProp || 'orb', p.agent?.colors, eq.color, eq.p || {});
+        const rig = createFirstPersonAbilityProp(eq.p?.fpProp || 'orb', p.agent, eq.color, eq.p || {});
         this.fpEquippedAbilityRig = rig;
         this.fpEquippedAbilityKey = desiredKey;
         this.camera.add(rig);
@@ -3061,20 +3416,74 @@ export class GameEngine {
     setFx('fx-dash-wind', p.alive && ((p.dashingUntil || 0) > now || (p.dashWindFxUntil || 0) > now));
     setFx('fx-chamber-tp', p.alive && (p.chamberTpUntil || 0) > now);
 
-    // Enemy Yoru Ultimate proximity warning within 3m + Self Yoru X dark-blue / Reyna X purple + 4s red flash
+    // Enemy Yoru Ultimate proximity warning within 3m (#fx-yoru-near)
     const yoruNear = p.alive && this.champions.some(
       (c) => c.alive && c.team !== p.team && c.agent.id === 'yoru' && (c.yoruUltUntil || 0) > now && Math.hypot(c.pos.x - p.pos.x, c.pos.z - p.pos.z) <= 3.0
     );
-    const yoruSelfRem = p.alive && p.agent?.id === 'yoru' ? (p.yoruUltUntil || 0) - now : 0;
-    const reynaSelfRem = p.alive && p.agent?.id === 'reyna' ? (p.reynaUltUntil || 0) - now : 0;
-    const selfUltRem = Math.max(yoruSelfRem, reynaSelfRem);
     const yoruFxEl = document.getElementById('fx-yoru-near');
     if (yoruFxEl) {
-      yoruFxEl.classList.toggle('active', yoruNear && selfUltRem <= 0);
-      yoruFxEl.classList.toggle('yoru-ult-self', yoruSelfRem > 4.0);
-      yoruFxEl.classList.toggle('reyna-ult-self', reynaSelfRem > 4.0);
-      yoruFxEl.classList.toggle('ult-expire-red', selfUltRem > 0 && selfUltRem <= 4.0);
-      yoruFxEl.style.opacity = (yoruNear || selfUltRem > 0) ? '1' : '0';
+      yoruFxEl.classList.remove('yoru-ult-self', 'reyna-ult-self', 'ult-expire-red');
+      yoruFxEl.classList.toggle('active', yoruNear);
+      yoruFxEl.style.opacity = yoruNear ? '1' : '0';
+    }
+
+    // R4 Dedicated Self Ultimate Duration Screen Borders (#fx-ult-border, all 16 ultimates)
+    const ultBorderEl = document.getElementById('fx-ult-border');
+    if (ultBorderEl) {
+      let activeUltClass = null;
+      let isUltExpireRed = false;
+      if (p.alive) {
+        const aid = p.agent?.id;
+        if (aid === 'phoenix' && (this.abilities.anchors.get(`${p.id}_X`)?.until || 0) > now) {
+          activeUltClass = 'ult-phoenix';
+        } else if (aid === 'neon' && (p.neonUltUntil || 0) > now) {
+          activeUltClass = 'ult-neon';
+        } else if (aid === 'reyna' && (p.reynaUltUntil || 0) > now) {
+          activeUltClass = 'ult-reyna';
+          isUltExpireRed = (p.reynaUltUntil - now) <= 3.0;
+        } else if (aid === 'yoru' && (p.yoruUltUntil || 0) > now) {
+          activeUltClass = 'ult-yoru';
+          isUltExpireRed = (p.yoruUltUntil - now) <= 3.0;
+        } else if (aid === 'chamber' && !!p.chamberUlt?.active && !isChamberScoped) {
+          activeUltClass = 'ult-chamber';
+        } else if (aid === 'jett' && !!p.jettUlt?.active) {
+          activeUltClass = 'ult-jett';
+        } else if (aid === 'raze' && !!p.razeUlt?.active) {
+          activeUltClass = 'ult-raze';
+        } else if (aid === 'veto' && (p.ultFormUntil || 0) > now) {
+          activeUltClass = 'ult-veto';
+        } else if (aid === 'kayo' && (p.kayoUltUntil || 0) > now) {
+          activeUltClass = 'ult-kayo';
+        } else if (aid === 'clove' && (p.reviveGraceUntil || 0) > now) {
+          activeUltClass = 'ult-clove';
+        } else if (aid === 'sova' && !!p.sovaUlt?.active) {
+          activeUltClass = 'ult-sova';
+        } else if (this.abilities.isoDuel && (this.abilities.isoDuel.caster === p || this.abilities.isoDuel.target === p)) {
+          activeUltClass = 'ult-iso';
+        } else if (aid === 'viper' && this.abilities.zones.some(
+          (z) => z.owner === p && (z.viperPit || z.smokeEffect) && z.until > now && Math.hypot(p.pos.x - z.x, p.pos.z - z.z) <= z.radius
+        )) {
+          activeUltClass = 'ult-viper';
+        } else if (aid === 'steve' && (p.steveUltUntil || 0) > now) {
+          activeUltClass = 'ult-steve';
+        } else if (aid === 'mario' && (p.marioUltUntil || 0) > now) {
+          activeUltClass = 'ult-mario';
+        } else if (aid === 'freddy' && (p.freddyXUntil || 0) > now) {
+          activeUltClass = 'ult-freddy';
+        }
+      }
+      const nextSig = activeUltClass ? (isUltExpireRed ? `${activeUltClass}|exp` : activeUltClass) : '';
+      if (nextSig !== this._lastUltBorderSig) {
+        this._lastUltBorderSig = nextSig;
+        ultBorderEl.classList.remove(...ULT_BORDER_CLASSES);
+        if (activeUltClass) {
+          ultBorderEl.classList.add(activeUltClass);
+          if (isUltExpireRed) ultBorderEl.classList.add('ult-expire-red');
+          ultBorderEl.style.opacity = '1';
+        } else {
+          ultBorderEl.style.opacity = '0';
+        }
+      }
     }
 
     // Omen, Yoru (dark blue) & Waylay (yellow-lime) inward-closing TP vignette
@@ -3099,6 +3508,8 @@ export class GameEngine {
 
   destroy() {
     this.running = false;
+    clearTimeout(this._pingHoldTimer);
+    document.getElementById('ping-wheel')?.classList.add('hidden');
     window.removeEventListener('resize', this._onResize);
     window.removeEventListener('keydown', this._onKeyDown);
     window.removeEventListener('keyup', this._onKeyUp);

@@ -345,7 +345,74 @@ export class EntityManager {
       const rangeRing = new THREE.Mesh(createClippedTurretRangeGeo(def.x, def.z, TURRET_RANGE), rangeMat);
       rangeRing.position.y = 0.12;
 
-      grp.add(rangeRing);
+      // Dark-Fantasy Gothic Stone Plinth, Bronze/Iron Collar Rings, Carved Rune Band & Ember/Rune Trim (seals to y = 0)
+      const darkTrimGrp = new THREE.Group();
+      const trimStoneMat = new THREE.MeshStandardMaterial({
+        color: isBlue ? 0x1a2634 : 0x2b1822,
+        roughness: 0.84,
+        metalness: 0.18,
+      });
+      const trimMetalMat = new THREE.MeshStandardMaterial({
+        color: isBlue ? 0x8a6d3b : 0x7c4a2d,
+        roughness: 0.34,
+        metalness: 0.76,
+      });
+      const trimIronMat = new THREE.MeshStandardMaterial({
+        color: 0x273240,
+        roughness: 0.42,
+        metalness: 0.72,
+      });
+      const runeAccentHex = isBlue ? 0x38bdf8 : 0xf43f5e;
+      const runeEmissiveMat = new THREE.MeshStandardMaterial({
+        color: runeAccentHex,
+        emissive: runeAccentHex,
+        emissiveIntensity: 0.95,
+        roughness: 0.24,
+        metalness: 0.2,
+      });
+
+      const stoneFoot = new THREE.Mesh(new THREE.CylinderGeometry(2.55, 2.98, 0.82, 8), trimStoneMat);
+      stoneFoot.position.y = 0.06;
+      stoneFoot.receiveShadow = true;
+      darkTrimGrp.add(stoneFoot);
+
+      const bronzeCollar = new THREE.Mesh(new THREE.TorusGeometry(2.44, 0.15, 8, 24), trimMetalMat);
+      bronzeCollar.rotation.x = Math.PI / 2;
+      bronzeCollar.position.y = 0.46;
+      darkTrimGrp.add(bronzeCollar);
+
+      const ironWaistCollar = new THREE.Mesh(new THREE.TorusGeometry(1.62, 0.10, 8, 20), trimIronMat);
+      ironWaistCollar.rotation.x = Math.PI / 2;
+      ironWaistCollar.position.y = 2.18;
+      darkTrimGrp.add(ironWaistCollar);
+
+      const carvedRuneBand = new THREE.Mesh(
+        new THREE.RingGeometry(2.68, 3.06, 24),
+        new THREE.MeshBasicMaterial({
+          color: runeAccentHex,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.50,
+          depthWrite: false,
+        })
+      );
+      carvedRuneBand.rotation.x = -Math.PI / 2;
+      carvedRuneBand.position.y = 0.04;
+      darkTrimGrp.add(carvedRuneBand);
+
+      for (let bi = 0; bi < 4; bi++) {
+        const ang = (bi / 4) * Math.PI * 2 + Math.PI * 0.25;
+        const bx = Math.cos(ang) * 2.38;
+        const bz = Math.sin(ang) * 2.38;
+        const buttress = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1.25, 0.56), trimIronMat);
+        buttress.position.set(bx, 0.62, bz);
+        buttress.rotation.y = -ang;
+        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), runeEmissiveMat);
+        gem.position.set(Math.cos(ang) * 2.66, 0.92, Math.sin(ang) * 2.66);
+        darkTrimGrp.add(buttress, gem);
+      }
+
+      grp.add(darkTrimGrp, rangeRing);
       grp.position.set(def.x, 0, def.z);
       grp.castShadow = true;
       this.game.scene.add(grp);
@@ -388,7 +455,7 @@ export class EntityManager {
             if (o.isMesh) {
               o.castShadow = true;
               o.receiveShadow = true;
-              if (o.material && 'envMapIntensity' in o.material) o.material.envMapIntensity = 1.35;
+              if (o.material && 'envMapIntensity' in o.material) o.material.envMapIntensity = 0.85;
             }
             if (o.name === 'Crystal') turretObj.crystal = o;
             if (o.name === 'HaloRing') turretObj.haloRing = o;
@@ -728,14 +795,31 @@ export class EntityManager {
       const initialSpawnAt = def.type === 'baron' ? 900.0 : def.type === 'drake' ? 180.0 : 15.0;
       grp.visible = false;
 
+      const baseHp = def.type === 'drake' ? 5400 : def.type === 'baron' ? 11400 : def.hp;
+      const baseAd = def.type === 'drake' ? 105 : def.type === 'baron' ? 165 : def.ad;
+      const baseArmor = def.type === 'drake' ? 35 : def.type === 'baron' ? 60 : def.armor;
+      const baseMr = def.type === 'drake' ? 35 : def.type === 'baron' ? 50 : def.armor;
+      const baseGold = def.gold;
+      const baseXp = def.xp;
+
       const campObj = {
         ...def,
+        baseHp,
+        baseAd,
+        baseArmor,
+        baseMr,
+        baseGold,
+        baseXp,
         isMonster: true,
         team: 'neutral',
         alive: false,
-        hp: def.hp,
-        maxHp: def.hp,
-        mr: def.armor,
+        hp: baseHp,
+        maxHp: baseHp,
+        ad: baseAd,
+        armor: baseArmor,
+        mr: baseMr,
+        gold: baseGold,
+        xp: baseXp,
         radius: prof.radius,
         hitRadius: prof.hitRadius,
         hitHeight: prof.hitHeight,
@@ -781,6 +865,9 @@ export class EntityManager {
           const clone = gltf.scene.clone();
           this._bindArticulatedParts(clone, campObj.parts, campObj.mats, def.type);
           modelRoot.add(clone);
+          if (def.type === 'baron' || def.type === 'drake') {
+            this._enhanceBossVisuals(campObj, clone);
+          }
           for (const pr of packRoots) {
             const pClone = gltf.scene.clone();
             pClone.traverse((o) => {
@@ -790,6 +877,155 @@ export class EntityManager {
           }
         })
         .catch(() => {});
+    }
+  }
+
+  _enhanceBossVisuals(campObj, clone) {
+    clone.updateMatrixWorld(true);
+    const getNodeInvScale = (node) => {
+      const ws = new THREE.Vector3(1, 1, 1);
+      node.getWorldScale(ws);
+      return 1 / Math.max(0.01, (ws.x + ws.y + ws.z) / 3);
+    };
+    const parts = campObj.parts || {};
+
+    if (campObj.type === 'baron') {
+      const matObsidian = new THREE.MeshStandardMaterial({
+        color: 0x1e1330,
+        emissive: 0x3b0764,
+        emissiveIntensity: 0.28,
+        roughness: 0.42,
+        metalness: 0.48,
+      });
+      matObsidian.envMapIntensity = 0.58;
+      const matVioletGlow = new THREE.MeshStandardMaterial({
+        color: 0xc084fc,
+        emissive: 0xa855f7,
+        emissiveIntensity: 1.35,
+        roughness: 0.22,
+        metalness: 0.2,
+      });
+      matVioletGlow.envMapIntensity = 0.55;
+
+      // Purple void crown plates + electric-violet eye/mouth glow on Baron's Head
+      const headNode = parts.Head?.node || clone;
+      const hWrap = new THREE.Group();
+      const hInv = getNodeInvScale(headNode);
+      hWrap.scale.setScalar(hInv);
+      if (!parts.Head?.node) hWrap.position.set(0, 11.2, 0.8);
+
+      for (let i = -2; i <= 2; i++) {
+        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.35 - Math.abs(i) * 0.16, 5), matObsidian);
+        horn.position.set(i * 0.52, 0.95 - Math.abs(i) * 0.10, -0.35);
+        horn.rotation.set(-0.32, 0, -i * 0.24);
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.10, 0.48, 5), matVioletGlow);
+        tip.position.set(0, 0.52, 0);
+        horn.add(tip);
+        hWrap.add(horn);
+      }
+      for (const sx of [-0.52, 0.52]) {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), matVioletGlow);
+        eye.position.set(sx, 0.15, 0.92);
+        hWrap.add(eye);
+      }
+      const mawCore = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), matVioletGlow);
+      mawCore.scale.set(1.1, 0.65, 1.2);
+      mawCore.position.set(0, -0.32, 0.82);
+      hWrap.add(mawCore);
+      headNode.add(hWrap);
+
+      // Dorsal purple void spines along UpperNeck / Body
+      const neckNode = parts.UpperNeck?.node || parts.Body?.node || clone;
+      const nWrap = new THREE.Group();
+      nWrap.scale.setScalar(getNodeInvScale(neckNode));
+      const spineCount = 5;
+      for (let s = 0; s < spineCount; s++) {
+        const spine = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.45, 4), matObsidian);
+        const yOff = parts.UpperNeck?.node ? -1.4 + s * 0.95 : 4.2 + s * 1.15;
+        spine.position.set(0, yOff, -1.15);
+        spine.rotation.x = -Math.PI * 0.36;
+        const glowEdge = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.55, 4), matVioletGlow);
+        glowEdge.position.y = 0.55;
+        spine.add(glowEdge);
+        nWrap.add(spine);
+      }
+      neckNode.add(nWrap);
+    } else if (campObj.type === 'drake') {
+      const matEmber = new THREE.MeshStandardMaterial({
+        color: 0xfb923c,
+        emissive: 0xf97316,
+        emissiveIntensity: 1.4,
+        roughness: 0.28,
+        metalness: 0.15,
+      });
+      matEmber.envMapIntensity = 0.58;
+      const matHotCore = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+
+      // Glowing molten chest embers
+      const bodyNode = parts.Body?.node || clone;
+      const bWrap = new THREE.Group();
+      bWrap.scale.setScalar(getNodeInvScale(bodyNode));
+      if (!parts.Body?.node) bWrap.position.set(0, 2.2, 0.55);
+      for (let i = 0; i < 3; i++) {
+        const plate = new THREE.Mesh(new THREE.BoxGeometry(0.62 - i * 0.1, 0.22, 0.16), matEmber);
+        plate.position.set(0, 0.15 - i * 0.30, 0.72 - i * 0.06);
+        plate.rotation.x = 0.22;
+        bWrap.add(plate);
+      }
+      bodyNode.add(bWrap);
+
+      // Glowing maw embers on Head
+      const headNode = parts.Head?.node || clone;
+      const hWrap = new THREE.Group();
+      hWrap.scale.setScalar(getNodeInvScale(headNode));
+      if (!parts.Head?.node) hWrap.position.set(0, 3.0, 1.3);
+      const mawEmber = new THREE.Mesh(new THREE.SphereGeometry(0.20, 10, 8), matHotCore);
+      mawEmber.position.set(0, -0.10, 0.55);
+      hWrap.add(mawEmber);
+      headNode.add(hWrap);
+
+      // Fiery wingtip accents on WingL / WingR
+      for (const [wName, dir] of [['WingL', 1], ['WingR', -1]]) {
+        const wNode = parts[wName]?.node;
+        if (!wNode) continue;
+        const wWrap = new THREE.Group();
+        wWrap.scale.setScalar(getNodeInvScale(wNode));
+        const tipGlow = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.85, 5), matEmber);
+        tipGlow.position.set(dir * 1.45, 0.25, -0.15);
+        tipGlow.rotation.z = -dir * Math.PI * 0.45;
+        wWrap.add(tipGlow);
+        wNode.add(wWrap);
+      }
+    }
+  }
+
+  _applyCampScaling(c, matchTimeSec = 0) {
+    const tMin = Math.max(0, (matchTimeSec || 0) / 60);
+    if (c.type === 'drake') {
+      c.maxHp = Math.round((c.baseHp || 5400) + tMin * 220);
+      c.hp = c.maxHp;
+      c.ad = Math.round((c.baseAd || 105) + tMin * 4.5);
+      c.armor = Math.round((c.baseArmor || 35) + tMin * 1.8);
+      c.mr = Math.round((c.baseMr ?? c.baseArmor ?? 35) + tMin * 1.8);
+      c.gold = Math.round((c.baseGold || 200) * (1 + Math.min(0.35, tMin * 0.02)));
+      c.xp = Math.round((c.baseXp || 320) * (1 + Math.min(0.6, tMin * 0.03)));
+    } else if (c.type === 'baron') {
+      c.maxHp = Math.round((c.baseHp || 11400) + tMin * 240);
+      c.hp = c.maxHp;
+      c.ad = Math.round((c.baseAd || 165) + tMin * 6.0);
+      c.armor = Math.round((c.baseArmor || 60) + tMin * 2.0);
+      c.mr = Math.round((c.baseMr ?? 50) + tMin * 2.0);
+      c.gold = Math.round((c.baseGold || 350) * (1 + Math.min(0.35, tMin * 0.02)));
+      c.xp = Math.round((c.baseXp || 520) * (1 + Math.min(0.6, tMin * 0.03)));
+    } else {
+      const scale = 1 + Math.min(1.6, tMin * 0.08);
+      c.maxHp = Math.round((c.baseHp || 1200) * scale);
+      c.hp = c.maxHp;
+      c.ad = Math.round((c.baseAd || 40) * (1 + Math.min(1.1, tMin * 0.055)));
+      c.armor = Math.round((c.baseArmor || 18) + tMin * 1.4);
+      c.mr = c.armor;
+      c.gold = Math.round((c.baseGold || 80) * (1 + Math.min(0.35, tMin * 0.02)));
+      c.xp = Math.round((c.baseXp || 140) * (1 + Math.min(0.6, tMin * 0.03)));
     }
   }
 
@@ -1084,6 +1320,9 @@ export class EntityManager {
 
   spawnWave() {
     this.waveCount++;
+    if (this.waveCount === 1 && this.game?.mode !== 'practice') {
+      soundEngine.playAnnouncer('minions_spawn');
+    }
     const hasCannon = this.waveCount % 3 === 0;
     for (const lane of ['top', 'mid', 'bot']) {
       for (const team of ['blue', 'red']) {
@@ -1105,13 +1344,30 @@ export class EntityManager {
           this.game.scene.add(mesh);
 
           const w = Math.max(0, this.waveCount - 1);
-          const baseMaxHp = mType === 'super' ? (4000 + 30 * w) : mType === 'cannon' ? (300 + 30 * w) : mType === 'melee' ? (180 + 10 * w) : (120 + 7 * w);
-          const baseAd = mType === 'super' ? (150 + 15 * w) : mType === 'cannon' ? (30 + 3 * w) : mType === 'caster' ? (15 + 2 * w) : (10 + 2 * w);
-          const baseArmor = mType === 'super' ? 40 : 8;
-          const baseMr = 8;
-          const baseSpeed = 6.2;
+          const baseMaxHp =
+            mType === 'super' ? Math.round(2800 + 90 * w)
+            : mType === 'cannon' ? Math.round(850 + 55 * w)
+            : mType === 'melee' ? Math.round(450 + 22 * w)
+            : Math.round(290 + 15 * w);
+          const baseAd =
+            mType === 'super' ? Math.round(160 + 10 * w)
+            : mType === 'cannon' ? Math.round(40 + 4.0 * w)
+            : mType === 'caster' ? Math.round(22 + 2.5 * w)
+            : Math.round(12 + 1.8 * w);
+          const baseArmor =
+            mType === 'super' ? 45 + Math.min(55, w)
+            : mType === 'cannon' ? 10 + Math.min(35, w)
+            : mType === 'melee' ? 4 + Math.min(20, Math.floor(w * 0.5))
+            : 2 + Math.min(12, Math.floor(w * 0.35));
+          const baseMr =
+            mType === 'super' ? 30
+            : mType === 'cannon' ? 10 + Math.min(25, Math.floor(w * 0.7))
+            : mType === 'melee' ? 4 + Math.min(16, Math.floor(w * 0.4))
+            : 2 + Math.min(12, Math.floor(w * 0.35));
+          const baseSpeed = 6.2 + Math.min(1.2, w * 0.04);
           const gold = mType === 'super' ? 90 : mType === 'cannon' ? 60 : mType === 'melee' ? 21 : 14;
           const xp = mType === 'super' ? 95 : mType === 'cannon' ? 90 : 58;
+          const baseRadius = 0.55 * scale;
 
           const minionObj = {
             id: `m_${this.waveCount}_${team}_${lane}_${idx}`,
@@ -1125,6 +1381,7 @@ export class EntityManager {
             baseArmor,
             baseMr,
             baseSpeed,
+            baseRadius,
             baronEmpowered: false,
             hp: baseMaxHp,
             maxHp: baseMaxHp,
@@ -1135,7 +1392,7 @@ export class EntityManager {
             xp,
             range: mType === 'caster' || mType === 'cannon' ? 10 : 2.6,
             speed: baseSpeed,
-            radius: 0.55 * scale,
+            radius: baseRadius,
             wps,
             wpIndex: 1,
             pos: mesh.position,
@@ -1156,7 +1413,7 @@ export class EntityManager {
     }
   }
 
-  // Baron Nashor Buff (2 minutes): empowers team minions (+20% base stats, faster, bigger + purple aura!)
+  // Baron Nashor Buff (2 minutes): empowers team minions (+20% base stats, 1.3x size + purple ring underfoot!)
   _setMinionBaronEmpowerment(m, empowered) {
     if (!m || m.baronEmpowered === empowered) return;
     m.baronEmpowered = empowered;
@@ -1168,17 +1425,38 @@ export class EntityManager {
       m.armor = Math.round((m.baseArmor || m.armor) * 1.2);
       m.mr = Math.round((m.baseMr || m.mr) * 1.2);
       m.speed = (m.baseSpeed || 6.2) * 1.22;
+      m.radius = (m.baseRadius || m.radius) * 1.3;
       if (m.mesh) {
-        m.mesh.scale.setScalar(1.28);
+        m.mesh.scale.setScalar(1.3);
         if (!m.baronAura) {
-          const ring = new THREE.Mesh(
-            new THREE.RingGeometry(0.65, 0.92, 16),
-            new THREE.MeshBasicMaterial({ color: 0xa855f7, side: THREE.DoubleSide, transparent: true, opacity: 0.72 })
+          const auraGrp = new THREE.Group();
+          const outerRing = new THREE.Mesh(
+            new THREE.RingGeometry(0.68, 1.02, 24),
+            new THREE.MeshBasicMaterial({
+              color: 0xa855f7,
+              side: THREE.DoubleSide,
+              transparent: true,
+              opacity: 0.85,
+              depthWrite: false,
+            })
           );
-          ring.rotation.x = -Math.PI / 2;
-          ring.position.y = 0.06;
-          m.mesh.add(ring);
-          m.baronAura = ring;
+          outerRing.rotation.x = -Math.PI / 2;
+          outerRing.position.y = 0.05;
+          const innerRing = new THREE.Mesh(
+            new THREE.RingGeometry(0.42, 0.66, 24),
+            new THREE.MeshBasicMaterial({
+              color: 0xc084fc,
+              side: THREE.DoubleSide,
+              transparent: true,
+              opacity: 0.45,
+              depthWrite: false,
+            })
+          );
+          innerRing.rotation.x = -Math.PI / 2;
+          innerRing.position.y = 0.045;
+          auraGrp.add(outerRing, innerRing);
+          m.mesh.add(auraGrp);
+          m.baronAura = auraGrp;
         }
         m.baronAura.visible = true;
       }
@@ -1189,6 +1467,7 @@ export class EntityManager {
       m.armor = m.baseArmor || m.armor;
       m.mr = m.baseMr || m.mr;
       m.speed = m.baseSpeed || 6.2;
+      m.radius = m.baseRadius || m.radius;
       if (m.mesh) m.mesh.scale.setScalar(1.0);
       if (m.baronAura) m.baronAura.visible = false;
     }
@@ -1272,6 +1551,7 @@ export class EntityManager {
       camps: this.camps.map((c) => ({
         id: c.id,
         hp: Math.round(c.hp),
+        maxHp: Math.round(c.maxHp),
         alive: c.alive,
         x: c.pos.x,
         z: c.pos.z,
@@ -1305,6 +1585,7 @@ export class EntityManager {
     for (const cs of snap.camps || []) {
       const c = this.camps.find((x) => x.id === cs.id);
       if (c) {
+        if (typeof cs.maxHp === 'number' && cs.maxHp > 0) c.maxHp = cs.maxHp;
         c.hp = cs.hp; c.alive = cs.alive; c.mesh.visible = cs.alive;
         c.resetting = !!cs.resetting;
         c.lastDamagedAt = cs.lastDamagedAt ?? c.lastDamagedAt;
@@ -1333,6 +1614,7 @@ export class EntityManager {
         } else {
           m.isMoving = Math.hypot(ms.x - m.pos.x, ms.z - m.pos.z) > 0.05;
           if (m.isMoving) m.mesh.rotation.y = Math.atan2(ms.x - m.pos.x, ms.z - m.pos.z);
+          if (typeof ms.maxHp === 'number' && ms.maxHp > 0) m.maxHp = ms.maxHp;
           m.hp = ms.hp;
           m.pos.set(ms.x, 0, ms.z);
         }
@@ -1647,7 +1929,9 @@ export class EntityManager {
       }
       if (mp.elapsed >= mp.duration) {
         this.game.scene.remove(mp.mesh);
-        if (this.game.abilities?.vfx) {
+        if (mp.isDragonFireball && this.game.abilities?.vfx?.spawnTurretFireballExplosion) {
+          this.game.abilities.vfx.spawnTurretFireballExplosion(mp.tx, 0.45, mp.tz, 0xff5e00, 2.4);
+        } else if (this.game.abilities?.vfx) {
           this.game.abilities.vfx.spawnImpactBurst(mp.tx, 0.3, mp.tz, mp.splashRad, mp.element, mp.color, 0.42);
         }
         if (mp.target && mp.target.alive) {
@@ -1702,7 +1986,7 @@ export class EntityManager {
         if (c.type === 'drake' && this.game.drakeRetired) continue;
         if (!isClientFollower && c.respawnAt > 0 && now >= c.respawnAt) {
           c.alive = true;
-          c.hp = c.maxHp;
+          this._applyCampScaling(c, now);
           c.pos.set(c.homeX, 0, c.homeZ);
           c.aggroTarget = null;
           c.lastAttacker = null;
@@ -1715,8 +1999,10 @@ export class EntityManager {
           c.mesh.visible = !localP || Math.hypot(c.pos.x - localP.pos.x, c.pos.z - localP.pos.z) <= 80;
           c.respawnAt = 0;
           if (c.type === 'drake') {
+            soundEngine.playAnnouncer('drake_spawn');
             this.game.hud?.showAnnouncement('RỒNG NGUYÊN TỐ ĐÃ XUẤT HIỆN!', 'Hạ gục Rồng để tăng +2% mọi chỉ số (tối đa 3 Rồng)', null, null);
           } else if (c.type === 'baron') {
+            soundEngine.playAnnouncer('baron_spawn');
             this.game.hud?.showAnnouncement('BARON NASHOR ĐÃ XUẤT HIỆN!', 'Hạ gục Baron để cường hóa lính trong 2 phút!', null, null);
           }
         }
@@ -1762,11 +2048,7 @@ export class EntityManager {
                   const res = applyDamage(c, tgt, c.ad, 'physical', {});
                   this.game.onUnitDamaged(c, tgt, res.dealt, false, res.killed);
                   if (res.killed) this.game.handleChampionDeath(tgt, c);
-                  if (c.type === 'red' && tgt.alive) {
-                    tgt.burnDmg = Math.max(tgt.burnDmg || 0, 12);
-                    tgt.burnUntil = now + 2.5;
-                    tgt.burnOwner = null;
-                  }
+                  // Red Buff deals clean melee damage without continuous frame-by-frame burn
                   if (vfx) {
                     vfx.spawnMeleeSlash(c.pos, c.mesh.rotation.y, c.elem, c.accentColor, c.attackRange * 0.95);
                   }
@@ -1775,21 +2057,28 @@ export class EntityManager {
                   }
                 } else if (c.combatStyle === 'ranged') {
                   const isDrake = c.type === 'drake';
-                  const orb = vfx
-                    ? vfx.createThrownOrb(isDrake ? 'fire' : 'poison', c.accentColor)
-                    : new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 8), new THREE.MeshBasicMaterial({ color: c.accentColor }));
+                  const orb = isDrake
+                    ? (vfx?.createDragonFireball
+                        ? vfx.createDragonFireball()
+                        : vfx
+                          ? vfx.createThrownOrb('fire', 0xf97316)
+                          : new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), new THREE.MeshBasicMaterial({ color: 0xf97316 })))
+                    : (vfx
+                        ? vfx.createThrownOrb('poison', c.accentColor)
+                        : new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 8), new THREE.MeshBasicMaterial({ color: c.accentColor })));
                   const sy = isDrake ? 2.6 : 1.35;
                   orb.position.set(c.pos.x, sy, c.pos.z);
                   this.game.scene.add(orb);
                   this.monsterProjectiles.push({
                     owner: c,
                     target: tgt,
+                    isDragonFireball: isDrake,
                     sx: c.pos.x, sy, sz: c.pos.z,
                     tx: tgt.pos.x, ty: tgt.pos.y + 1.0, tz: tgt.pos.z,
                     elapsed: 0,
                     duration: isDrake ? 0.42 : 0.45,
                     arcHeight: isDrake ? 1.1 : 1.85,
-                    splashRad: isDrake ? 3.2 : 2.2,
+                    splashRad: isDrake ? 2.4 : 2.2,
                     hitRad: isDrake ? 4.2 : 3.2,
                     dmg: c.ad,
                     element: isDrake ? 'fire' : 'poison',
@@ -1805,12 +2094,14 @@ export class EntityManager {
                     if (res.killed) this.game.handleChampionDeath(tgt, c);
                     if (vfx) vfx.spawnMeleeSlash(c.pos, c.mesh.rotation.y, 'shadow', 0xa855f7, 6.0);
                     if (tgt.isLocalPlayer || (localP && Math.hypot(c.pos.x - localP.pos.x, c.pos.z - localP.pos.z) <= 14)) {
-                    soundEngine.playJungleAttack(c.type === 'red' || c.type === 'blue' || c.type === 'baron' || c.type === 'drake');
-                  }
+                      soundEngine.playJungleAttack(c.type === 'red' || c.type === 'blue' || c.type === 'baron' || c.type === 'drake');
+                    }
                   } else if (pat < 2) {
-                    const orb = vfx
-                      ? vfx.createThrownOrb('poison', 0x4ade80)
-                      : new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), new THREE.MeshBasicMaterial({ color: 0x4ade80 }));
+                    const orb = vfx?.createBaronLightningOrb
+                      ? vfx.createBaronLightningOrb()
+                      : vfx
+                        ? vfx.createThrownOrb('electric', 0xa855f7)
+                        : new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), new THREE.MeshBasicMaterial({ color: 0xa855f7 }));
                     orb.position.set(c.pos.x, 5.1, c.pos.z);
                     this.game.scene.add(orb);
                     this.monsterProjectiles.push({
@@ -1824,7 +2115,7 @@ export class EntityManager {
                       splashRad: 3.4,
                       hitRad: 4.5,
                       dmg: c.ad,
-                      element: 'poison',
+                      element: 'electric',
                       color: 0xa855f7,
                       mesh: orb,
                     });

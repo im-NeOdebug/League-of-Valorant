@@ -1,4 +1,4 @@
-import { LANE_WAYPOINTS, FOUNTAIN_POS, resolveCircleCollisions } from './map.js';
+import { LANE_WAYPOINTS, FOUNTAIN_POS, resolveSweptWallCollisions } from './map.js';
 import { isInTurretRange } from './entities.js';
 import { WEAPONS } from '../config/weapons.js';
 
@@ -195,9 +195,11 @@ export function updateBotAI(bot, game, dt) {
 
       if (!((bot.rootUntil || 0) > now) && !((bot.pullLockUntil || 0) > now)) {
         const speedUnits = (bot.stats?.moveSpeed || 340) / 36;
+        const prevX = bot.pos.x;
+        const prevZ = bot.pos.z;
         bot.pos.x += dirX * speedUnits * dt;
         bot.pos.z += dirZ * speedUnits * dt;
-        resolveCircleCollisions(bot.pos, 0.75, game.abilities.walls);
+        resolveSweptWallCollisions(prevX, prevZ, bot.pos, 0.75, game.abilities.walls);
         bot.yaw = Math.atan2(-dirX, -dirZ);
         bot.isMoving = true;
       }

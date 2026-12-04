@@ -2,6 +2,45 @@
 
 Journal maintained under the `universal-modder` workflow (`mod-any-game` / `asset-pipeline` / `game-automation` / `publish-mod`).
 
+## Phase 8 — Full Game Voiceover (LoL Announcer, Shopkeeper, Ping Wheel), Realistic Weapon Acoustics & 31-Champion Voiceline-Synced Ability SFX (2026-12-04)
+1. **LoL Announcer, Shopkeeper & Ping Voicelines (`public/assets/audio/{announcer,shop,ping}/*.mp3`, `audio.js`, `entities.js`, `game.js`, `shop_ui.js`, `hud_ui.js`, `index.html`, `styles.css`):**
+   - Generated 22 original Vietnamese LoL-style announcer voicelines (`match_start`, `minions_spawn`, `first_blood`, `kill_enemy`, `ally_slain`, `you_slain`, `double_kill`, `triple_kill`, `quadra_kill`, `pentakill`, `shutdown`, `assist`, `turret_destroyed`, `inhib_destroyed`, `drake_spawn`, `drake_slain`, `drake_soul`, `baron_spawn`, `baron_slain`, `turret_warn`, `victory`, `defeat`) with arena reverb, priority interruption, and non-overlapping queue.
+   - Added 10 Vietnamese Shopkeeper voicelines + anvil/coin/cocking SFX in `shop_ui.js` & `game.js` (`shop_open`, `buy_item_1..3`, `buy_legendary`, `buy_gun`, `sell_item`, `undo_purchase`, `no_gold`, `out_of_fountain`).
+   - Added 5 LoL Ping voicelines + chimes (`default`, `danger`, `missing`, `omw`, `assist`) plus a hold-`[Z]` LoL Radial Ping Wheel (`#ping-wheel`), color-coded 3D ping beacons & minimap ripples, and minimap `Right-Click` (`danger`) / `Alt+Click` (`missing`) / `Ctrl+Click` (`omw`) / `Shift+Click` (`assist`).
+2. **Realistic Weapon & Reload Acoustics (`public/assets/audio/weapons/*.wav`, `audio.js`, `game.js`):**
+   - Synthesized 26 physical-acoustic 24kHz WAV assets (Friedlander blast wave, suppressed baffle dispersion, metallic bolt/pump foley, and Summoner's Rift canyon early reflections) with 2–3 randomized variants per gun (`spectre`, `phantom`, `chamber_q`, `chamber_ult`, `bucky`, `judge`, `ares`, `odin`, `neon_ult`) and 4 mechanical reload tracks (`reload_smg`, `reload_rifle`, `reload_lmg`, `reload_bucky`), routed through a WebAudio `DynamicsCompressorNode` master bus with playbackRate micro-variation, low-ammo click cue, and spatial distant gunfire (`<= 22m`).
+3. **31-Champion Voicelines & Skill-Synced Ability SFX (`public/assets/audio/champions/<id>/*.mp3`, `audio.js`, `abilities.js`, `lobby_ui.js`, `game.js`):**
+   - Generated 155 original character voicelines (5 per champion: `select`, `C`, `Q`, `E`, `X`) across all 31 champions with per-agent WebAudio voice DSP (`robot`, `animatronic`, `shadow`, `cosmic`, `radio`, `mask`, `cute`, `clean`), Lobby selection voice preview, and Practice Mode swap voice.
+   - Upgraded `SoundEngine.playAbility` & `playAbilityEquip` with champion-tailored layered SFX synced to every skill & voiceline (`abilities.js` passing full `{ agentId, slotKey, abKind, isLocal, dist }` context without repeating voicelines on DoT ticks).
+4. **Verification:**
+   - Verified 219/219 audio files on disk (`0` empty/missing) and live headless Edge CDP E2E Practice Mode test on `http://127.0.0.1:8080/` (`0` console errors, `0` page errors, `0` HTTP errors across `74` audio requests, dummy spawn, shop, ping wheel, gunshots/reloads, and multi-champion skill casts).
+
+---
+
+## Phase 7 — Valorant Ability Fidelity, 1st/3rd-Person Props & Animations, Wall/Projectile Physics, Ult Borders, Boss VFX, 31-Avatar Dark-Fantasy Map & 5v5 Scaling (2026-12-04)
+1. **R1 Valorant-Accurate Abilities, VFX, Timings, 3rd-Person `castAnim` & Concise Descriptions (`agents_*.js`, `abilities.js`, `vfx.js`, `models.js`, `game.js`):**
+   - Fixed Killjoy E (`kj_turret`) 150° cone firing, Phoenix X timeout return, Steve X `hpFlat`, Miks C `healApRatio`, Sova C `sova_drone`, Chamber X `calcCooldown`, KAY/O E `dmgType`, Reyna C burst, Harbor Q Cove `hp`, Mario Q `koopa_shell`, targeted/sky-drop smokes & Astra Q, `veto.C` / `waylay.Q` / `tejo.X` alignment, and Freddy instant-cast Q/X.
+   - Added bespoke ability VFX, `castAnim` 3rd-person animations with UE elbow twist-bone safety, transparent `_calcSkillDmg`, and concise lore-free descriptions across all 31 champions.
+2. **R2 First-Person Ability Props, Exclusive Ult Viewmodels & Agent-Matched FP Hands (`models.js`, `agents_crossover.js`, `game.js`):**
+   - Added `AGENT_FP_HAND_STYLES` for all 31 champions and bespoke `createFirstPersonAbilityProp` models across all 62 `fpProp` references (`0` generic sphere fallbacks, including `mario_fire`, `mario_shell`, `kirby_star`, `kirby_tomato`, `freddy_claw`).
+   - Built Valorant-accurate `Showstopper` (Raze X), `Tour De Force` (Chamber X), `Headhunter` (Chamber Q), `Sova Bow`, `Neon Overdrive` hands, `Jett Blade Storm` knives, and Steve Rod/Apple/Shield, plus full `agent` wiring & clean base-gun restore on death/respawn.
+3. **R3 Wall Alignment, Bullet/Projectile Blocking & No Pass-Through (`map.js`, `abilities.js`, `game.js`, `bot_ai.js`):**
+   - Fixed Three.js `+Y` rotation inverse (`worldToWallLocal` / `wallLocalToWorld`), `isPointInsideWall`, `(pos.y || 0) < 3.2` static gating vs dynamic wall `height`, min-penetration & `prevPos` anti-tunneling in `resolveCircleCollisions`, and `resolveSweptWallCollisions` with plain-object stepping (eliminating Edge 158 V8 JIT `Vector3` aliasing) across dashes, knocks, pulls, bots, and player movement.
+   - Updated Neon C (`yawSnap + Math.PI/2`, `blockBullets: false`), Iso C horizontal dir, solid wall spawn pushout, and 3D OBB / Harbor Q Cove blocking for hitscan bullets, non-piercing ability projectiles (`Deadlock X`, `Raze X`, `Neon Q`), and `kirbyOrbs`.
+4. **R4 Ultimate Duration Screen Borders (`index.html`, `styles.css`, `game.js`, `abilities.js`):**
+   - Added `#fx-ult-border` + 16 `.ult-*` CSS borders + `.ult-expire-red`, explicit `marioUltUntil`, and `_clearUnitUltStates` cleanup on death, respawn, and champion swap.
+5. **R5 Baron, Dragon & Baron Minion Buff (`entities.js`, `vfx.js`):**
+   - Enhanced Baron & Drake visuals, added Baron purple lightning orb (`createBaronLightningOrb`) and Dragon fireball (`createDragonFireball`), and scaled Baron-empowered minions to `1.3×` with a grounded purple ring underfoot.
+6. **R6 Lobby Icons & Dark Fantasy Map Upgrade (`public/assets/avatars/{veto,clove,miks,tejo,waylay}.png`, `agents.js`, `index.html`, `lobby_ui.js`, `map.js`, `entities.js`):**
+   - Added 5 locally rendered `192×192` GLB portraits to `OFFICIAL_AVATAR_IDS` and updated roster labels to `31` / `Xạ thủ (6)`.
+   - Applied hollow-wall cliff patching (`buildHollowWallPatches` instanced/merged rock cores & tapered cliff-skirt buttresses, tucked perimeter crags), dark-fantasy lighting/river/brushes/cliff props, and 22 gothic turret plinths while preserving `map_nav.js` layout byte-for-byte.
+7. **R7 5v5 Stats & Progressive Scaling (`agents_*.js`, `stats.js`, `entities.js`, `game.js`):**
+   - Added `asLvl` across all 31 champions, normalized crossover LoL 5v5 tiers, fixed Lich Bane `baseStats.ad`, and implemented progressive wave scaling for minions plus match-time scaling (`base*` preserved across respawns + `maxHp` network sync) for jungle camps, Drake, and Baron.
+8. **Verification (R8 Compliant):**
+   - Gate 1 & Gate 2 passed (`0` failures, `0` console errors, `0` page errors across Practice Mode and 5v5 Bot Match; no `git push`, no packages installed into repo, no Riot copyrighted assets).
+
+---
+
 ## Phase 6 — 25-Point Map, Loading Screen, Mechanics, Combat Scaling, HUD & LoL Item Passive Overhaul (2026-11-27)
 1. **Map Collision Seal, Boundary Walls, 2026 LoL Brushes & Outward Jungle Facing (`map_nav.js`, `map.js`, `entities.js`):**
    - Flood-filled 651 enclosed Rift terrain cliff pockets, added 2m outer map seal (`|x|>=118 || |z|>=118`), raised raycast ceiling to `10m`, and set `FrontSide` on solid cliff meshes to eliminate see-through underside clipping.
@@ -382,3 +421,7 @@ Journal maintained under the `universal-modder` workflow (`mod-any-game` / `asse
 ### 2026-11-28 — Pull Zones (Astra C, Kirby E): 50% Slow, Forced Continuous Pull & Center Lock
 - `public/js/engine/abilities.js`: Updated `this.zones` loop for `z.pullCenter` zones to apply a continuous 50% slow (`isPullSlow`), continuously pull enemies inside the radius toward `(z.x, z.z)` at `3.2 m/s` (allowing outward walking at reduced net speed until exiting `z.radius`), and lock movement (`pullLockUntil`) when standing at the center (`dist <= 1.25`).
 - `public/js/engine/game.js`, `public/js/engine/bot_ai.js`: Respected `pullLockUntil` and `rootUntil` in player and bot movement updates.
+
+### 2026-12-01 — Fix Red Buff Continuous Burn Damage
+- `public/js/engine/entities.js`: Removed continuous frame-by-frame `burnUntil` application from Red Buff's melee hit so Red Buff deals clean melee damage without nonstop burn ticks.
+- `public/js/engine/game.js`: Cleared `burnUntil` and `redBurnUntil` on fountain recall.

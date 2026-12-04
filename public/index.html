@@ -154,16 +154,16 @@
       </aside>
     </div>
 
-    <!-- Bottom: 5-Class 32-Champion Selector -->
+    <!-- Bottom: 5-Class 31-Champion Selector -->
     <div class="lobby-roster-bar">
       <div class="roster-toolbar">
-        <div class="roster-title">CHỌN ĐẶC VỤ CỦA BẠN <span id="roster-count-badge">32</span></div>
+        <div class="roster-title">CHỌN ĐẶC VỤ CỦA BẠN <span id="roster-count-badge">31</span></div>
         <div class="roster-filters">
           <input id="roster-search" type="text" placeholder="Tìm kiếm đặc vụ / tướng..." />
           <select id="roster-class-filter">
-            <option value="all">Tất cả 5 nhóm (32)</option>
+            <option value="all">Tất cả 5 nhóm (31)</option>
             <option value="tank">Chống chịu (7)</option>
-            <option value="marksman">Xạ thủ (7)</option>
+            <option value="marksman">Xạ thủ (6)</option>
             <option value="support">Hỗ trợ (6)</option>
             <option value="mage">Pháp sư (6)</option>
             <option value="assassin">Sát thủ (6)</option>
@@ -207,6 +207,7 @@
     <div id="fx-damage" class="screen-fx"></div>
     <div id="fx-stasis" class="screen-fx"></div>
     <div id="fx-yoru-near" class="screen-fx"></div>
+    <div id="fx-ult-border" class="screen-fx"></div>
     <div id="fx-tp-darkness" class="screen-fx"></div>
     <div id="fx-chamber-tp" class="screen-fx"></div>
     <div id="fx-dash-wind" class="screen-fx"></div>
@@ -302,6 +303,16 @@
     </div>
 
     <div id="hud-buffs-bar" class="hud-buffs-bar"></div>
+
+    <!-- LoL Radial Ping Wheel (Hold [Z]) -->
+    <div id="ping-wheel" class="ping-wheel hidden">
+      <div class="pw-ring"></div>
+      <div class="pw-seg pw-top" data-ping="danger"><span>⚠️</span><small>Nguy hiểm</small></div>
+      <div class="pw-seg pw-right" data-ping="omw"><span>🏃</span><small>Đang tới</small></div>
+      <div class="pw-seg pw-bottom" data-ping="assist"><span>🛡️</span><small>Hỗ trợ</small></div>
+      <div class="pw-seg pw-left" data-ping="missing"><span>❓</span><small>Mất tích</small></div>
+      <div class="pw-center active" data-ping="default"><span>📍</span><small>Chú ý</small></div>
+    </div>
 
     <div id="recall-bar-wrap" class="recall-bar-wrap hidden">
       <div class="recall-label">ĐANG BIẾN VỀ BỆ ĐÁ CỔ... (<span id="recall-secs">6.0</span>s)</div>

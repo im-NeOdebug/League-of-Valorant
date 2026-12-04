@@ -19,11 +19,11 @@ export function recalcStats(unit) {
   let maxMp = b.mp + b.mpLvl * lvlBonus;
   let ad = b.ad + b.adLvl * lvlBonus;
   // Natural AP scaling for Mages & Supports so AP casters stay strong throughout the match
-  let ap = (unit.agent.role === 'mage' ? 18 + lvlBonus * 6 : unit.agent.role === 'support' ? 12 + lvlBonus * 4 : 0);
+  let ap = (unit.agent.role === 'mage' ? 20 + lvlBonus * 6.5 : unit.agent.role === 'support' ? 14 + lvlBonus * 4.5 : 0);
   let armor = b.armor + b.armorLvl * lvlBonus;
   let mr = b.mr + b.mrLvl * lvlBonus;
   let moveSpeed = b.ms;
-  let bonusAs = 0;
+  let bonusAs = (b.asLvl || 0.02) * lvlBonus;
   let critChance = 0;
   let critDmg = 1.75;
   let lethality = 0;

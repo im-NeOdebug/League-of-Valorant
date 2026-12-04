@@ -76,7 +76,8 @@ export class HudUI {
     });
 
     // Click on minimap to ping location directly (True North-up: -Z=Top, +Z=Bottom!)
-    document.getElementById('minimap-canvas')?.addEventListener('click', (e) => {
+    const minimapEl = document.getElementById('minimap-canvas');
+    minimapEl?.addEventListener('click', (e) => {
       const g = this.game;
       if (!g?.localPlayer) return;
       const rect = e.currentTarget.getBoundingClientRect();
@@ -84,7 +85,19 @@ export class HudUI {
       const ny = (e.clientY - rect.top) / rect.height;
       const wx = nx * (MAP_HALF * 2) - MAP_HALF;
       const wz = ny * (MAP_HALF * 2) - MAP_HALF;
-      g.triggerPingAt(g.localPlayer, wx, wz);
+      const pingType = e.altKey ? 'missing' : e.ctrlKey ? 'omw' : e.shiftKey ? 'assist' : 'default';
+      g.triggerPingAt(g.localPlayer, wx, wz, pingType);
+    });
+    minimapEl?.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      const g = this.game;
+      if (!g?.localPlayer) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      const nx = (e.clientX - rect.left) / rect.width;
+      const ny = (e.clientY - rect.top) / rect.height;
+      const wx = nx * (MAP_HALF * 2) - MAP_HALF;
+      const wz = ny * (MAP_HALF * 2) - MAP_HALF;
+      g.triggerPingAt(g.localPlayer, wx, wz, 'danger');
     });
   }
 
@@ -805,12 +818,13 @@ export class HudUI {
       ctx.fill();
     }
 
-    // Active Ping Ripples
+    // Active Ping Ripples (color-coded by LoL pingType)
+    const pingColors = { danger: '#ef4444', missing: '#facc15', omw: '#22c55e', assist: '#38bdf8', default: '#0ac8b9' };
     for (const pg of g.activePings || []) {
       const pt = toMini(pg.x, pg.z);
       const r = 4 + ((g.time * 18) % 10);
-      ctx.strokeStyle = '#0ac8b9';
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = pingColors[pg.pingType] || '#0ac8b9';
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
       ctx.stroke();

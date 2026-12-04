@@ -356,16 +356,183 @@ const FP_WEAPON_PROFILES = {
   },
 };
 
-function getTacticalHandPBRTextures(agentColors) {
-  const priHex = (agentColors?.primary ?? 0x1e293b) & 0xffffff;
-  const secHex = (agentColors?.secondary ?? 0x334155) & 0xffffff;
-  const accHex = (agentColors?.accent ?? 0x38bdf8) & 0xffffff;
-  const skinHex = (agentColors?.skin ?? 0xe6b89c) & 0xffffff;
-  const key = `${priHex.toString(16)}_${secHex.toString(16)}_${accHex.toString(16)}_${skinHex.toString(16)}`;
+export const AGENT_FP_HAND_STYLES = {
+  breach: {
+    skinHex: 0xe6b89c, sleevePrimaryHex: 0xc2410c, sleeveSecondaryHex: 0x3b2314,
+    gloveHex: 0x9a3412, accentHex: 0xfacc15, sleeveStyle: 'hydraulic', gloveType: 'robot_claw',
+  },
+  clove: {
+    skinHex: 0xf1d2c2, sleevePrimaryHex: 0xdb2777, sleeveSecondaryHex: 0x3b0764,
+    gloveHex: 0x2e1065, accentHex: 0x38bdf8, sleeveStyle: 'hoodie', gloveType: 'fingerless',
+  },
+  phoenix: {
+    skinHex: 0x8d5524, sleevePrimaryHex: 0x1e293b, sleeveSecondaryHex: 0xf97316,
+    gloveHex: 0x18181b, accentHex: 0xfde047, sleeveStyle: 'tactical', gloveType: 'fingerless',
+  },
+  veto: {
+    skinHex: 0x6b4226, sleevePrimaryHex: 0x3b1764, sleeveSecondaryHex: 0x18181b,
+    gloveHex: 0x1e1b2e, accentHex: 0x22d3ee, sleeveStyle: 'armor_plate', gloveType: 'fingerless', veinHex: 0x22d3ee,
+  },
+  kayo: {
+    skinHex: 0x64748b, sleevePrimaryHex: 0x475569, sleeveSecondaryHex: 0x1e293b,
+    gloveHex: 0x334155, accentHex: 0x38bdf8, sleeveStyle: 'robotic', gloveType: 'robot_claw',
+  },
+  harbor: {
+    skinHex: 0xa1623b, sleevePrimaryHex: 0x0369a1, sleeveSecondaryHex: 0x0f172a,
+    gloveHex: 0x1e293b, accentHex: 0x5eead4, sleeveStyle: 'armor_plate', gloveType: 'fingerless', cuffHex: 0xeab308,
+  },
+  steve: {
+    skinHex: 0xc68642, sleevePrimaryHex: 0x06b6d4, sleeveSecondaryHex: 0x0891b2,
+    gloveHex: 0xc68642, accentHex: 0x22d3ee, sleeveStyle: 'blocky', gloveType: 'bare_hand',
+  },
+  brimstone: {
+    skinHex: 0xd9a077, sleevePrimaryHex: 0xea580c, sleeveSecondaryHex: 0x1e293b,
+    gloveHex: 0x1f2937, accentHex: 0xf97316, sleeveStyle: 'armor_plate', gloveType: 'fingerless',
+  },
+  chamber: {
+    skinHex: 0xf3d4be, sleevePrimaryHex: 0x1e293b, sleeveSecondaryHex: 0xf8fafc,
+    gloveHex: 0xf3d4be, accentHex: 0xeab308, sleeveStyle: 'suit_cuff', gloveType: 'bare_hand', cuffHex: 0xf8fafc, watchHex: 0xeab308,
+  },
+  iso: {
+    skinHex: 0xf1d2be, sleevePrimaryHex: 0x4c1d95, sleeveSecondaryHex: 0x0f172a,
+    gloveHex: 0x1e1b4b, accentHex: 0x22d3ee, sleeveStyle: 'tactical', gloveType: 'fingerless',
+  },
+  raze: {
+    skinHex: 0xc68642, sleevePrimaryHex: 0xf97316, sleeveSecondaryHex: 0x0f766e,
+    gloveHex: 0x1e293b, accentHex: 0xfacc15, sleeveStyle: 'tactical', gloveType: 'fingerless',
+  },
+  reyna: {
+    skinHex: 0xc68642, sleevePrimaryHex: 0x581c87, sleeveSecondaryHex: 0x1e1b4b,
+    gloveHex: 0x2e1065, accentHex: 0xf43f5e, sleeveStyle: 'tactical', gloveType: 'fingerless',
+  },
+  sova: {
+    skinHex: 0xf3d4be, sleevePrimaryHex: 0x1e3a8a, sleeveSecondaryHex: 0x334155,
+    gloveHex: 0x1e293b, accentHex: 0x38bdf8, sleeveStyle: 'hoodie', gloveType: 'fingerless', furTrimHex: 0xd6d3d1, goldTrimHex: 0xeab308,
+  },
+  sage: {
+    skinHex: 0xf3d4be, sleevePrimaryHex: 0x0f766e, sleeveSecondaryHex: 0xf1f5f9,
+    gloveHex: 0x134e4a, accentHex: 0x5eead4, sleeveStyle: 'hoodie', gloveType: 'fingerless',
+  },
+  skye: {
+    skinHex: 0xf1d2be, sleevePrimaryHex: 0x15803d, sleeveSecondaryHex: 0x78350f,
+    gloveHex: 0x3f2e21, accentHex: 0x84cc16, sleeveStyle: 'tactical', gloveType: 'fingerless',
+  },
+  gekko: {
+    skinHex: 0xe6b89c, sleevePrimaryHex: 0x65a30d, sleeveSecondaryHex: 0x1e293b,
+    gloveHex: 0x1e293b, accentHex: 0xc084fc, sleeveStyle: 'tactical', gloveType: 'fingerless',
+  },
+  fade: {
+    skinHex: 0xe6b89c, sleevePrimaryHex: 0x1e293b, sleeveSecondaryHex: 0x450a0a,
+    gloveHex: 0x0f172a, accentHex: 0x38bdf8, sleeveStyle: 'hoodie', gloveType: 'fingerless',
+  },
+  miks: {
+    skinHex: 0xf3d4be, sleevePrimaryHex: 0x0891b2, sleeveSecondaryHex: 0x1e1b4b,
+    gloveHex: 0x0f172a, accentHex: 0x4ade80, sleeveStyle: 'tactical', gloveType: 'fingerless',
+  },
+  kirby: {
+    skinHex: 0xffb3c8, sleevePrimaryHex: 0xf472b6, sleeveSecondaryHex: 0xef4444,
+    gloveHex: 0xffb3c8, accentHex: 0xfacc15, sleeveStyle: 'bare_forearm', gloveType: 'bare_hand',
+  },
+  astra: {
+    skinHex: 0x5c3a21, sleevePrimaryHex: 0x581c87, sleeveSecondaryHex: 0x1e1b4b,
+    gloveHex: 0x5c3a21, accentHex: 0xfacc15, sleeveStyle: 'bare_forearm', gloveType: 'bare_hand', cuffHex: 0xfacc15,
+  },
+  viper: {
+    skinHex: 0xf1d2be, sleevePrimaryHex: 0x14532d, sleeveSecondaryHex: 0x090d12,
+    gloveHex: 0x0f291e, accentHex: 0x4ade80, sleeveStyle: 'tactical', gloveType: 'full_glove',
+  },
+  killjoy: {
+    skinHex: 0xf3d4be, sleevePrimaryHex: 0xeab308, sleeveSecondaryHex: 0x1e293b,
+    gloveHex: 0x1e293b, accentHex: 0xa855f7, sleeveStyle: 'tactical', gloveType: 'fingerless',
+  },
+  deadlock: {
+    skinHex: 0xf3d4be, sleevePrimaryHex: 0x64748b, sleeveSecondaryHex: 0x0f172a,
+    gloveHex: 0x334155, accentHex: 0x38bdf8, sleeveStyle: 'prosthetic_left', gloveType: 'fingerless',
+    leftSleeveHex: 0x94a3b8, leftGloveHex: 0x475569,
+  },
+  tejo: {
+    skinHex: 0xc68642, sleevePrimaryHex: 0x92400e, sleeveSecondaryHex: 0x1e293b,
+    gloveHex: 0x1c1917, accentHex: 0xfacc15, sleeveStyle: 'armor_plate', gloveType: 'fingerless',
+  },
+  mario: {
+    skinHex: 0xf3d4be, sleevePrimaryHex: 0xdc2626, sleeveSecondaryHex: 0x1d4ed8,
+    gloveHex: 0xf8fafc, accentHex: 0xfacc15, sleeveStyle: 'hoodie', gloveType: 'full_glove', cuffHex: 0xf8fafc,
+  },
+  jett: {
+    skinHex: 0xf3d4be, sleevePrimaryHex: 0x0284c7, sleeveSecondaryHex: 0xf8fafc,
+    gloveHex: 0x1e293b, accentHex: 0x38bdf8, sleeveStyle: 'hoodie', gloveType: 'fingerless',
+  },
+  neon: {
+    skinHex: 0xd9a077, sleevePrimaryHex: 0x06b6d4, sleeveSecondaryHex: 0x1e3a8a,
+    gloveHex: 0x0f172a, accentHex: 0xfacc15, sleeveStyle: 'tactical', gloveType: 'wrapped', cuffHex: 0xfacc15,
+  },
+  omen: {
+    skinHex: 0x1e1b4b, sleevePrimaryHex: 0x312e81, sleeveSecondaryHex: 0x0f172a,
+    gloveHex: 0x1e1b4b, accentHex: 0x818cf8, sleeveStyle: 'bandage', gloveType: 'wrapped',
+  },
+  yoru: {
+    skinHex: 0xf1d2be, sleevePrimaryHex: 0x1d4ed8, sleeveSecondaryHex: 0x0f172a,
+    gloveHex: 0x1e293b, accentHex: 0xf97316, sleeveStyle: 'tactical', gloveType: 'fingerless',
+  },
+  waylay: {
+    skinHex: 0xe6b89c, sleevePrimaryHex: 0x312e81, sleeveSecondaryHex: 0xeab308,
+    gloveHex: 0x1e1b4b, accentHex: 0x22d3ee, sleeveStyle: 'tactical', gloveType: 'fingerless',
+  },
+  freddy: {
+    skinHex: 0x92400e, sleevePrimaryHex: 0x78350f, sleeveSecondaryHex: 0x18181b,
+    gloveHex: 0x92400e, accentHex: 0xfacc15, sleeveStyle: 'robotic', gloveType: 'full_glove', cuffHex: 0x64748b,
+  },
+};
+
+function inferAgentIdFromProp(propType) {
+  if (!propType || typeof propType !== 'string') return null;
+  if (propType.startsWith('kj_')) return 'killjoy';
+  if (propType.startsWith('brim_')) return 'brimstone';
+  const idx = propType.indexOf('_');
+  if (idx > 0) {
+    const prefix = propType.slice(0, idx);
+    if (AGENT_FP_HAND_STYLES[prefix]) return prefix;
+  }
+  return AGENT_FP_HAND_STYLES[propType] ? propType : null;
+}
+
+function resolveAgentHandProfile(agentOrColors, fallbackId = null) {
+  const directId = typeof agentOrColors === 'string'
+    ? agentOrColors
+    : (agentOrColors?.id && AGENT_FP_HAND_STYLES[agentOrColors.id] ? agentOrColors.id : null);
+  const resolvedId = directId || (fallbackId && AGENT_FP_HAND_STYLES[fallbackId] ? fallbackId : null);
+  if (resolvedId && AGENT_FP_HAND_STYLES[resolvedId]) {
+    return { id: resolvedId, ...AGENT_FP_HAND_STYLES[resolvedId] };
+  }
+  const c = (agentOrColors && typeof agentOrColors === 'object')
+    ? (agentOrColors.colors || agentOrColors)
+    : {};
+  return {
+    id: agentOrColors?.id || 'default',
+    skinHex: c.skin ?? 0xe6b89c,
+    sleevePrimaryHex: c.primary ?? 0x1e293b,
+    sleeveSecondaryHex: c.secondary ?? 0x334155,
+    gloveHex: 0x1e293b,
+    accentHex: c.accent ?? 0x38bdf8,
+    sleeveStyle: 'tactical',
+    gloveType: 'fingerless',
+  };
+}
+
+function getTacticalHandPBRTextures(agentOrColors, fallbackId = null) {
+  const st = resolveAgentHandProfile(agentOrColors, fallbackId);
+  const priHex = (st.sleevePrimaryHex ?? 0x1e293b) & 0xffffff;
+  const secHex = (st.sleeveSecondaryHex ?? 0x334155) & 0xffffff;
+  const glvHex = (st.gloveHex ?? 0x222733) & 0xffffff;
+  const accHex = (st.accentHex ?? 0x38bdf8) & 0xffffff;
+  const skinHex = (st.skinHex ?? 0xe6b89c) & 0xffffff;
+  const styleKey = `${st.sleeveStyle}_${st.gloveType}`;
+  const key = `${priHex.toString(16)}_${secHex.toString(16)}_${glvHex.toString(16)}_${accHex.toString(16)}_${skinHex.toString(16)}_${styleKey}`;
   if (_agentHandsTexCache.has(key)) return _agentHandsTexCache.get(key);
 
   const cPri = new THREE.Color(priHex);
   const cSec = new THREE.Color(secHex);
+  const cGlv = new THREE.Color(glvHex);
   const cAcc = new THREE.Color(accHex);
   const cSkin = new THREE.Color(skinHex);
   const rgbStr = (col, mul = 1, add = 0) => {
@@ -375,7 +542,7 @@ function getTacticalHandPBRTextures(agentColors) {
     return `rgb(${r},${g},${b})`;
   };
 
-  // 1) High-detail 512x512 Tactical Ballistic Glove & Carbon Weave PBR Maps
+  // 1) High-detail 512x512 Agent-Matched Glove PBR Maps
   const gSize = 512;
   const gCol = document.createElement('canvas');
   gCol.width = gCol.height = gSize;
@@ -384,32 +551,41 @@ function getTacticalHandPBRTextures(agentColors) {
   gBump.width = gBump.height = gSize;
   const gbx = gBump.getContext('2d');
 
-  gx.fillStyle = '#222733';
+  gx.fillStyle = rgbStr(cGlv, 1.0, 0);
   gx.fillRect(0, 0, gSize, gSize);
   gbx.fillStyle = '#7c7c7c';
   gbx.fillRect(0, 0, gSize, gSize);
 
-  // Subtle leather pebble grain + carbon diagonal weave across mid-band
+  const isRobotGlv = st.gloveType === 'robot_claw' || st.sleeveStyle === 'robotic' || st.sleeveStyle === 'hydraulic';
+  const isWrapped = st.gloveType === 'wrapped' || st.sleeveStyle === 'bandage';
   for (let y = 0; y < gSize; y += 4) {
     for (let x = 0; x < gSize; x += 4) {
       const hash = ((x * 73856093) ^ (y * 19349663)) & 255;
-      const inWeave = y >= 150 && y <= 310;
-      if (inWeave) {
-        const diag = ((x + y) >> 3) & 1;
-        const v = diag ? 46 + (hash % 12) : 28 + (hash % 10);
-        gx.fillStyle = `rgb(${v},${v + 3},${v + 8})`;
-        gbx.fillStyle = `rgb(${diag ? 195 : 95},${diag ? 195 : 95},${diag ? 195 : 95})`;
+      if (isRobotGlv) {
+        const seam = (y % 48) < 6 || (x % 64) < 4;
+        const mul = seam ? 0.65 : 1.05 + (hash % 10) * 0.01;
+        gx.fillStyle = rgbStr(cGlv, mul, seam ? -10 : 6);
+        gbx.fillStyle = seam ? '#383838' : '#b8b8b8';
+      } else if (isWrapped) {
+        const band = ((x + y * 2) >> 5) & 1;
+        gx.fillStyle = rgbStr(cGlv, band ? 1.12 : 0.84, 0);
+        gbx.fillStyle = band ? '#b0b0b0' : '#666666';
       } else {
-        const v = 30 + (hash % 18);
-        gx.fillStyle = `rgb(${v},${v + 2},${v + 6})`;
-        const bv = 110 + (hash % 55);
-        gbx.fillStyle = `rgb(${bv},${bv},${bv})`;
+        const inWeave = y >= 150 && y <= 310;
+        if (inWeave) {
+          const diag = ((x + y) >> 3) & 1;
+          gx.fillStyle = rgbStr(cGlv, diag ? 1.16 : 0.82, hash % 8);
+          gbx.fillStyle = `rgb(${diag ? 195 : 95},${diag ? 195 : 95},${diag ? 195 : 95})`;
+        } else {
+          gx.fillStyle = rgbStr(cGlv, 0.94 + (hash % 14) * 0.01, 0);
+          const bv = 110 + (hash % 55);
+          gbx.fillStyle = `rgb(${bv},${bv},${bv})`;
+        }
       }
       gx.fillRect(x, y, 4, 4);
       gbx.fillRect(x, y, 4, 4);
     }
   }
-  // Stitched seams + accent piping
   gx.strokeStyle = 'rgba(226,232,240,0.28)';
   gx.lineWidth = 2;
   gx.setLineDash([6, 5]);
@@ -418,7 +594,7 @@ function getTacticalHandPBRTextures(agentColors) {
   gx.moveTo(0, 314); gx.lineTo(gSize, 314);
   gx.stroke();
   gx.setLineDash([]);
-  gx.fillStyle = rgbStr(cAcc, 0.9, 10);
+  gx.fillStyle = rgbStr(cAcc, 0.95, 10);
   gx.fillRect(0, 420, gSize, 16);
 
   const gloveMap = new THREE.CanvasTexture(gCol);
@@ -426,7 +602,7 @@ function getTacticalHandPBRTextures(agentColors) {
   gloveMap.anisotropy = 4;
   const gloveBump = new THREE.CanvasTexture(gBump);
 
-  // 2) High-detail 512x512 Ripstop Tactical Sleeve PBR Maps (Agent Palette + Armored Seams)
+  // 2) High-detail 512x512 Agent-Matched Sleeve PBR Maps
   const sCol = document.createElement('canvas');
   sCol.width = sCol.height = gSize;
   const sx = sCol.getContext('2d');
@@ -434,33 +610,51 @@ function getTacticalHandPBRTextures(agentColors) {
   sBump.width = sBump.height = gSize;
   const sbx = sBump.getContext('2d');
 
-  sx.fillStyle = rgbStr(cPri, 0.88, 12);
+  sx.fillStyle = rgbStr(cPri, 0.94, 8);
   sx.fillRect(0, 0, gSize, gSize);
   sbx.fillStyle = '#808080';
   sbx.fillRect(0, 0, gSize, gSize);
 
-  for (let y = 0; y < gSize; y += 6) {
-    sx.fillStyle = y % 12 === 0 ? 'rgba(255,255,255,0.055)' : 'rgba(0,0,0,0.08)';
-    sx.fillRect(0, y, gSize, 2);
-    sbx.fillStyle = y % 12 === 0 ? '#a8a8a8' : '#646464';
-    sbx.fillRect(0, y, gSize, 2);
+  if (st.sleeveStyle === 'blocky') {
+    // Crisp 16x16 Minecraft pixel blocks
+    for (let y = 0; y < gSize; y += 32) {
+      for (let x = 0; x < gSize; x += 32) {
+        const h = (((x >> 5) * 37 + (y >> 5) * 17) % 5) - 2;
+        sx.fillStyle = rgbStr(cPri, 1.0 + h * 0.05, 0);
+        sx.fillRect(x, y, 32, 32);
+      }
+    }
+  } else if (st.sleeveStyle === 'bandage') {
+    for (let y = 0; y < gSize; y += 28) {
+      sx.fillStyle = (y / 28) % 2 === 0 ? rgbStr(cPri, 0.95, 0) : rgbStr(cSec, 0.95, 0);
+      sx.fillRect(0, y, gSize, 24);
+      sbx.fillStyle = (y / 28) % 2 === 0 ? '#a8a8a8' : '#585858';
+      sbx.fillRect(0, y, gSize, 24);
+    }
+  } else {
+    for (let y = 0; y < gSize; y += 6) {
+      sx.fillStyle = y % 12 === 0 ? 'rgba(255,255,255,0.055)' : 'rgba(0,0,0,0.08)';
+      sx.fillRect(0, y, gSize, 2);
+      sbx.fillStyle = y % 12 === 0 ? '#a8a8a8' : '#646464';
+      sbx.fillRect(0, y, gSize, 2);
+    }
+    for (let x = 0; x < gSize; x += 6) {
+      sx.fillStyle = x % 12 === 0 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.06)';
+      sx.fillRect(x, 0, 2, gSize);
+    }
   }
-  for (let x = 0; x < gSize; x += 6) {
-    sx.fillStyle = x % 12 === 0 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.06)';
-    sx.fillRect(x, 0, 2, gSize);
-  }
-  // Darker articulated panel + accent stripe
-  sx.fillStyle = rgbStr(cSec, 0.78, 8);
+  sx.fillStyle = rgbStr(cSec, 0.86, 6);
   sx.fillRect(0, 340, gSize, 120);
   sx.fillStyle = rgbStr(cAcc, 0.95, 12);
   sx.fillRect(0, 324, gSize, 14);
-  sx.strokeStyle = 'rgba(255,255,255,0.22)';
-  sx.lineWidth = 2;
-  sx.setLineDash([7, 6]);
-  sx.beginPath();
-  sx.moveTo(0, 320); sx.lineTo(gSize, 320);
-  sx.moveTo(0, 342); sx.lineTo(gSize, 342);
-  sx.stroke();
+  if (st.veinHex) {
+    sx.strokeStyle = rgbStr(new THREE.Color(st.veinHex), 1.0, 20);
+    sx.lineWidth = 5;
+    sx.beginPath();
+    sx.moveTo(40, 20); sx.lineTo(140, 140); sx.lineTo(110, 290);
+    sx.moveTo(320, 10); sx.lineTo(260, 170); sx.lineTo(350, 310);
+    sx.stroke();
+  }
 
   const sleeveMap = new THREE.CanvasTexture(sCol);
   sleeveMap.colorSpace = THREE.SRGBColorSpace;
@@ -477,33 +671,34 @@ function getTacticalHandPBRTextures(agentColors) {
   kGrad.addColorStop(1, rgbStr(cSkin, 0.80, -8));
   kx.fillStyle = kGrad;
   kx.fillRect(0, 0, 256, 256);
-  kx.fillStyle = 'rgba(130,65,45,0.16)';
+  kx.fillStyle = 'rgba(0,0,0,0.14)';
   kx.fillRect(0, 118, 256, 8);
   kx.fillRect(0, 168, 256, 6);
   const skinMap = new THREE.CanvasTexture(kCol);
   skinMap.colorSpace = THREE.SRGBColorSpace;
 
-  const out = { gloveMap, gloveBump, sleeveMap, sleeveBump, skinMap };
+  const out = { gloveMap, gloveBump, sleeveMap, sleeveBump, skinMap, style: st };
   _agentHandsTexCache.set(key, out);
   return out;
 }
 
-function buildJointedFinger(len1, len2, rad, matGlove, matSkin, curl1, curl2, tipCurlDir = 1) {
+function buildJointedFinger(len1, len2, rad, matProx, matTip, curl1, curl2, tipCurlDir = 1, matJoint = null) {
   const root = new THREE.Group();
   const prox = new THREE.Group();
-  const pMesh = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.92, rad, len1, 10), matGlove);
+  const jMat = matJoint || matProx;
+  const pMesh = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.92, rad, len1, 10), matProx);
   pMesh.position.y = len1 * 0.5;
-  const knuckle = new THREE.Mesh(new THREE.SphereGeometry(rad * 1.02, 10, 8), matGlove);
+  const knuckle = new THREE.Mesh(new THREE.SphereGeometry(rad * 1.02, 10, 8), jMat);
   prox.add(knuckle, pMesh);
   prox.rotation.z = curl1 * tipCurlDir;
 
   const midPivot = new THREE.Group();
   midPivot.position.y = len1;
-  const midMesh = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.80, rad * 0.88, len2, 10), matSkin);
+  const midMesh = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.80, rad * 0.88, len2, 10), matTip);
   midMesh.position.y = len2 * 0.48;
-  const tipCap = new THREE.Mesh(new THREE.SphereGeometry(rad * 0.82, 10, 8), matSkin);
+  const tipCap = new THREE.Mesh(new THREE.SphereGeometry(rad * 0.82, 10, 8), matTip);
   tipCap.position.y = len2 * 0.96;
-  const joint = new THREE.Mesh(new THREE.SphereGeometry(rad * 0.90, 8, 8), matGlove);
+  const joint = new THREE.Mesh(new THREE.SphereGeometry(rad * 0.90, 8, 8), jMat);
   midPivot.add(joint, midMesh, tipCap);
   midPivot.rotation.z = curl2 * tipCurlDir;
 
@@ -520,41 +715,154 @@ function orientArmLimb(mesh, pFrom, pTo) {
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), diff.normalize());
 }
 
-function createDetailedFPHands(prof, agentColors) {
-  const tex = getTacticalHandPBRTextures(agentColors);
-  const matGlove = new THREE.MeshStandardMaterial({
-    map: tex.gloveMap,
-    bumpMap: tex.gloveBump,
-    bumpScale: 0.0045,
-    roughness: 0.54,
-    metalness: 0.14,
-  });
-  const matKnuckle = new THREE.MeshStandardMaterial({
-    color: 0x181c24,
-    bumpMap: tex.gloveBump,
-    bumpScale: 0.005,
-    roughness: 0.34,
-    metalness: 0.52,
-  });
-  const matSleeve = new THREE.MeshStandardMaterial({
-    map: tex.sleeveMap,
-    bumpMap: tex.sleeveBump,
-    bumpScale: 0.005,
-    roughness: 0.66,
-    metalness: 0.08,
-  });
+function buildArmStyleDetails(handGroup, pWrist, pElbow, st, matArmor, matAccent, side = 'right') {
+  const dir = _vTmp.copy(pElbow).sub(pWrist).normalize();
+  const sStyle = st.sleeveStyle;
+  if (sStyle === 'robotic' || sStyle === 'hydraulic' || (sStyle === 'prosthetic_left' && side === 'left')) {
+    const isHyd = sStyle === 'hydraulic';
+    const plateCol = isHyd ? 0xd97706 : 0x94a3b8;
+    const matPlate = new THREE.MeshStandardMaterial({ color: plateCol, metalness: 0.82, roughness: 0.26 });
+    for (const t of [0.16, 0.42, 0.68]) {
+      const seg = new THREE.Mesh(new THREE.TorusGeometry(0.039 + t * 0.008, 0.006, 8, 16), matPlate);
+      seg.position.copy(pWrist).lerp(pElbow, t);
+      seg.lookAt(pElbow);
+      handGroup.add(seg);
+    }
+    const ledStrip = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.012, 0.085), matAccent);
+    ledStrip.position.copy(pWrist).lerp(pElbow, 0.25).add(new THREE.Vector3(0, 0.036, 0));
+    ledStrip.lookAt(pElbow.clone().add(new THREE.Vector3(0, 0.036, 0)));
+    handGroup.add(ledStrip);
+    if (isHyd) {
+      const piston = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.16, 8), matArmor);
+      piston.position.copy(pWrist).lerp(pElbow, 0.42).add(new THREE.Vector3(side === 'right' ? 0.038 : -0.038, 0.01, 0));
+      piston.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+      handGroup.add(piston);
+    }
+  } else if (sStyle === 'suit_cuff') {
+    const matWhiteCuff = new THREE.MeshStandardMaterial({ color: st.cuffHex || 0xf8fafc, roughness: 0.35, metalness: 0.04 });
+    const matGold = new THREE.MeshStandardMaterial({ color: st.watchHex || 0xeab308, metalness: 0.88, roughness: 0.22 });
+    const shirtCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.038, 0.048, 16), matWhiteCuff);
+    shirtCuff.position.copy(pWrist).lerp(pElbow, 0.08);
+    shirtCuff.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    const cufflink = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 0.012), matGold);
+    cufflink.position.copy(pWrist).lerp(pElbow, 0.08).add(new THREE.Vector3(side === 'right' ? 0.036 : -0.036, 0, 0));
+    handGroup.add(shirtCuff, cufflink);
+    if (side === 'left') {
+      const watchBand = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.005, 8, 18), matGold);
+      watchBand.position.copy(pWrist).lerp(pElbow, 0.02);
+      watchBand.lookAt(pElbow);
+      const watchFace = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.008, 14), matGold);
+      watchFace.position.copy(pWrist).lerp(pElbow, 0.02).add(new THREE.Vector3(0, 0.036, 0));
+      handGroup.add(watchBand, watchFace);
+    }
+  } else if (sStyle === 'hoodie' && st.furTrimHex) {
+    const furCuff = new THREE.Mesh(
+      new THREE.TorusGeometry(0.042, 0.013, 8, 16),
+      new THREE.MeshStandardMaterial({ color: st.furTrimHex, roughness: 0.92 })
+    );
+    furCuff.position.copy(pWrist).lerp(pElbow, 0.12);
+    furCuff.lookAt(pElbow);
+    handGroup.add(furCuff);
+    if (st.goldTrimHex) {
+      const goldBand = new THREE.Mesh(
+        new THREE.TorusGeometry(0.039, 0.004, 6, 16),
+        new THREE.MeshStandardMaterial({ color: st.goldTrimHex, metalness: 0.85, roughness: 0.25 })
+      );
+      goldBand.position.copy(pWrist).lerp(pElbow, 0.20);
+      goldBand.lookAt(pElbow);
+      handGroup.add(goldBand);
+    }
+  } else if (sStyle === 'bare_forearm') {
+    const matGold = new THREE.MeshStandardMaterial({ color: st.cuffHex || st.accentHex || 0xfacc15, metalness: 0.82, roughness: 0.24 });
+    const bangle = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.006, 8, 16), matGold);
+    bangle.position.copy(pWrist).lerp(pElbow, 0.12);
+    bangle.lookAt(pElbow);
+    const armlet = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.008, 8, 16), matGold);
+    armlet.position.copy(pWrist).lerp(pElbow, 0.56);
+    armlet.lookAt(pElbow);
+    handGroup.add(bangle, armlet);
+  } else if (sStyle === 'bandage') {
+    const matBand = new THREE.MeshStandardMaterial({ color: 0x1e1b4b, roughness: 0.82 });
+    for (const t of [0.10, 0.26, 0.44, 0.62]) {
+      const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.037 + t * 0.006, 0.0055, 6, 14), matBand);
+      wrap.position.copy(pWrist).lerp(pElbow, t);
+      wrap.lookAt(pElbow);
+      handGroup.add(wrap);
+    }
+    const armorPlate = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.012, 0.11), matArmor);
+    armorPlate.position.copy(pWrist).lerp(pElbow, 0.35).add(new THREE.Vector3(0, 0.036, 0));
+    armorPlate.lookAt(pElbow.clone().add(new THREE.Vector3(0, 0.036, 0)));
+    handGroup.add(armorPlate);
+  } else if (sStyle === 'armor_plate') {
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.014, 0.115), matArmor);
+    guard.position.copy(pWrist).lerp(pElbow, 0.32).add(new THREE.Vector3(0, 0.036, 0));
+    guard.lookAt(pElbow.clone().add(new THREE.Vector3(0, 0.036, 0)));
+    handGroup.add(guard);
+    if (st.id === 'veto') {
+      const vein = new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.008, 0.13), matAccent);
+      vein.position.copy(pWrist).lerp(pElbow, 0.38).add(new THREE.Vector3(0, 0.042, 0));
+      vein.lookAt(pElbow.clone().add(new THREE.Vector3(0, 0.042, 0)));
+      handGroup.add(vein);
+    }
+  }
+}
+
+export function createDetailedFPHands(prof, agentOrColors = null, opts = {}) {
+  const st = resolveAgentHandProfile(agentOrColors, opts.fallbackId || null);
+  const tex = getTacticalHandPBRTextures(st);
+
+  const isBare = st.sleeveStyle === 'bare_forearm' || st.gloveType === 'bare_hand';
+  const isRobot = st.sleeveStyle === 'robotic' || st.sleeveStyle === 'hydraulic';
+  const isFullGlove = st.gloveType === 'full_glove' || st.gloveType === 'robot_claw' || st.gloveType === 'wrapped';
+
   const matSkin = new THREE.MeshStandardMaterial({
     map: tex.skinMap,
     roughness: 0.56,
     metalness: 0.03,
   });
-  const matAccent = new THREE.MeshStandardMaterial({
-    color: agentColors?.accent ?? 0x38bdf8,
-    emissive: agentColors?.accent ?? 0x38bdf8,
-    emissiveIntensity: 0.25,
-    roughness: 0.32,
-    metalness: 0.45,
+  const matGlove = isBare
+    ? matSkin
+    : new THREE.MeshStandardMaterial({
+        map: tex.gloveMap,
+        bumpMap: tex.gloveBump,
+        bumpScale: 0.0045,
+        roughness: isRobot ? 0.32 : 0.52,
+        metalness: isRobot ? 0.68 : 0.16,
+      });
+  const matKnuckle = new THREE.MeshStandardMaterial({
+    color: isRobot ? st.gloveHex : (st.id === 'mario' ? 0xf8fafc : st.sleeveSecondaryHex || 0x181c24),
+    bumpMap: tex.gloveBump,
+    bumpScale: 0.005,
+    roughness: isRobot ? 0.28 : 0.36,
+    metalness: isRobot ? 0.78 : 0.42,
   });
+  const matSleeve = st.sleeveStyle === 'bare_forearm'
+    ? matSkin
+    : new THREE.MeshStandardMaterial({
+        map: tex.sleeveMap,
+        bumpMap: tex.sleeveBump,
+        bumpScale: 0.005,
+        roughness: isRobot ? 0.34 : 0.62,
+        metalness: isRobot ? 0.64 : 0.10,
+      });
+  const matAccent = new THREE.MeshStandardMaterial({
+    color: st.accentHex ?? 0x38bdf8,
+    emissive: st.accentHex ?? 0x38bdf8,
+    emissiveIntensity: 0.35,
+    roughness: 0.28,
+    metalness: 0.48,
+  });
+
+  // Special Deadlock left prosthetic material
+  const matLeftSleeve = st.sleeveStyle === 'prosthetic_left'
+    ? new THREE.MeshStandardMaterial({ color: st.leftSleeveHex || 0x94a3b8, metalness: 0.84, roughness: 0.24 })
+    : matSleeve;
+  const matLeftGlove = st.sleeveStyle === 'prosthetic_left'
+    ? new THREE.MeshStandardMaterial({ color: st.leftGloveHex || 0x475569, metalness: 0.86, roughness: 0.22 })
+    : matGlove;
+
+  const rTipMat = isFullGlove ? matGlove : matSkin;
+  const lTipMat = st.sleeveStyle === 'prosthetic_left' ? matLeftGlove : (isFullGlove ? matGlove : matSkin);
 
   const handsGroup = new THREE.Group();
 
@@ -565,42 +873,46 @@ function createDetailedFPHands(prof, agentColors) {
 
   const rWrist = new THREE.Vector3(0.018, -0.016, 0.048);
   const rElbow = new THREE.Vector3(0.105, -0.125, 0.265);
-  const rForearm = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.046, 1.0, 18), matSleeve);
+  const rForearmGeo = st.sleeveStyle === 'blocky'
+    ? new THREE.BoxGeometry(0.082, 1.0, 0.082)
+    : new THREE.CylinderGeometry(0.035, 0.046, 1.0, 18);
+  const rForearm = new THREE.Mesh(rForearmGeo, matSleeve);
   orientArmLimb(rForearm, rWrist, rElbow);
   rHandGroup.add(rForearm);
 
-  const rCuff = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.007, 8, 18), matKnuckle);
+  const rCuffMat = st.cuffHex
+    ? new THREE.MeshStandardMaterial({ color: st.cuffHex, roughness: 0.36, metalness: 0.22 })
+    : matKnuckle;
+  const rCuff = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.007, 8, 18), rCuffMat);
   rCuff.position.copy(rWrist);
   rCuff.lookAt(rElbow);
   const rStripe = new THREE.Mesh(new THREE.TorusGeometry(0.0355, 0.0032, 6, 18), matAccent);
   rStripe.position.copy(rWrist).lerp(rElbow, 0.14);
   rStripe.lookAt(rElbow);
   rHandGroup.add(rCuff, rStripe);
+  buildArmStyleDetails(rHandGroup, rWrist, rElbow, st, matKnuckle, matAccent, 'right');
 
   const rPalm = new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 14), matGlove);
   rPalm.scale.set(0.74, 0.96, 1.18);
   rPalm.position.set(0.016, 0.002, 0.008);
-  const rKnuckleGuard = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.044, 0.052), matKnuckle);
+  const rKnuckleGuard = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.044, 0.052), isBare ? matSkin : matKnuckle);
   rKnuckleGuard.position.set(0.034, 0.012, -0.010);
   rKnuckleGuard.rotation.y = -0.18;
   rHandGroup.add(rPalm, rKnuckleGuard);
 
-  // Trigger Index Finger (extends cleanly along right trigger guard side, curved inward at tip)
-  const rIndex = buildJointedFinger(0.034, 0.026, 0.0085, matGlove, matSkin, 0.22, 0.65, 1);
+  const rIndex = buildJointedFinger(0.034, 0.026, 0.0085, matGlove, rTipMat, 0.22, 0.65, 1, matKnuckle);
   rIndex.position.set(0.024, 0.020, -0.022);
   rIndex.rotation.set(-Math.PI * 0.48, 0.08, 0.10);
   rHandGroup.add(rIndex);
 
-  // Middle, Ring, Pinky tightly wrapped inward (-X) around the pistol grip
   for (let i = 0; i < 3; i++) {
-    const f = buildJointedFinger(0.034 - i * 0.003, 0.025 - i * 0.002, 0.0085 - i * 0.0005, matGlove, matSkin, 0.85, 0.95, 1);
+    const f = buildJointedFinger(0.034 - i * 0.003, 0.025 - i * 0.002, 0.0085 - i * 0.0005, matGlove, rTipMat, 0.85, 0.95, 1, matKnuckle);
     f.position.set(0.022, 0.002 - i * 0.017, -0.018 + i * 0.004);
     f.rotation.set(-0.22, 0.35, Math.PI * 0.48);
     rHandGroup.add(f);
   }
 
-  // Right Thumb braced cleanly on left backstrap (low enough never to poke into receiver)
-  const rThumb = buildJointedFinger(0.028, 0.022, 0.0095, matGlove, matSkin, -0.25, -0.38, 1);
+  const rThumb = buildJointedFinger(0.028, 0.022, 0.0095, matGlove, rTipMat, -0.25, -0.38, 1, matKnuckle);
   rThumb.position.set(-0.012, 0.020, 0.010);
   rThumb.rotation.set(-Math.PI * 0.42, -0.30, -0.18);
   rHandGroup.add(rThumb);
@@ -612,35 +924,36 @@ function createDetailedFPHands(prof, agentColors) {
 
   const lWrist = new THREE.Vector3(-0.024, -0.018, 0.044);
   const lElbow = new THREE.Vector3(-0.148, -0.138, 0.268);
-  const lForearm = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.046, 1.0, 18), matSleeve);
+  const lForearmGeo = st.sleeveStyle === 'blocky'
+    ? new THREE.BoxGeometry(0.082, 1.0, 0.082)
+    : new THREE.CylinderGeometry(0.035, 0.046, 1.0, 18);
+  const lForearm = new THREE.Mesh(lForearmGeo, matLeftSleeve);
   orientArmLimb(lForearm, lWrist, lElbow);
   lHandGroup.add(lForearm);
 
-  const lCuff = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.007, 8, 18), matKnuckle);
+  const lCuff = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.007, 8, 18), st.sleeveStyle === 'prosthetic_left' ? matLeftGlove : rCuffMat);
   lCuff.position.copy(lWrist);
   lCuff.lookAt(lElbow);
   const lStripe = new THREE.Mesh(new THREE.TorusGeometry(0.0355, 0.0032, 6, 18), matAccent);
   lStripe.position.copy(lWrist).lerp(lElbow, 0.14);
   lStripe.lookAt(lElbow);
   lHandGroup.add(lCuff, lStripe);
+  buildArmStyleDetails(lHandGroup, lWrist, lElbow, st, matKnuckle, matAccent, 'left');
 
-  // Flattened Palm cradling directly UNDER the forend (never piercing top rail)
-  const lPalm = new THREE.Mesh(new THREE.SphereGeometry(0.038, 16, 14), matGlove);
+  const lPalm = new THREE.Mesh(new THREE.SphereGeometry(0.038, 16, 14), matLeftGlove);
   lPalm.scale.set(1.06, 0.56, 1.18);
   lPalm.position.set(-0.004, -0.016, 0.002);
-  const lKnuckleBar = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.014, 0.044), matKnuckle);
+  const lKnuckleBar = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.014, 0.044), st.sleeveStyle === 'prosthetic_left' ? matLeftGlove : (isBare ? matSkin : matKnuckle));
   lKnuckleBar.position.set(-0.004, -0.034, -0.004);
   lHandGroup.add(lPalm, lKnuckleBar);
 
-  // Left Thumb resting naturally along outer-left flank of handguard
-  const lThumb = buildJointedFinger(0.024, 0.018, 0.0085, matGlove, matSkin, 0.10, 0.16, 1);
+  const lThumb = buildJointedFinger(0.024, 0.018, 0.0085, matLeftGlove, lTipMat, 0.10, 0.16, 1, matKnuckle);
   lThumb.position.set(-0.022, -0.007, 0.006);
   lThumb.rotation.set(-Math.PI * 0.48, 0.04, 0.02);
   lHandGroup.add(lThumb);
 
-  // Left 4 Fingers curled smoothly UNDER the handguard (pointed inward/right & wrapped tight below y = 0.008)
   for (let i = 0; i < 4; i++) {
-    const f = buildJointedFinger(0.030, 0.022, 0.0082 - i * 0.0004, matGlove, matSkin, 0.72, 0.85, -1);
+    const f = buildJointedFinger(0.030, 0.022, 0.0082 - i * 0.0004, matLeftGlove, lTipMat, 0.72, 0.85, -1, matKnuckle);
     f.position.set(0.018, -0.020, -0.026 + i * 0.016);
     f.rotation.set(0.10, 0, -Math.PI * 0.46);
     lHandGroup.add(f);
@@ -649,11 +962,13 @@ function createDetailedFPHands(prof, agentColors) {
   return { handsGroup, rHandGroup, lHandGroup };
 }
 
-// ==================== SOVA TECH COMPOUND BOW (MATCHING REFERENCE IMAGE) ====================
-export function createSovaBowViewmodel(variant = 'shock') {
+// ==================== SOVA TECH COMPOUND BOW (MATCHED SOVA SLEEVES & GLOVES) ====================
+export function createSovaBowViewmodel(variant = 'shock', agentOrColors = null) {
+  const st = resolveAgentHandProfile(agentOrColors, 'sova');
+  const tex = getTacticalHandPBRTextures(st);
+
   const grp = new THREE.Group();
   const bowPivot = new THREE.Group();
-  // Right-side Valorant FPS canted bow posture framed crisply to the right of crosshair
   bowPivot.position.set(0.22, -0.06, -0.38);
   bowPivot.rotation.set(0.05, 0.16, -0.22);
   bowPivot.scale.setScalar(0.76);
@@ -663,25 +978,43 @@ export function createSovaBowViewmodel(variant = 'shock') {
   const matSilverLimb = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.80, roughness: 0.26 });
   const matDarkSteel = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.78, roughness: 0.32 });
   const matBlueGlow = new THREE.MeshStandardMaterial({
-    color: 0x3b82f6,
-    emissive: 0x2563eb,
-    emissiveIntensity: 1.55,
-    roughness: 0.2,
-    metalness: 0.25,
+    color: 0x3b82f6, emissive: 0x2563eb, emissiveIntensity: 1.55, roughness: 0.2, metalness: 0.25,
   });
   const matString = new THREE.MeshBasicMaterial({ color: 0x60a5fa });
+  const matSleeve = new THREE.MeshStandardMaterial({ map: tex.sleeveMap, bumpMap: tex.sleeveBump, bumpScale: 0.004, roughness: 0.58 });
+  const matGlove = new THREE.MeshStandardMaterial({ map: tex.gloveMap, bumpMap: tex.gloveBump, bumpScale: 0.004, roughness: 0.48, metalness: 0.22 });
+  const matSkin = new THREE.MeshStandardMaterial({ map: tex.skinMap, roughness: 0.56 });
+  const matFur = new THREE.MeshStandardMaterial({ color: st.furTrimHex || 0xd6d3d1, roughness: 0.92 });
+  const matGold = new THREE.MeshStandardMaterial({ color: st.goldTrimHex || 0xeab308, metalness: 0.86, roughness: 0.24 });
 
-  // Central Riser & Grip + gloved bow hand
+  // Central Riser & Grip + Sova's articulated left bow hand & fur-trimmed navy sleeve
   const riser = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.18, 0.056), matDarkSteel);
-  const bowHand = new THREE.Mesh(
-    new THREE.SphereGeometry(0.036, 12, 10),
-    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.52, metalness: 0.18 })
-  );
-  bowHand.scale.set(1.05, 1.35, 1.15);
-  bowHand.position.set(0, -0.045, 0.01);
-  bowPivot.add(riser, bowHand);
+  bowPivot.add(riser);
 
-  // Sight housing + glowing cyan sight core + 2 forward aiming prongs (exact match to reference)
+  const bowArm = new THREE.Group();
+  bowArm.position.set(0.006, -0.048, 0.015);
+  const lWrist = new THREE.Vector3(-0.018, -0.02, 0.048);
+  const lElbow = new THREE.Vector3(-0.14, -0.22, 0.28);
+  const lForearm = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.048, 1.0, 16), matSleeve);
+  orientArmLimb(lForearm, lWrist, lElbow);
+  const lFurCuff = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.014, 8, 16), matFur);
+  lFurCuff.position.copy(lWrist).lerp(lElbow, 0.14);
+  lFurCuff.lookAt(lElbow);
+  const lGoldTrim = new THREE.Mesh(new THREE.TorusGeometry(0.041, 0.004, 6, 16), matGold);
+  lGoldTrim.position.copy(lWrist).lerp(lElbow, 0.24);
+  lGoldTrim.lookAt(lElbow);
+  const bowPalm = new THREE.Mesh(new THREE.SphereGeometry(0.036, 14, 12), matGlove);
+  bowPalm.scale.set(0.85, 1.15, 1.12);
+  bowArm.add(lForearm, lFurCuff, lGoldTrim, bowPalm);
+  for (let i = 0; i < 4; i++) {
+    const f = buildJointedFinger(0.030, 0.022, 0.0085, matGlove, matSkin, 0.82, 0.92, -1);
+    f.position.set(0.022, 0.022 - i * 0.017, -0.014);
+    f.rotation.set(0.05, 0.22, -Math.PI * 0.45);
+    bowArm.add(f);
+  }
+  bowPivot.add(bowArm);
+
+  // Sight housing + glowing cyan sight core + 2 forward aiming prongs
   const sightBox = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.068, 0.075), matDarkSteel);
   sightBox.position.set(0, 0.035, -0.025);
   const sightCore = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.036, 0.080), matBlueGlow);
@@ -694,7 +1027,6 @@ export function createSovaBowViewmodel(variant = 'shock') {
     bowPivot.add(prong);
   }
 
-  // Symmetric sculpted angular riser shoulders + serrated outer limbs + neon-blue inner bevel trim
   for (const dir of [1, -1]) {
     const shoulder = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.14, 0.072), matNavyArmor);
     shoulder.position.set(0, dir * 0.155, -0.014);
@@ -721,14 +1053,12 @@ export function createSovaBowViewmodel(variant = 'shock') {
     limbSpine.rotation.x = dir * -0.44;
     bowPivot.add(limbSpine);
 
-    // Circular electric-blue cam pulley at limb tip
     const camRing = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.0055, 8, 18), matBlueGlow);
     camRing.rotation.y = Math.PI / 2;
     camRing.position.set(0, dir * 0.435, 0.132);
     bowPivot.add(camRing);
   }
 
-  // Dynamic two-segment bowstring attached to top cam (+0.435), bottom cam (-0.435), and nock point
   const topCamPos = new THREE.Vector3(0, 0.435, 0.132);
   const botCamPos = new THREE.Vector3(0, -0.435, 0.132);
   const nockPos = new THREE.Vector3(0, 0.035, 0.135);
@@ -737,7 +1067,6 @@ export function createSovaBowViewmodel(variant = 'shock') {
   const strBot = new THREE.Mesh(strGeo, matString);
   bowPivot.add(strTop, strBot);
 
-  // Variant-colored energy arrow nocked on the bowstring
   const arrowGroup = new THREE.Group();
   const shaft = new THREE.Mesh(
     new THREE.CylinderGeometry(0.006, 0.006, 0.56, 8),
@@ -775,14 +1104,26 @@ export function createSovaBowViewmodel(variant = 'shock') {
   arrowGroup.position.copy(nockPos);
   bowPivot.add(arrowGroup);
 
-  // Sleek gloved draw hand gripping the arrow nock
-  const drawGlove = new THREE.Mesh(
-    new THREE.SphereGeometry(0.032, 12, 10),
-    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.2 })
-  );
-  drawGlove.scale.set(0.9, 1.1, 1.35);
-  drawGlove.position.set(-0.025, -0.01, 0.02);
-  arrowGroup.add(drawGlove);
+  // Sova's articulated right draw hand + fur-trimmed navy sleeve pulling the nock
+  const drawHand = new THREE.Group();
+  drawHand.position.set(-0.028, -0.012, 0.018);
+  const drawPalm = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 10), matGlove);
+  drawPalm.scale.set(0.85, 1.05, 1.25);
+  const rWrist = new THREE.Vector3(-0.015, -0.015, 0.042);
+  const rElbow = new THREE.Vector3(-0.14, -0.20, 0.28);
+  const rForearm = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.044, 1.0, 14), matSleeve);
+  orientArmLimb(rForearm, rWrist, rElbow);
+  const rFurCuff = new THREE.Mesh(new THREE.TorusGeometry(0.041, 0.013, 8, 14), matFur);
+  rFurCuff.position.copy(rWrist).lerp(rElbow, 0.14);
+  rFurCuff.lookAt(rElbow);
+  drawHand.add(drawPalm, rForearm, rFurCuff);
+  for (let i = 0; i < 3; i++) {
+    const f = buildJointedFinger(0.028, 0.020, 0.0078, matGlove, matSkin, 0.72, 0.85, 1);
+    f.position.set(0.018, 0.016 - i * 0.014, -0.012);
+    f.rotation.set(0, 0.15, Math.PI * 0.45);
+    drawHand.add(f);
+  }
+  arrowGroup.add(drawHand);
 
   grp.userData = {
     bowPivot,
@@ -816,19 +1157,19 @@ export function setSovaBowDraw(bowGrp, draw01 = 0) {
   orientSeg(u.strBot, u.botCamPos, u.nockPos);
 }
 
-// ==================== CHAMBER TOUR DE FORCE SNIPER (MATCHING REFERENCE IMAGE) ====================
-export function createTourDeForceViewmodel(agentColors = null) {
+// ==================== CHAMBER TOUR DE FORCE SNIPER (BOLT-ACTION + RADIANT CORE + CHAMBER SUIT HANDS) ====================
+export function createTourDeForceViewmodel(agentOrColors = null) {
   const prof = FP_WEAPON_PROFILES.tour_de_force;
   const g = new THREE.Group();
   const gunBody = new THREE.Group();
   g.add(gunBody);
 
-  const matGold = new THREE.MeshStandardMaterial({ color: 0xe6b437, metalness: 0.86, roughness: 0.22 });
+  const matGold = new THREE.MeshStandardMaterial({ color: 0xe6b437, metalness: 0.88, roughness: 0.20 });
   const matBlack = new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.68, roughness: 0.34 });
   const matWhite = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.10, roughness: 0.32 });
+  const matAmberCore = new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 1.5, roughness: 0.18 });
   const matLens = new THREE.MeshBasicMaterial({ color: 0xfef08a });
 
-  // Long matte black inner barrel + upper brushed-gold barrel shroud
   const innerBarrel = new THREE.Mesh(new THREE.BoxGeometry(0.040, 0.048, 0.94), matBlack);
   innerBarrel.position.set(0, 0.022, -0.54);
   const goldShroud = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.034, 0.84), matGold);
@@ -836,32 +1177,41 @@ export function createTourDeForceViewmodel(agentColors = null) {
   const goldRails = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.018, 0.46), matGold);
   goldRails.position.set(0, -0.006, -0.52);
 
-  // Crisp pure white angled lower underbarrel shroud (iconic Tour De Force contrast!)
+  // Ornate fluted muzzle brake
+  const muzzleBrake = new THREE.Mesh(new THREE.BoxGeometry(0.050, 0.054, 0.10), matGold);
+  muzzleBrake.position.set(0, 0.032, -1.00);
+  gunBody.add(muzzleBrake);
+
   const whiteShroud = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.038, 0.34), matWhite);
   whiteShroud.position.set(0, -0.030, -0.44);
   const whiteBevel = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.026, 0.14), matWhite);
   whiteBevel.position.set(0, -0.020, -0.62);
   whiteBevel.rotation.x = 0.38;
 
-  // Machined receiver & 3 golden vertical cooling louvers
+  // Machined receiver + glowing amber radianite chamber core + right-side bolt-action knob
   const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.054, 0.095, 0.30), matBlack);
   receiver.position.set(0, 0.010, -0.10);
   const recGoldTop = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.055, 0.22), matGold);
   recGoldTop.position.set(0, 0.028, -0.14);
+  const radCore = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.024, 0.09), matAmberCore);
+  radCore.position.set(0, 0.006, -0.16);
+  const boltStem = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.052, 8), matGold);
+  boltStem.rotation.z = Math.PI / 2;
+  boltStem.position.set(0.042, 0.024, -0.06);
+  const boltKnob = new THREE.Mesh(new THREE.SphereGeometry(0.013, 10, 8), matGold);
+  boltKnob.position.set(0.068, 0.018, -0.06);
   for (let i = 0; i < 3; i++) {
     const rib = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.042, 0.018), matGold);
     rib.position.set(0, 0.030, -0.06 - i * 0.034);
     gunBody.add(rib);
   }
 
-  // White trigger-guard / pistol grip frame & matte black inner grip
   const gripCore = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.125, 0.052), matWhite);
   gripCore.position.set(0, -0.068, 0.012);
   gripCore.rotation.x = -0.30;
   const triggerGuard = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.040, 0.072), matBlack);
   triggerGuard.position.set(0, -0.052, -0.055);
 
-  // Geometric gold-black skeletonized stock + crisp white curved buttpad
   const stockBar = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.058, 0.24), matBlack);
   stockBar.position.set(0, 0.008, 0.14);
   const goldCheek = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.062, 0.14), matGold);
@@ -872,12 +1222,17 @@ export function createTourDeForceViewmodel(agentColors = null) {
   const whiteButtpad = new THREE.Mesh(new THREE.BoxGeometry(0.050, 0.115, 0.024), matWhite);
   whiteButtpad.position.set(0, -0.022, 0.34);
 
-  // Top Sniper Scope (black tube + gold objective bell + glowing amber optics)
+  // Top Sniper Scope + elevation/windage turret dials
   const scopeMount = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.030, 0.12), matBlack);
   scopeMount.position.set(0, 0.078, -0.10);
   const scopeTube = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.28, 14), matBlack);
   scopeTube.rotation.x = Math.PI / 2;
   scopeTube.position.set(0, 0.102, -0.12);
+  const scopeTurretTop = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.016, 10), matGold);
+  scopeTurretTop.position.set(0, 0.124, -0.12);
+  const scopeTurretSide = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.016, 10), matGold);
+  scopeTurretSide.rotation.z = Math.PI / 2;
+  scopeTurretSide.position.set(0.022, 0.102, -0.12);
   const scopeFrontBell = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.019, 0.068, 14), matGold);
   scopeFrontBell.rotation.x = Math.PI / 2;
   scopeFrontBell.position.set(0, 0.102, -0.26);
@@ -889,12 +1244,12 @@ export function createTourDeForceViewmodel(agentColors = null) {
 
   gunBody.add(
     innerBarrel, goldShroud, goldRails, whiteShroud, whiteBevel,
-    receiver, recGoldTop, gripCore, triggerGuard,
+    receiver, recGoldTop, radCore, boltStem, boltKnob, gripCore, triggerGuard,
     stockBar, goldCheek, goldStrut, whiteButtpad,
-    scopeMount, scopeTube, scopeFrontBell, scopeEye, lensDisc
+    scopeMount, scopeTube, scopeTurretTop, scopeTurretSide, scopeFrontBell, scopeEye, lensDisc
   );
 
-  const { handsGroup, rHandGroup, lHandGroup } = createDetailedFPHands(prof, agentColors);
+  const { handsGroup, rHandGroup, lHandGroup } = createDetailedFPHands(prof, agentOrColors, { fallbackId: 'chamber' });
   g.add(handsGroup);
 
   const flash = new THREE.Group();
@@ -944,7 +1299,10 @@ export function createTourDeForceViewmodel(agentColors = null) {
 }
 
 // ==================== CHAMBER HEADHUNTER (Q) — ONE-HANDED RIGHT-HAND EXCLUSIVE PISTOL ====================
-export function createChamberHeadhunterViewmodel(agentColors = null) {
+export function createChamberHeadhunterViewmodel(agentOrColors = null) {
+  const st = resolveAgentHandProfile(agentOrColors, 'chamber');
+  const tex = getTacticalHandPBRTextures(st);
+
   const g = new THREE.Group();
   const gunBody = new THREE.Group();
   g.add(gunBody);
@@ -955,7 +1313,6 @@ export function createChamberHeadhunterViewmodel(agentColors = null) {
   const matJade = new THREE.MeshStandardMaterial({ color: 0x86efac, metalness: 0.08, roughness: 0.36 });
   const matCore = new THREE.MeshBasicMaterial({ color: 0xbae6fd });
 
-  // Hình 3: Chamber Headhunter — silver-top barrel, ornate gold side filigree, dual V-horn rear sight, dark receiver & mint-jade grip
   const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.052, 0.32), matDarkWood);
   barrel.position.set(0, 0.020, -0.18);
   const silverTop = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.018, 0.30), matSteel);
@@ -966,7 +1323,6 @@ export function createChamberHeadhunterViewmodel(agentColors = null) {
   goldSideR.position.x = 0.021;
   const goldCollar = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.026, 0.06), matGold);
   goldCollar.position.set(0, 0.048, -0.10);
-  // Iconic V-shaped twin gold rear iron-sight horns
   const hornL = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.036, 0.010), matGold);
   hornL.position.set(-0.018, 0.072, -0.10);
   hornL.rotation.z = 0.36;
@@ -982,21 +1338,46 @@ export function createChamberHeadhunterViewmodel(agentColors = null) {
   grip.rotation.x = -0.26;
   gunBody.add(barrel, silverTop, goldSideL, goldSideR, goldCollar, hornL, hornR, rearJewel, frontSight, grip);
 
-  // Right hand ONLY gripping the pistol handle (NO left hand supporting!)
-  const matGlove = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.2 });
-  const matSleeve = new THREE.MeshStandardMaterial({ color: agentColors?.primary || 0x1e3a8a, roughness: 0.55 });
-  const matCuff = new THREE.MeshStandardMaterial({ color: 0xe6b437, metalness: 0.7, roughness: 0.28 });
+  // Articulated Right Hand + crisp white shirt cuff + gold cufflink & watch + tailored blazer sleeve
+  const matSkin = new THREE.MeshStandardMaterial({ map: tex.skinMap, roughness: 0.54 });
+  const matSleeve = new THREE.MeshStandardMaterial({ map: tex.sleeveMap, bumpMap: tex.sleeveBump, bumpScale: 0.004, roughness: 0.62 });
+  const matShirt = new THREE.MeshStandardMaterial({ color: st.cuffHex || 0xf8fafc, roughness: 0.35 });
+  const matWatch = new THREE.MeshStandardMaterial({ color: st.watchHex || 0xeab308, metalness: 0.88, roughness: 0.22 });
+
   const rArm = new THREE.Group();
-  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.050, 0.28, 12), matSleeve);
-  sleeve.rotation.x = Math.PI * 0.44;
-  sleeve.position.set(0.035, -0.125, 0.18);
-  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.045, 0.026, 12), matCuff);
-  cuff.rotation.x = Math.PI * 0.44;
-  cuff.position.set(0.02, -0.088, 0.065);
-  const palm = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.075, 0.068), matGlove);
-  palm.position.set(0.008, -0.068, 0.016);
-  palm.rotation.x = -0.22;
-  rArm.add(sleeve, cuff, palm);
+  rArm.position.set(0.012, -0.065, 0.018);
+  const rWrist = new THREE.Vector3(0.018, -0.012, 0.048);
+  const rElbow = new THREE.Vector3(0.095, -0.115, 0.255);
+  const blazerSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.048, 1.0, 16), matSleeve);
+  orientArmLimb(blazerSleeve, rWrist.clone().lerp(rElbow, 0.16), rElbow);
+  const whiteCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.038, 0.048, 16), matShirt);
+  whiteCuff.position.copy(rWrist).lerp(rElbow, 0.08);
+  whiteCuff.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), rElbow.clone().sub(rWrist).normalize());
+  const cufflink = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 0.012), matWatch);
+  cufflink.position.copy(rWrist).lerp(rElbow, 0.08).add(new THREE.Vector3(0.036, 0, 0));
+  const watchBand = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.0045, 8, 16), matWatch);
+  watchBand.position.copy(rWrist);
+  watchBand.lookAt(rElbow);
+
+  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.036, 14, 12), matSkin);
+  palm.scale.set(0.76, 0.96, 1.15);
+  palm.position.set(0.015, 0.002, 0.008);
+  rArm.add(blazerSleeve, whiteCuff, cufflink, watchBand, palm);
+
+  const rIndex = buildJointedFinger(0.034, 0.025, 0.0082, matSkin, matSkin, 0.24, 0.62, 1);
+  rIndex.position.set(0.022, 0.020, -0.022);
+  rIndex.rotation.set(-Math.PI * 0.48, 0.08, 0.10);
+  rArm.add(rIndex);
+  for (let i = 0; i < 3; i++) {
+    const f = buildJointedFinger(0.033 - i * 0.003, 0.024 - i * 0.002, 0.0082 - i * 0.0004, matSkin, matSkin, 0.85, 0.95, 1);
+    f.position.set(0.020, 0.002 - i * 0.017, -0.016 + i * 0.004);
+    f.rotation.set(-0.22, 0.35, Math.PI * 0.48);
+    rArm.add(f);
+  }
+  const rThumb = buildJointedFinger(0.026, 0.020, 0.0092, matSkin, matSkin, -0.22, -0.35, 1);
+  rThumb.position.set(-0.012, 0.018, 0.008);
+  rThumb.rotation.set(-Math.PI * 0.42, -0.28, -0.18);
+  rArm.add(rThumb);
   g.add(rArm);
 
   const flash = new THREE.Group();
@@ -1022,6 +1403,7 @@ export function createChamberHeadhunterViewmodel(agentColors = null) {
     basePos,
     adsPos,
     baseRot,
+    rHandGroup: rArm,
     recoilKick: 0,
     recoilYaw: 0,
     swingTimer: 0,
@@ -1030,11 +1412,13 @@ export function createChamberHeadhunterViewmodel(agentColors = null) {
   return g;
 }
 
-// ==================== JETT BLADE STORM (X) — 5 KNIVES AT 1h, 4h, 6h, 8h, 11h (RADIAL OUTWARD) ====================
-export function createJettKnivesViewmodel(count = 5) {
+// ==================== JETT BLADE STORM (X) — 5 KNIVES AT 1h, 4h, 6h, 8h, 11h + JETT WIND HAND ====================
+export function createJettKnivesViewmodel(count = 5, agentOrColors = null) {
+  const st = resolveAgentHandProfile(agentOrColors, 'jett');
+  const tex = getTacticalHandPBRTextures(st);
+
   const g = new THREE.Group();
   const knifeSlots = [];
-  // Clock hours 1h, 4h, 6h, 8h, 11h around the screen center, blades flat & pointing radially outward
   const hours = [1, 4, 6, 8, 11];
   const radius = 0.25;
   const cx = 0.0;
@@ -1047,7 +1431,6 @@ export function createJettKnivesViewmodel(count = 5) {
     const kx = cx + radius * Math.sin(theta);
     const ky = cy + radius * Math.cos(theta);
     slot.position.set(kx, ky, cz);
-    // Tip points radially outward (sin(theta), cos(theta)), handle inward toward center/Jett
     slot.rotation.set(0, 0, -theta - Math.PI / 2);
     slot.visible = idx < count;
 
@@ -1061,7 +1444,6 @@ export function createJettKnivesViewmodel(count = 5) {
       const clone = SkeletonUtils.clone(gltf.scene);
       clone.scale.setScalar(sc);
       clone.position.set(-ctr.x * sc, -ctr.y * sc, -ctr.z * sc);
-      // Lay flat in XY plane with tip pointing along +Y (outward) and handle at -Y (inward)
       clone.rotation.set(-Math.PI / 2, 0, 0);
       return clone;
     });
@@ -1069,11 +1451,38 @@ export function createJettKnivesViewmodel(count = 5) {
     knifeSlots.push(slot);
   });
 
+  // Subtle Jett right-hand wind-channeling pose at bottom-right
+  const matSleeve = new THREE.MeshStandardMaterial({ map: tex.sleeveMap, roughness: 0.58 });
+  const matGlove = new THREE.MeshStandardMaterial({ map: tex.gloveMap, roughness: 0.46 });
+  const matSkin = new THREE.MeshStandardMaterial({ map: tex.skinMap, roughness: 0.56 });
+  const matWind = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.68 });
+  const rHand = new THREE.Group();
+  rHand.position.set(0.24, -0.22, -0.40);
+  rHand.rotation.set(0.18, -0.32, 0.22);
+  const rWrist = new THREE.Vector3(0.01, -0.01, 0.04);
+  const rElbow = new THREE.Vector3(0.11, -0.14, 0.24);
+  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.042, 1.0, 14), matSleeve);
+  orientArmLimb(sleeve, rWrist, rElbow);
+  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 10), matGlove);
+  palm.scale.set(0.85, 0.65, 1.15);
+  const windLoop = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.004, 6, 18), matWind);
+  windLoop.rotation.x = Math.PI * 0.42;
+  windLoop.position.set(-0.01, 0.02, -0.04);
+  rHand.add(sleeve, palm, windLoop);
+  for (let i = 0; i < 4; i++) {
+    const f = buildJointedFinger(0.028, 0.020, 0.0072, matGlove, matSkin, 0.25, 0.35, 1);
+    f.position.set(-0.020 + i * 0.013, 0.006, -0.030);
+    f.rotation.set(-Math.PI * 0.44, 0, 0);
+    rHand.add(f);
+  }
+  g.add(rHand);
+
   const basePos = new THREE.Vector3(0, 0, 0);
   g.position.copy(basePos);
   g.userData = {
     isJettKnives: true,
     knifeSlots,
+    rHandGroup: rHand,
     basePos,
     adsPos: basePos.clone(),
     baseRot: new THREE.Euler(0, 0, 0),
@@ -1085,32 +1494,103 @@ export function createJettKnivesViewmodel(count = 5) {
   return g;
 }
 
-// ==================== RAZE SHOWSTOPPER (X) — EXCLUSIVE 1-AMMO BAZOOKA (NO SPIN) ====================
-export function createRazeShowstopperViewmodel() {
+// ==================== RAZE SHOWSTOPPER (X) — VALORANT RPG LAUNCHER + RAZE HANDS ====================
+export function createRazeShowstopperViewmodel(agentOrColors = null) {
   const g = new THREE.Group();
-  const matOrange = new THREE.MeshStandardMaterial({ color: 0xf97316, metalness: 0.42, roughness: 0.38 });
-  const matDark = new THREE.MeshStandardMaterial({ color: 0x18181b, metalness: 0.72, roughness: 0.32 });
-  const matYellow = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.55 });
-  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.082, 0.72, 16), matOrange);
-  tube.rotation.x = Math.PI / 2;
-  tube.position.set(0, 0.02, -0.16);
-  const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.080, 0.10, 16), matDark);
-  muzzle.rotation.x = Math.PI / 2;
-  muzzle.position.set(0, 0.02, -0.52);
-  const rocketTip = new THREE.Mesh(new THREE.ConeGeometry(0.062, 0.16, 10), matYellow);
-  rocketTip.rotation.x = -Math.PI / 2;
-  rocketTip.position.set(0, 0.02, -0.58);
-  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, 0.05), matDark);
-  grip.position.set(0, -0.08, -0.05);
-  g.add(tube, muzzle, rocketTip, grip);
+  const body = new THREE.Group();
+  g.add(body);
 
-  const basePos = new THREE.Vector3(0.24, -0.14, -0.34);
+  const matOlive = new THREE.MeshStandardMaterial({ color: 0x3f4d3b, metalness: 0.48, roughness: 0.46 });
+  const matOrange = new THREE.MeshStandardMaterial({ color: 0xf97316, metalness: 0.38, roughness: 0.38 });
+  const matTeal = new THREE.MeshStandardMaterial({ color: 0x0d9488, metalness: 0.42, roughness: 0.40 });
+  const matDark = new THREE.MeshStandardMaterial({ color: 0x18181b, metalness: 0.78, roughness: 0.30 });
+  const matYellow = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.38, roughness: 0.32 });
+  const matRedTip = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xb91c1c, emissiveIntensity: 0.45, roughness: 0.28 });
+
+  // Main olive-drab launch tube
+  const mainTube = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.074, 0.68, 18), matOlive);
+  mainTube.rotation.x = Math.PI / 2;
+  mainTube.position.set(0, 0.025, -0.18);
+
+  // Orange painted mid-barrel sleeve + teal/yellow hazard stripes
+  const orangeJacket = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.076, 0.26, 18), matOrange);
+  orangeJacket.rotation.x = Math.PI / 2;
+  orangeJacket.position.set(0, 0.025, -0.26);
+  const tealBand = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.078, 0.055, 18), matTeal);
+  tealBand.rotation.x = Math.PI / 2;
+  tealBand.position.set(0, 0.025, -0.08);
+  const hazardRing = new THREE.Mesh(new THREE.CylinderGeometry(0.079, 0.079, 0.024, 18), matYellow);
+  hazardRing.rotation.x = Math.PI / 2;
+  hazardRing.position.set(0, 0.025, -0.40);
+
+  // Heavy flared muzzle collar + flared rear exhaust cone
+  const muzzleCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.090, 0.076, 0.11, 18), matDark);
+  muzzleCollar.rotation.x = Math.PI / 2;
+  muzzleCollar.position.set(0, 0.025, -0.52);
+  const rearExhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.094, 0.14, 18), matDark);
+  rearExhaust.rotation.x = Math.PI / 2;
+  rearExhaust.position.set(0, 0.025, 0.20);
+
+  // Top & side tactical rails + flip-up front iron sight
+  const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.018, 0.36), matDark);
+  topRail.position.set(0, 0.102, -0.24);
+  const sideRail = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.028, 0.26), matDark);
+  sideRail.position.set(-0.078, 0.025, -0.24);
+  const frontSightFrame = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.045, 0.018), matDark);
+  frontSightFrame.position.set(0, 0.125, -0.47);
+  const sightPin = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.026, 0.010), matYellow);
+  sightPin.position.set(0, 0.128, -0.47);
+
+  // Protruding finned yellow-red Showstopper rocket warhead at muzzle
+  const rocketBody = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.052, 0.11, 14), matYellow);
+  rocketBody.rotation.x = Math.PI / 2;
+  rocketBody.position.set(0, 0.025, -0.57);
+  const rocketNose = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.13, 14), matRedTip);
+  rocketNose.rotation.x = -Math.PI / 2;
+  rocketNose.position.set(0, 0.025, -0.68);
+  for (let i = 0; i < 4; i++) {
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.044, 0.075), matOrange);
+    const ang = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    fin.position.set(Math.cos(ang) * 0.052, 0.025 + Math.sin(ang) * 0.052, -0.55);
+    fin.rotation.z = ang;
+    body.add(fin);
+  }
+
+  // Trigger grip + forward angled fore-grip
+  const triggerGrip = new THREE.Mesh(new THREE.BoxGeometry(0.040, 0.12, 0.052), matDark);
+  triggerGrip.position.set(0, -0.082, -0.01);
+  triggerGrip.rotation.x = -0.24;
+  const foreGrip = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.10, 0.048), matTeal);
+  foreGrip.position.set(0, -0.076, -0.28);
+  foreGrip.rotation.x = 0.16;
+
+  body.add(
+    mainTube, orangeJacket, tealBand, hazardRing,
+    muzzleCollar, rearExhaust, topRail, sideRail, frontSightFrame, sightPin,
+    rocketBody, rocketNose, triggerGrip, foreGrip
+  );
+
+  // Raze's matched FP hands gripping trigger and fore-grip
+  const rpgProf = {
+    rGrip: [0.012, -0.075, -0.005],
+    lHand: [-0.012, -0.055, -0.28],
+  };
+  const { handsGroup, rHandGroup, lHandGroup } = createDetailedFPHands(rpgProf, agentOrColors, { fallbackId: 'raze' });
+  g.add(handsGroup);
+
+  const basePos = new THREE.Vector3(0.24, -0.15, -0.34);
+  const baseRot = new THREE.Euler(0.02, 0.04, 0);
   g.position.copy(basePos);
+  g.rotation.copy(baseRot);
   g.userData = {
     isRazeUlt: true,
+    handsGroup,
+    rHandGroup,
+    lHandGroup,
+    lHandRestPos: lHandGroup.position.clone(),
     basePos,
-    adsPos: basePos.clone(),
-    baseRot: new THREE.Euler(0, 0, 0),
+    adsPos: new THREE.Vector3(0.16, -0.13, -0.32),
+    baseRot,
     recoilKick: 0,
     recoilYaw: 0,
     swingTimer: 0,
@@ -1174,14 +1654,27 @@ export function createKilljoyTurretMesh(isPreview = false) {
   return grp;
 }
 
-// ==================== STEVE FISHING ROD (C — HÌNH 5, NO HAND, NO SPIN) ====================
-export function createSteveFishingRodViewmodel() {
+// ==================== STEVE FISHING ROD (C — MATCHED BLOCKY STEVE ARM + NO SPIN) ====================
+export function createSteveFishingRodViewmodel(agentOrColors = null) {
+  const st = resolveAgentHandProfile(agentOrColors, 'steve');
   const g = new THREE.Group();
   const matWood = new THREE.MeshStandardMaterial({ color: 0x7c4a2d, roughness: 0.72 });
   const matSpool = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.45 });
   const matBand = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.65 });
   const matLeaf = new THREE.MeshStandardMaterial({ color: 0x365314, roughness: 0.7 });
   const matHook = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.7, roughness: 0.25 });
+  const matSleeve = new THREE.MeshStandardMaterial({ color: st.sleevePrimaryHex || 0x06b6d4, roughness: 0.68 });
+  const matSkin = new THREE.MeshStandardMaterial({ color: st.skinHex || 0xc68642, roughness: 0.64 });
+
+  const steveArm = new THREE.Group();
+  const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.086, 0.086, 0.24), matSleeve);
+  sleeve.position.set(0.055, -0.16, 0.16);
+  sleeve.rotation.set(0.32, -0.20, -0.08);
+  const hand = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.082, 0.098), matSkin);
+  hand.position.set(0.015, -0.095, 0.03);
+  hand.rotation.set(0.24, -0.18, 0.05);
+  steveArm.add(sleeve, hand);
+  g.add(steveArm);
 
   const rod = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.46, 0.042), matWood);
   rod.position.set(0, 0.06, -0.08);
@@ -1215,16 +1708,25 @@ export function createSteveFishingRodViewmodel() {
   return g;
 }
 
-// ==================== STEVE MINECRAFT SHIELD (Q — HÌNH 6 & 7, LEFT HAND) ====================
-export function createSteveShieldMesh() {
+// ==================== STEVE MINECRAFT SHIELD (Q — LEFT HAND + BLOCKY ARM) ====================
+export function createSteveShieldMesh(agentOrColors = null) {
+  const st = resolveAgentHandProfile(agentOrColors, 'steve');
   const g = new THREE.Group();
   const matIron = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.65, roughness: 0.35 });
   const matPlank = new THREE.MeshStandardMaterial({ color: 0x5c4028, roughness: 0.8 });
+  const matSleeve = new THREE.MeshStandardMaterial({ color: st.sleevePrimaryHex || 0x06b6d4, roughness: 0.68 });
+  const matSkin = new THREE.MeshStandardMaterial({ color: st.skinHex || 0xc68642, roughness: 0.64 });
+
   const frame = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.44, 0.026), matIron);
   const plank = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.40, 0.030), matPlank);
   const handle = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.11, 0.065), matIron);
   handle.position.set(0, 0, 0.042);
-  g.add(frame, plank, handle);
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.084, 0.084, 0.24), matSleeve);
+  arm.position.set(-0.04, -0.08, 0.16);
+  arm.rotation.set(0.32, 0.25, 0);
+  const hand = new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.078, 0.088), matSkin);
+  hand.position.set(-0.01, -0.02, 0.06);
+  g.add(frame, plank, handle, arm, hand);
   for (const sx of [-0.075, 0.075]) {
     for (const sy of [-0.14, -0.05, 0.05, 0.14]) {
       const rivet = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.018, 0.034), matIron);
@@ -1237,10 +1739,23 @@ export function createSteveShieldMesh() {
   return g;
 }
 
-// ==================== STEVE GOLDEN APPLE (E — RIGHT HAND EXCLUSIVE) ====================
-export function createSteveGoldenAppleViewmodel() {
+// ==================== STEVE GOLDEN APPLE (E — RIGHT HAND BLOCKY ARM + APPLE) ====================
+export function createSteveGoldenAppleViewmodel(agentOrColors = null) {
+  const st = resolveAgentHandProfile(agentOrColors, 'steve');
   const g = new THREE.Group();
+  const matSleeve = new THREE.MeshStandardMaterial({ color: st.sleevePrimaryHex || 0x06b6d4, roughness: 0.68 });
+  const matSkin = new THREE.MeshStandardMaterial({ color: st.skinHex || 0xc68642, roughness: 0.64 });
+
+  const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.086, 0.086, 0.24), matSleeve);
+  sleeve.position.set(0.065, -0.11, 0.16);
+  sleeve.rotation.set(0.35, -0.22, -0.10);
+  const hand = new THREE.Mesh(new THREE.BoxGeometry(0.084, 0.084, 0.096), matSkin);
+  hand.position.set(0.02, -0.055, 0.04);
+  hand.rotation.set(0.22, -0.18, 0.05);
+  g.add(sleeve, hand);
+
   const appleWrap = new THREE.Group();
+  appleWrap.position.set(0, 0.012, -0.02);
   attachCachedSpecialProp(appleWrap, 'golden_apple_fp', 'fp_golden_apple.glb', (gltf) => {
     const clone = SkeletonUtils.clone(gltf.scene);
     const box = new THREE.Box3().setFromObject(clone);
@@ -1270,10 +1785,110 @@ export function createSteveGoldenAppleViewmodel() {
   return g;
 }
 
-// ==================== FIRST-PERSON ABILITY PROPS (ALL 27 VALORANT AGENTS) ====================
-export function createFirstPersonAbilityProp(propType, agentColors = null, color = 0x38bdf8, params = {}) {
+function createAgentAbilityHand(st, pose = 'palm') {
+  const tex = getTacticalHandPBRTextures(st);
+  const grp = new THREE.Group();
+  const isBare = st.sleeveStyle === 'bare_forearm' || st.gloveType === 'bare_hand';
+  const isRobot = st.sleeveStyle === 'robotic' || st.sleeveStyle === 'hydraulic';
+  const isFullGlove = st.gloveType === 'full_glove' || st.gloveType === 'robot_claw' || st.gloveType === 'wrapped';
+
+  const matSkin = new THREE.MeshStandardMaterial({ map: tex.skinMap, roughness: 0.56, metalness: 0.03 });
+  const matGlove = isBare
+    ? matSkin
+    : new THREE.MeshStandardMaterial({
+        map: tex.gloveMap, bumpMap: tex.gloveBump, bumpScale: 0.004,
+        roughness: isRobot ? 0.30 : 0.50, metalness: isRobot ? 0.72 : 0.18,
+      });
+  const matArmor = new THREE.MeshStandardMaterial({
+    color: st.sleeveSecondaryHex || 0x1e293b, roughness: 0.36, metalness: isRobot ? 0.78 : 0.42,
+  });
+  const matSleeve = st.sleeveStyle === 'bare_forearm'
+    ? matSkin
+    : new THREE.MeshStandardMaterial({
+        map: tex.sleeveMap, bumpMap: tex.sleeveBump, bumpScale: 0.004,
+        roughness: isRobot ? 0.32 : 0.62, metalness: isRobot ? 0.65 : 0.10,
+      });
+  const matAccent = new THREE.MeshStandardMaterial({
+    color: st.accentHex || 0x38bdf8, emissive: st.accentHex || 0x38bdf8, emissiveIntensity: 0.4, roughness: 0.25,
+  });
+
+  // For Deadlock prosthetic_left, ability channeling uses her cybernetic prosthetic left hand when on left/default
+  const useLeftProsthetic = st.sleeveStyle === 'prosthetic_left' && (pose === 'palm' || pose === 'wrist_bracer' || pose === 'splay');
+  const handMat = useLeftProsthetic
+    ? new THREE.MeshStandardMaterial({ color: st.leftGloveHex || 0x475569, metalness: 0.85, roughness: 0.22 })
+    : matGlove;
+  const armMat = useLeftProsthetic
+    ? new THREE.MeshStandardMaterial({ color: st.leftSleeveHex || 0x94a3b8, metalness: 0.82, roughness: 0.24 })
+    : matSleeve;
+  const tipMat = useLeftProsthetic ? handMat : (isFullGlove ? handMat : matSkin);
+
+  if (st.sleeveStyle === 'blocky') {
+    const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.084, 0.084, 0.20), armMat);
+    sleeve.position.set(0.04, -0.115, 0.16);
+    sleeve.rotation.set(0.32, -0.15, 0);
+    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.080, 0.068, 0.095), matSkin);
+    palm.position.set(0.015, -0.085, 0.04);
+    grp.add(sleeve, palm);
+    return grp;
+  }
+
+  const pWrist = new THREE.Vector3(0.025, -0.102, 0.085);
+  const pElbow = new THREE.Vector3(0.115, -0.225, 0.295);
+  const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.048, 1.0, 16), armMat);
+  orientArmLimb(forearm, pWrist, pElbow);
+  grp.add(forearm);
+
+  const cuffMat = st.cuffHex
+    ? new THREE.MeshStandardMaterial({ color: st.cuffHex, roughness: 0.34, metalness: 0.22 })
+    : matArmor;
+  const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.008, 8, 16), cuffMat);
+  cuff.position.copy(pWrist);
+  cuff.lookAt(pElbow);
+  const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.037, 0.0035, 6, 16), matAccent);
+  stripe.position.copy(pWrist).lerp(pElbow, 0.15);
+  stripe.lookAt(pElbow);
+  grp.add(cuff, stripe);
+  buildArmStyleDetails(grp, pWrist, pElbow, st, matArmor, matAccent, useLeftProsthetic ? 'left' : 'right');
+
+  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.038, 14, 12), handMat);
+  palm.scale.set(1.02, 0.56, 1.24);
+  palm.position.set(0.014, -0.088, 0.032);
+  grp.add(palm);
+
+  if (st.id === 'kirby') {
+    palm.scale.set(1.3, 1.15, 1.2);
+    palm.position.set(0.012, -0.090, 0.045);
+    return grp;
+  }
+
+  const curlA = pose === 'fist' ? 0.92 : pose === 'splay' ? -0.18 : pose === 'wrist_bracer' ? 0.55 : 0.28;
+  const curlB = pose === 'fist' ? 0.98 : pose === 'splay' ? -0.12 : pose === 'wrist_bracer' ? 0.65 : 0.36;
+  for (let i = 0; i < 4; i++) {
+    const f = buildJointedFinger(0.030, 0.022, 0.0080 - i * 0.0004, handMat, tipMat, curlA, curlB, 1, matArmor);
+    f.position.set(-0.016 + i * 0.018, -0.084, -0.014);
+    f.rotation.set(-Math.PI * 0.44 + (pose === 'splay' ? 0.16 : 0), (i - 1.5) * (pose === 'splay' ? 0.16 : 0.06), 0);
+    grp.add(f);
+  }
+  const thumb = buildJointedFinger(0.024, 0.018, 0.009, handMat, tipMat, 0.15, 0.22, 1, matArmor);
+  thumb.position.set(-0.026, -0.080, 0.022);
+  thumb.rotation.set(-Math.PI * 0.38, 0.45, 0.2);
+  grp.add(thumb);
+  return grp;
+}
+
+// ==================== FIRST-PERSON ABILITY PROPS (ALL 31 CHAMPIONS, ZERO GENERIC FALLBACKS) ====================
+export function createFirstPersonAbilityProp(propType, agentOrColors = null, color = 0x38bdf8, params = {}) {
+  const inferredId = inferAgentIdFromProp(propType);
+  const st = resolveAgentHandProfile(agentOrColors, inferredId);
+
   if (propType === 'sova_bow') {
-    return createSovaBowViewmodel(params.sovaBow || 'shock');
+    return createSovaBowViewmodel(params.sovaBow || 'shock', agentOrColors || st);
+  }
+  if (propType === 'steve_rod') {
+    return createSteveFishingRodViewmodel(agentOrColors || st);
+  }
+  if (propType === 'steve_apple') {
+    return createSteveGoldenAppleViewmodel(agentOrColors || st);
   }
 
   const grp = new THREE.Group();
@@ -1281,25 +1896,39 @@ export function createFirstPersonAbilityProp(propType, agentColors = null, color
   pivot.position.set(0.18, -0.18, -0.44);
   grp.add(pivot);
 
-  const matPri = new THREE.MeshStandardMaterial({ color: agentColors?.primary ?? color, roughness: 0.42, metalness: 0.35 });
+  const matPri = new THREE.MeshStandardMaterial({ color: st.sleevePrimaryHex ?? color, roughness: 0.42, metalness: 0.35 });
+  const matSec = new THREE.MeshStandardMaterial({ color: st.sleeveSecondaryHex ?? 0x1e293b, roughness: 0.45, metalness: 0.38 });
   const matDark = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.32, metalness: 0.78 });
+  const matSteel = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.24, metalness: 0.86 });
   const matAcc = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.15, roughness: 0.22, metalness: 0.3 });
+  const matGold = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.86, roughness: 0.22 });
+
+  let handPose = 'palm';
 
   if (propType === 'chamber_pistol') {
-    // Headhunter Golden-Black Heavy Revolver
+    handPose = 'fist';
     const frame = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.056, 0.24), matDark);
-    const goldTop = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.026, 0.22), new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.88, roughness: 0.2 }));
+    const goldTop = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.026, 0.22), matGold);
     goldTop.position.set(0, 0.035, -0.02);
-    const whiteGrip = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.095, 0.044), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 }));
+    const whiteGrip = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.095, 0.044), new THREE.MeshStandardMaterial({ color: 0x86efac, roughness: 0.35 }));
     whiteGrip.position.set(0, -0.055, 0.07);
     whiteGrip.rotation.x = -0.28;
     pivot.add(frame, goldTop, whiteGrip);
   } else if (propType === 'chamber_card') {
+    handPose = 'pinch';
     const card = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.14, 0.008), new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.75, metalness: 0.85, roughness: 0.2 }));
     const seal = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.005, 8, 18), matDark);
     seal.position.z = 0.006;
     pivot.add(card, seal);
+  } else if (propType === 'chamber_ult') {
+    handPose = 'palm';
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 0.22), matGold);
+    const core = new THREE.Mesh(new THREE.BoxGeometry(0.054, 0.025, 0.10), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+    const inlay = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.02, 0.16), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 }));
+    inlay.position.y = -0.03;
+    pivot.add(frame, core, inlay);
   } else if (propType === 'jett_knives') {
+    handPose = 'splay';
     for (let i = -2; i <= 2; i++) {
       const kunai = new THREE.Group();
       const blade = new THREE.Mesh(new THREE.ConeGeometry(0.015, 0.16, 4), matAcc);
@@ -1309,19 +1938,46 @@ export function createFirstPersonAbilityProp(propType, agentColors = null, color
       kunai.add(blade);
       pivot.add(kunai);
     }
+  } else if (propType === 'jett_wind') {
+    handPose = 'splay';
+    grp.userData.noSpin = true;
+    const matWind = new THREE.MeshStandardMaterial({ color: 0xe0f2fe, emissive: 0x38bdf8, emissiveIntensity: 0.95, transparent: true, opacity: 0.84, side: THREE.DoubleSide });
+    for (let i = 0; i < 3; i++) {
+      const ribbon = new THREE.Mesh(new THREE.TorusGeometry(0.075 + i * 0.024, 0.008 - i * 0.0015, 8, 24, Math.PI * 1.45), matWind);
+      ribbon.rotation.set(Math.PI * 0.32 + i * 0.28, i * 0.9, i * 0.5);
+      ribbon.position.set(0, 0.015 + i * 0.018, -0.02);
+      pivot.add(ribbon);
+    }
+    const swirlCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.035, 1), new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.78 }));
+    swirlCore.position.y = 0.02;
+    pivot.add(swirlCore);
   } else if (propType === 'breach_gauntlet') {
+    handPose = 'fist';
     const fist = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.24), new THREE.MeshStandardMaterial({ color: 0xc2410c, metalness: 0.72, roughness: 0.3 }));
+    const pistonL = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.20, 8), matGold);
+    pistonL.rotation.x = Math.PI / 2;
+    pistonL.position.set(-0.078, 0.02, 0);
+    const pistonR = pistonL.clone();
+    pistonR.position.x = 0.078;
     const coil = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.014, 8, 18), matAcc);
     coil.position.z = -0.09;
-    pivot.add(fist, coil);
+    pivot.add(fist, pistonL, pistonR, coil);
   } else if (propType === 'raze_bazooka') {
-    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.62, 14), new THREE.MeshStandardMaterial({ color: 0xf97316, metalness: 0.45, roughness: 0.4 }));
+    handPose = 'fist';
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.070, 0.070, 0.58, 16), new THREE.MeshStandardMaterial({ color: 0x3f4d3b, metalness: 0.45, roughness: 0.42 }));
     tube.rotation.x = Math.PI / 2;
-    const rocket = new THREE.Mesh(new THREE.ConeGeometry(0.058, 0.16, 8), matAcc);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.074, 0.22, 16), new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.38 }));
+    band.rotation.x = Math.PI / 2;
+    band.position.z = -0.08;
+    const tealStripe = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.076, 0.05, 16), new THREE.MeshStandardMaterial({ color: 0x0d9488, roughness: 0.4 }));
+    tealStripe.rotation.x = Math.PI / 2;
+    tealStripe.position.z = 0.08;
+    const rocket = new THREE.Mesh(new THREE.ConeGeometry(0.056, 0.16, 10), new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xd97706, emissiveIntensity: 0.6 }));
     rocket.rotation.x = -Math.PI / 2;
     rocket.position.z = -0.34;
-    pivot.add(tube, rocket);
+    pivot.add(tube, band, tealStripe, rocket);
   } else if (propType === 'raze_boombot') {
+    handPose = 'palm';
     const botWrap = new THREE.Group();
     pivot.add(botWrap);
     pivot.position.set(0.18, -0.18, -0.44);
@@ -1341,23 +1997,41 @@ export function createFirstPersonAbilityProp(propType, agentColors = null, color
       clone.position.set(-ctr.x * sc, -ctr.y * sc, -ctr.z * sc);
       return clone;
     });
-  } else if (propType === 'kj_alarmbot') {
-    const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.09, 0.13), matPri);
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 10), matAcc);
-    eye.position.set(0, 0.01, -0.068);
-    pivot.add(chassis, eye);
-  } else if (propType === 'sova_drone' || propType === 'tejo_drone') {
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.04, 0.15), matDark);
-    const core = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 10), matAcc);
-    core.position.z = -0.07;
-    pivot.add(body, core);
-    for (const [rx, rz] of [[-0.08, -0.06], [0.08, -0.06], [-0.08, 0.06], [0.08, 0.06]]) {
-      const rotor = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.005, 6, 14), matAcc);
-      rotor.rotation.x = Math.PI / 2;
-      rotor.position.set(rx, 0.025, rz);
-      pivot.add(rotor);
-    }
+  } else if (propType === 'raze_satchel') {
+    handPose = 'palm';
+    grp.userData.noSpin = true;
+    const matTeal = new THREE.MeshStandardMaterial({ color: 0x0d9488, roughness: 0.46, metalness: 0.22 });
+    const matOrange = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.42, metalness: 0.25 });
+    const matLed = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.062, 0.105), matTeal);
+    const topLid = new THREE.Mesh(new THREE.BoxGeometry(0.132, 0.018, 0.092), matOrange);
+    topLid.position.y = 0.036;
+    const strap = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.072, 0.114), matDark);
+    const detBox = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.022, 0.036), matDark);
+    detBox.position.set(0.024, 0.050, -0.015);
+    const led = new THREE.Mesh(new THREE.SphereGeometry(0.010, 8, 8), matLed);
+    led.position.set(0.024, 0.062, -0.015);
+    const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.065, 6), matSteel);
+    antenna.position.set(-0.045, 0.068, 0.025);
+    pivot.add(pack, topLid, strap, detBox, led, antenna);
+  } else if (propType === 'raze_grenade') {
+    handPose = 'fist';
+    const matOrange = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.36, metalness: 0.35 });
+    const matTeal = new THREE.MeshStandardMaterial({ color: 0x0d9488, roughness: 0.40, metalness: 0.35 });
+    const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.046, 0.135, 16), matOrange);
+    const bandMid = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.034, 16), matTeal);
+    const bandYellow = new THREE.Mesh(new THREE.CylinderGeometry(0.051, 0.051, 0.014, 16), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+    bandYellow.position.y = -0.036;
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.044, 0.028, 14), matDark);
+    cap.position.y = 0.080;
+    const spoon = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.095, 0.022), matSteel);
+    spoon.position.set(0.048, 0.032, 0);
+    spoon.rotation.z = -0.18;
+    const pin = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.0035, 6, 12), matGold);
+    pin.position.set(-0.035, 0.085, 0);
+    pivot.add(shell, bandMid, bandYellow, cap, spoon, pin);
   } else if (propType === 'miks_grenade') {
+    handPose = 'palm';
     const grenWrap = new THREE.Group();
     pivot.add(grenWrap);
     pivot.position.set(0.18, -0.18, -0.44);
@@ -1373,7 +2047,160 @@ export function createFirstPersonAbilityProp(propType, agentColors = null, color
       clone.position.set(-ctr.x * sc, -ctr.y * sc, -ctr.z * sc);
       return clone;
     });
+  } else if (propType === 'miks_speaker') {
+    handPose = 'palm';
+    const matTeal = new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.34, metalness: 0.45 });
+    const matLime = new THREE.MeshBasicMaterial({ color: 0x4ade80 });
+    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.050, 0.135, 16), matDark);
+    const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.026, 0.024, 16), matTeal);
+    cone.position.y = 0.072;
+    const ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.006, 8, 20), matLime);
+    ring1.rotation.x = Math.PI / 2;
+    ring1.position.y = 0.032;
+    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.056, 0.005, 8, 20), new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
+    ring2.rotation.x = Math.PI / 2;
+    ring2.position.y = -0.022;
+    const eqBar = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.08, 0.012), matLime);
+    eqBar.position.set(0, 0.005, -0.054);
+    pivot.add(cyl, cone, ring1, ring2, eqBar);
+  } else if (propType === 'clove_orb') {
+    handPose = 'palm';
+    const matPinkCore = new THREE.MeshStandardMaterial({ color: 0xf472b6, emissive: 0xdb2777, emissiveIntensity: 1.35, roughness: 0.2 });
+    const matWing = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.65, side: THREE.DoubleSide });
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.054, 16, 14), matPinkCore);
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.007, 8, 22), new THREE.MeshBasicMaterial({ color: 0xf472b6 }));
+    halo.rotation.x = Math.PI * 0.35;
+    pivot.add(core, halo);
+    for (const s of [-1, 1]) {
+      const upperWing = new THREE.Mesh(new THREE.CircleGeometry(0.052, 6), matWing);
+      upperWing.position.set(s * 0.068, 0.032, 0);
+      upperWing.rotation.y = s * -0.45;
+      upperWing.scale.set(1.25, 0.85, 1);
+      const lowerWing = new THREE.Mesh(new THREE.CircleGeometry(0.038, 6), new THREE.MeshBasicMaterial({ color: 0xe879f9, transparent: true, opacity: 0.7, side: THREE.DoubleSide }));
+      lowerWing.position.set(s * 0.054, -0.026, 0);
+      lowerWing.rotation.y = s * -0.45;
+      pivot.add(upperWing, lowerWing);
+    }
+  } else if (propType === 'phoenix_flame') {
+    handPose = 'splay';
+    const matEmber = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    const matOuterFlame = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 1.4, transparent: true, opacity: 0.86, roughness: 0.2 });
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.044, 14, 12), matEmber);
+    core.position.y = 0.01;
+    pivot.add(core);
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const tongue = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.125 - (i % 2) * 0.025, 6), matOuterFlame);
+      tongue.position.set(Math.cos(a) * 0.026, 0.055, Math.sin(a) * 0.026);
+      tongue.rotation.z = -Math.cos(a) * 0.32;
+      tongue.rotation.x = Math.sin(a) * 0.32;
+      pivot.add(tongue);
+    }
+    const centerPlume = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.155, 7), matOuterFlame);
+    centerPlume.position.y = 0.072;
+    pivot.add(centerPlume);
+  } else if (propType === 'veto_vortex') {
+    handPose = 'splay';
+    const matObs = new THREE.MeshStandardMaterial({ color: 0x1e1b2e, emissive: 0x5b21b6, emissiveIntensity: 0.7, metalness: 0.6, roughness: 0.25 });
+    const matCyan = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+    const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.068, 0), matObs);
+    shard.scale.set(0.78, 1.35, 0.78);
+    const veinRing = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.007, 8, 22), matCyan);
+    veinRing.rotation.x = Math.PI * 0.36;
+    const voidRing = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.010, 8, 18), new THREE.MeshBasicMaterial({ color: 0x7c3aed }));
+    voidRing.rotation.y = Math.PI * 0.38;
+    pivot.add(shard, veinRing, voidRing);
+  } else if (propType === 'veto_crystal') {
+    handPose = 'palm';
+    const matPod = new THREE.MeshStandardMaterial({ color: 0x6d28d9, emissive: 0x4c1d95, emissiveIntensity: 0.85, roughness: 0.24, metalness: 0.45 });
+    const core = new THREE.Mesh(new THREE.DodecahedronGeometry(0.056, 0), matPod);
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.034, 0), new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
+    gem.position.y = 0.045;
+    pivot.add(core, gem);
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2;
+      const prong = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.09, 5), matDark);
+      prong.position.set(Math.cos(a) * 0.058, 0.018, Math.sin(a) * 0.058);
+      prong.rotation.z = -Math.cos(a) * 0.45;
+      prong.rotation.x = Math.sin(a) * 0.45;
+      pivot.add(prong);
+    }
+  } else if (propType === 'harbor_bracelet') {
+    handPose = 'wrist_bracer';
+    const matAqua = new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x22d3ee, emissiveIntensity: 0.9, transparent: true, opacity: 0.82 });
+    const cuffBase = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.052, 0.075, 16, 1, true), matGold);
+    cuffBase.rotation.x = Math.PI * 0.35;
+    const runeBand = new THREE.Mesh(new THREE.TorusGeometry(0.057, 0.008, 8, 20), matAqua);
+    runeBand.rotation.x = Math.PI * 0.35;
+    const waterSwirl = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.012, 8, 24, Math.PI * 1.6), matAqua);
+    waterSwirl.rotation.set(0.4, 0.6, 0.2);
+    pivot.add(cuffBase, runeBand, waterSwirl);
+  } else if (propType === 'harbor_orb') {
+    handPose = 'palm';
+    const matWater = new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x0891b2, emissiveIntensity: 0.85, transparent: true, opacity: 0.82, roughness: 0.12 });
+    const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.068, 20, 16), matWater);
+    const bandA = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.008, 8, 22), matGold);
+    bandA.rotation.x = Math.PI / 3;
+    const bandB = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.008, 8, 22), matGold);
+    bandB.rotation.y = Math.PI / 3;
+    const foam = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.006, 6, 20), new THREE.MeshBasicMaterial({ color: 0xa5f3fc }));
+    foam.rotation.x = Math.PI / 2;
+    pivot.add(sphere, bandA, bandB, foam);
+  } else if (propType === 'neon_bolt') {
+    handPose = 'splay';
+    grp.userData.noSpin = true;
+    const matCyan = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+    const matYel = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    const boltPts = [
+      [-0.055, -0.01, 0], [-0.02, 0.045, -0.02], [0.015, -0.005, -0.01], [0.055, 0.055, -0.03],
+    ];
+    for (let i = 0; i < boltPts.length - 1; i++) {
+      const a = new THREE.Vector3(...boltPts[i]);
+      const b = new THREE.Vector3(...boltPts[i + 1]);
+      const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 1.0, 6), i % 2 === 0 ? matCyan : matYel);
+      orientArmLimb(seg, a, b);
+      pivot.add(seg);
+    }
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 10), matCyan);
+    core.position.set(0, 0.02, -0.015);
+    pivot.add(core);
+  } else if (propType === 'omen_tp' || propType === 'omen_orb') {
+    handPose = 'splay';
+    const matVoid = new THREE.MeshStandardMaterial({ color: 0x090817, emissive: 0x1e1b4b, emissiveIntensity: 0.75, roughness: 0.35 });
+    const matMist = new THREE.MeshBasicMaterial({ color: 0x6366f1, transparent: true, opacity: 0.72 });
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.068, 18, 14), matVoid);
+    const eyeSlit = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.010, 0.012), new THREE.MeshBasicMaterial({ color: 0x818cf8 }));
+    eyeSlit.position.z = 0.066;
+    const bandA = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.010, 8, 22), matMist);
+    bandA.rotation.x = Math.PI * 0.32;
+    const bandB = new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.008, 8, 22), new THREE.MeshBasicMaterial({ color: 0x312e81 }));
+    bandB.rotation.y = Math.PI * 0.40;
+    pivot.add(core, eyeSlit, bandA, bandB);
+  } else if (propType === 'yoru_clone') {
+    handPose = 'pinch';
+    const matHolo = new THREE.MeshStandardMaterial({ color: 0x3b82f6, emissive: 0x2563eb, emissiveIntensity: 1.1, transparent: true, opacity: 0.85 });
+    const kunaiBody = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.14, 4), matHolo);
+    kunaiBody.position.y = 0.04;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.005, 6, 14), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+    ring.position.y = -0.048;
+    const frame = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.005, 6, 6), new THREE.MeshBasicMaterial({ color: 0x60a5fa }));
+    pivot.add(kunaiBody, ring, frame);
+  } else if (propType === 'yoru_rift') {
+    handPose = 'palm';
+    const matCobalt = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, emissive: 0x38bdf8, emissiveIntensity: 1.25, roughness: 0.18 });
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 12), matCobalt);
+    const tearRing = new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.009, 6, 18), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+    tearRing.rotation.set(0.6, 0.5, 0);
+    for (let i = 0; i < 4; i++) {
+      const shard = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.055, 4), new THREE.MeshBasicMaterial({ color: 0x60a5fa }));
+      const a = (i / 4) * Math.PI * 2;
+      shard.position.set(Math.cos(a) * 0.078, Math.sin(a) * 0.078, 0);
+      shard.rotation.z = a - Math.PI / 2;
+      pivot.add(shard);
+    }
+    pivot.add(core, tearRing);
   } else if (propType === 'yoru_mask') {
+    handPose = 'two_hand_cup';
     const maskWrap = new THREE.Group();
     pivot.add(maskWrap);
     pivot.position.set(0.18, -0.10, -0.44);
@@ -1404,18 +2231,263 @@ export function createFirstPersonAbilityProp(propType, agentColors = null, color
       uprightRoll.rotation.z = Math.PI / 2;
       return uprightRoll;
     });
+  } else if (propType === 'waylay_light') {
+    handPose = 'splay';
+    const matGoldPrism = new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xfacc15, emissiveIntensity: 1.2, transparent: true, opacity: 0.88, roughness: 0.1 });
+    const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.062, 0), matGoldPrism);
+    crystal.scale.set(0.75, 1.45, 0.75);
+    const beamA = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.008, 0.022), new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.75 }));
+    beamA.rotation.z = 0.45;
+    const beamB = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.008, 0.022), new THREE.MeshBasicMaterial({ color: 0xf472b6, transparent: true, opacity: 0.70 }));
+    beamB.rotation.z = -0.45;
+    pivot.add(crystal, beamA, beamB);
+  } else if (propType === 'brim_bracer' || propType === 'tejo_tablet') {
+    handPose = 'wrist_bracer';
+    const isTejo = propType === 'tejo_tablet';
+    const bodyCol = isTejo ? 0xf97316 : 0x1e293b;
+    const pad = new THREE.Mesh(
+      new THREE.BoxGeometry(isTejo ? 0.095 : 0.15, 0.016, isTejo ? 0.16 : 0.11),
+      new THREE.MeshStandardMaterial({ color: bodyCol, roughness: 0.35, metalness: 0.48 })
+    );
+    pad.rotation.x = isTejo ? 0.48 : -0.42;
+    const holo = new THREE.Mesh(
+      new THREE.PlaneGeometry(isTejo ? 0.078 : 0.125, isTejo ? 0.135 : 0.085),
+      new THREE.MeshBasicMaterial({ color: isTejo ? 0xfdba74 : color, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
+    );
+    holo.rotation.x = isTejo ? -Math.PI / 2 + 0.48 : -Math.PI / 2 - 0.42;
+    holo.position.y = 0.011;
+    const reticle = new THREE.Mesh(
+      new THREE.RingGeometry(0.018, 0.024, 16),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
+    );
+    reticle.rotation.x = holo.rotation.x;
+    reticle.position.y = 0.013;
+    pivot.add(pad, holo, reticle);
+    if (isTejo) grp.userData.noSpin = true;
+  } else if (propType === 'brim_molly') {
+    handPose = 'fist';
+    const matRed = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.38, metalness: 0.35 });
+    const canister = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.135, 14), matDark);
+    const fuelBand = new THREE.Mesh(new THREE.CylinderGeometry(0.047, 0.047, 0.056, 14), matRed);
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.044, 0.025, 12), matGold);
+    collar.position.y = 0.078;
+    const lever = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.085, 0.018), matSteel);
+    lever.position.set(0.046, 0.03, 0);
+    lever.rotation.z = -0.15;
+    pivot.add(canister, fuelBand, collar, lever);
+  } else if (propType === 'iso_prism') {
+    handPose = 'palm';
+    const matHex = new THREE.MeshStandardMaterial({ color: 0x9333ea, emissive: 0x7c3aed, emissiveIntensity: 1.15, transparent: true, opacity: 0.86, roughness: 0.15 });
+    const hex = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.026, 6), matHex);
+    hex.rotation.x = Math.PI / 2;
+    const wire = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.006, 6, 6), new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
+    const inner = new THREE.Mesh(new THREE.OctahedronGeometry(0.028, 0), new THREE.MeshBasicMaterial({ color: 0xe9d5ff }));
+    pivot.add(hex, wire, inner);
+  } else if (propType === 'reyna_eye') {
+    handPose = 'palm';
+    const matViolet = new THREE.MeshStandardMaterial({ color: 0x9333ea, emissive: 0x7e22ce, emissiveIntensity: 1.25, roughness: 0.2 });
+    const eyeball = new THREE.Mesh(new THREE.SphereGeometry(0.064, 18, 14), matViolet);
+    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 10), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
+    iris.scale.set(0.45, 1.15, 0.45);
+    iris.position.z = 0.048;
+    const pupil = new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.046, 0.015), matDark);
+    pupil.position.z = 0.062;
+    const wisp = new THREE.Mesh(new THREE.TorusGeometry(0.092, 0.006, 6, 20), new THREE.MeshBasicMaterial({ color: 0xe879f9 }));
+    wisp.rotation.x = Math.PI * 0.36;
+    pivot.add(eyeball, iris, pupil, wisp);
+  } else if (propType === 'sage_orb') {
+    handPose = 'palm';
+    const matJade = new THREE.MeshStandardMaterial({ color: 0x2dd4bf, emissive: 0x0d9488, emissiveIntensity: 0.9, transparent: true, opacity: 0.78, roughness: 0.12 });
+    const outer = new THREE.Mesh(new THREE.IcosahedronGeometry(0.068, 1), matJade);
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.036, 0), new THREE.MeshBasicMaterial({ color: 0x99f6e4 }));
+    pivot.add(outer, core);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const shard = new THREE.Mesh(new THREE.ConeGeometry(0.010, 0.040, 4), new THREE.MeshBasicMaterial({ color: 0xccfbf1 }));
+      shard.position.set(Math.cos(a) * 0.092, (i % 2 === 0 ? 0.02 : -0.02), Math.sin(a) * 0.092);
+      shard.rotation.z = a;
+      pivot.add(shard);
+    }
+  } else if (propType === 'fade_prowler') {
+    handPose = 'palm';
+    const skull = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.065, 0.125), matDark);
+    const snout = new THREE.Mesh(new THREE.ConeGeometry(0.038, 0.075, 4), new THREE.MeshStandardMaterial({ color: 0x450a0a, roughness: 0.5 }));
+    snout.rotation.x = -Math.PI / 2;
+    snout.position.z = -0.09;
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 8), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    eyeL.position.set(-0.026, 0.014, -0.055);
+    const eyeR = eyeL.clone();
+    eyeR.position.x = 0.026;
+    pivot.add(skull, snout, eyeL, eyeR);
+  } else if (propType === 'fade_knot' || propType === 'fade_eye') {
+    handPose = 'palm';
+    const matInk = new THREE.MeshStandardMaterial({ color: 0x09090b, emissive: 0x1e1b4b, emissiveIntensity: 0.7, roughness: 0.4 });
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.062, 16, 12), matInk);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 10), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    pupil.position.z = 0.050;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.092, 0.008, 6, 18), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+    ring.rotation.x = Math.PI * 0.35;
+    pivot.add(orb, pupil, ring);
+  } else if (propType === 'astra_star') {
+    handPose = 'splay';
+    const matStar = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x9333ea, emissiveIntensity: 0.9, metalness: 0.65, roughness: 0.22 });
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.042, 0), matStar);
+    const spikeV = new THREE.Mesh(new THREE.OctahedronGeometry(0.020, 0), matStar);
+    spikeV.scale.set(0.6, 3.4, 0.6);
+    const spikeH = new THREE.Mesh(new THREE.OctahedronGeometry(0.020, 0), matStar);
+    spikeH.scale.set(3.4, 0.6, 0.6);
+    const orbit = new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.005, 8, 22), matGold);
+    orbit.rotation.x = Math.PI * 0.35;
+    pivot.add(core, spikeV, spikeH, orbit);
+  } else if (propType === 'viper_vial') {
+    handPose = 'fist';
+    const matAcid = new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x22c55e, emissiveIntensity: 1.2, transparent: true, opacity: 0.85 });
+    const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.145, 14), matAcid);
+    const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.024, 14), matDark);
+    capTop.position.y = 0.075;
+    const capBot = capTop.clone();
+    capBot.position.y = -0.075;
+    const strut = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.11, 0.012), matDark);
+    pivot.add(glass, capTop, capBot, strut);
+  } else if (propType === 'viper_emitter') {
+    handPose = 'palm';
+    const matChem = new THREE.MeshStandardMaterial({ color: 0x14532d, metalness: 0.55, roughness: 0.32 });
+    const matLime = new THREE.MeshBasicMaterial({ color: 0x4ade80 });
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.062, 0.052, 16), matChem);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.044, 14, 10), matLime);
+    dome.position.y = 0.018;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.074, 0.007, 8, 18), matLime);
+    ring.rotation.x = Math.PI / 2;
+    pivot.add(disc, dome, ring);
+  } else if (propType === 'killjoy_grenade') {
+    handPose = 'palm';
+    const matKjYel = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.32, metalness: 0.35 });
+    const matKjPurp = new THREE.MeshStandardMaterial({ color: 0x9333ea, emissive: 0x7e22ce, emissiveIntensity: 0.6, roughness: 0.3 });
+    const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.058, 16, 14), matKjYel);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.061, 0.061, 0.022, 16), matKjPurp);
+    const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.032, 10), matDark);
+    pin.position.y = 0.062;
+    pivot.add(sphere, band, pin);
+  } else if (propType === 'kj_alarmbot') {
+    handPose = 'palm';
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.085, 0.12), new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.35 }));
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 10), new THREE.MeshStandardMaterial({ color: 0x9333ea, emissive: 0xa855f7, emissiveIntensity: 0.9 }));
+    dome.position.y = 0.042;
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 10), new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
+    eye.position.set(0, 0.01, -0.062);
+    pivot.add(chassis, dome, eye);
+  } else if (propType === 'killjoy_turret') {
+    handPose = 'palm';
+    grp.userData.noSpin = true;
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.072, 0.018, 14), matDark);
+    pad.position.y = -0.02;
+    const holoMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.85 });
+    const miniBody = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.045, 0.085), holoMat);
+    miniBody.position.y = 0.048;
+    const miniBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.06, 8), holoMat);
+    miniBarrel.rotation.x = Math.PI / 2;
+    miniBarrel.position.set(0, 0.050, -0.062);
+    const miniCan = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.048, 10), new THREE.MeshBasicMaterial({ color: 0xa855f7 }));
+    miniCan.position.set(0, 0.065, 0.045);
+    pivot.add(pad, miniBody, miniBarrel, miniCan);
+  } else if (propType === 'killjoy_lockdown') {
+    handPose = 'palm';
+    const matKjYel = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.34, metalness: 0.4 });
+    const pylon = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.056, 0.145, 14), matKjYel);
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.045, 14), new THREE.MeshBasicMaterial({ color: 0xa855f7 }));
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.048, 0.028, 14), matDark);
+    cap.position.y = 0.085;
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2;
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.09, 0.014), matDark);
+      leg.position.set(Math.cos(a) * 0.055, -0.055, Math.sin(a) * 0.055);
+      leg.rotation.z = -Math.cos(a) * 0.45;
+      leg.rotation.x = Math.sin(a) * 0.45;
+      pivot.add(leg);
+    }
+    pivot.add(pylon, core, cap);
+  } else if (propType === 'deadlock_net') {
+    handPose = 'palm';
+    const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.058, 16, 14), matSteel);
+    const netA = new THREE.Mesh(new THREE.TorusGeometry(0.061, 0.006, 6, 18), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    const netB = netA.clone();
+    netB.rotation.y = Math.PI / 2;
+    const netC = netA.clone();
+    netC.rotation.x = Math.PI / 2;
+    pivot.add(sphere, netA, netB, netC);
+  } else if (propType === 'deadlock_sensor') {
+    handPose = 'palm';
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.078, 0.034, 16), matSteel);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.074, 0.007, 8, 18), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    ring.rotation.x = Math.PI / 2;
+    const lens = new THREE.Mesh(new THREE.SphereGeometry(0.026, 12, 10), new THREE.MeshBasicMaterial({ color: 0x60a5fa }));
+    lens.position.y = 0.016;
+    pivot.add(disc, ring, lens);
+  } else if (propType === 'deadlock_cocoon') {
+    handPose = 'wrist_bracer';
+    const housing = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.056, 0.14), matSteel);
+    const spool = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.072, 14), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    spool.rotation.z = Math.PI / 2;
+    for (const sx of [-0.042, 0.042]) {
+      const prong = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.022, 0.095), matDark);
+      prong.position.set(sx, 0.01, -0.09);
+      pivot.add(prong);
+    }
+    pivot.add(housing, spool);
+  } else if (propType === 'sova_drone' || propType === 'tejo_drone') {
+    handPose = 'palm';
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.04, 0.15), matDark);
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 10), matAcc);
+    core.position.z = -0.07;
+    pivot.add(body, core);
+    for (const [rx, rz] of [[-0.08, -0.06], [0.08, -0.06], [-0.08, 0.06], [0.08, 0.06]]) {
+      const rotor = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.005, 6, 14), matAcc);
+      rotor.rotation.x = Math.PI / 2;
+      rotor.position.set(rx, 0.025, rz);
+      pivot.add(rotor);
+    }
   } else if (propType === 'gekko_wingman' || propType === 'gekko_mosh' || propType === 'gekko_dizzy' || propType === 'gekko_thrash') {
-    const creature = new THREE.Mesh(new THREE.SphereGeometry(0.095, 14, 12), matAcc);
-    const belly = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.05, 0.14), matPri);
-    belly.position.z = -0.04;
-    pivot.add(creature, belly);
+    handPose = 'palm';
+    if (propType === 'gekko_wingman') {
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.064, 14, 12), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35 }));
+      body.scale.set(0.9, 1.25, 0.9);
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.026, 0.045), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      visor.position.set(0, 0.032, -0.048);
+      pivot.add(body, visor);
+    } else if (propType === 'gekko_mosh') {
+      const blob = new THREE.Mesh(new THREE.DodecahedronGeometry(0.068, 1), new THREE.MeshStandardMaterial({ color: 0x84cc16, emissive: 0x4d7c0f, emissiveIntensity: 0.7, roughness: 0.25 }));
+      const belt = new THREE.Mesh(new THREE.TorusGeometry(0.070, 0.008, 6, 16), matPri);
+      belt.rotation.x = Math.PI / 2;
+      pivot.add(blob, belt);
+    } else if (propType === 'gekko_thrash') {
+      const shark = new THREE.Mesh(new THREE.ConeGeometry(0.056, 0.16, 8), new THREE.MeshStandardMaterial({ color: 0xa855f7, emissive: 0x7e22ce, emissiveIntensity: 0.6 }));
+      shark.rotation.x = -Math.PI / 2;
+      const fin = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.06, 4), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      fin.position.set(0, 0.055, 0.01);
+      pivot.add(shark, fin);
+    } else {
+      const dizzy = new THREE.Mesh(new THREE.SphereGeometry(0.068, 14, 12), new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.8 }));
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.02, 0.03), matGold);
+      brow.position.set(0, 0.03, -0.056);
+      pivot.add(dizzy, brow);
+    }
   } else if (propType === 'skye_wolf' || propType === 'skye_hawk' || propType === 'skye_totem' || propType === 'skye_seekers') {
-    const carve = new THREE.Mesh(new THREE.DodecahedronGeometry(0.09, 0), new THREE.MeshStandardMaterial({ color: 0x15803d, emissive: 0x4ade80, emissiveIntensity: 0.9, roughness: 0.4 }));
-    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.010, 6, 18), matAcc);
+    handPose = 'palm';
+    const matJadeWood = new THREE.MeshStandardMaterial({ color: 0x15803d, emissive: 0x4ade80, emissiveIntensity: 0.75, roughness: 0.42 });
+    const carve = new THREE.Mesh(new THREE.DodecahedronGeometry(0.068, 0), matJadeWood);
+    if (propType === 'skye_hawk') {
+      for (const s of [-1, 1]) {
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.012, 0.045), matJadeWood);
+        wing.position.set(s * 0.075, 0.015, 0);
+        wing.rotation.z = s * 0.35;
+        pivot.add(wing);
+      }
+    }
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.098, 0.008, 6, 18), matAcc);
     pivot.add(carve, halo);
   } else if (propType === 'kayo_knife' || propType === 'kayo_frag' || propType === 'kayo_flash') {
+    handPose = propType === 'kayo_knife' ? 'fist' : 'palm';
     if (propType === 'kayo_knife') {
-      // Hình 4: KAY/O Zero/Point Knife — black grip + cyan-to-magenta gradient energy blade + twin side fins
       const grip = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.11, 0.020), matDark);
       grip.position.set(0, -0.075, 0);
       const lowerBlade = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.095, 0.012), new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 1.15, roughness: 0.15 }));
@@ -1428,48 +2500,86 @@ export function createFirstPersonAbilityProp(propType, agentColors = null, color
       const finR = finL.clone();
       finR.position.x = 0.030;
       pivot.add(grip, lowerBlade, upperTip, finL, finR);
+    } else if (propType === 'kayo_frag') {
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.074, 0.032, 16), matDark);
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.038, 12), matAcc);
+      pivot.add(disc, core);
     } else {
-      const blade = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.12, 12), matDark);
-      blade.rotation.x = -Math.PI * 0.35;
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.008, 8, 18), matAcc);
-      pivot.add(blade, ring);
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.125, 14), matDark);
+      cyl.rotation.x = -Math.PI * 0.35;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.008, 8, 18), matAcc);
+      pivot.add(cyl, ring);
     }
-  } else if (propType === 'brim_bracer' || propType === 'tejo_tablet') {
-    const isTejo = propType === 'tejo_tablet';
-    const bodyCol = isTejo ? 0xf97316 : 0x0f172a;
-    const pad = new THREE.Mesh(
-      new THREE.BoxGeometry(isTejo ? 0.095 : 0.15, 0.014, isTejo ? 0.16 : 0.11),
-      new THREE.MeshStandardMaterial({ color: bodyCol, roughness: 0.35, metalness: 0.45 })
-    );
-    pad.rotation.x = isTejo ? 0.48 : -0.42;
-    const holo = new THREE.Mesh(
-      new THREE.PlaneGeometry(isTejo ? 0.078 : 0.12, isTejo ? 0.135 : 0.08),
-      new THREE.MeshBasicMaterial({ color: isTejo ? 0xfdba74 : color, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
-    );
-    holo.rotation.x = isTejo ? -Math.PI / 2 + 0.48 : -Math.PI / 2 - 0.42;
-    holo.position.y = 0.010;
-    pivot.add(pad, holo);
-    if (isTejo) grp.userData.noSpin = true;
+  } else if (propType === 'freddy_claw') {
+    handPose = 'splay';
+    for (let i = 0; i < 3; i++) {
+      const claw = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.10, 6), matSteel);
+      claw.position.set(-0.028 + i * 0.028, 0.01, -0.05);
+      claw.rotation.x = -Math.PI * 0.45;
+      pivot.add(claw);
+    }
+  } else if (propType === 'mario_fire') {
+    handPose = 'splay';
+    const matStem = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.45 });
+    const matPetalOuter = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 0.95, roughness: 0.25 });
+    const matPetalMid = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 1.05, roughness: 0.22 });
+    const matFlowerCore = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 1.25, roughness: 0.2 });
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, 0.075, 10), matStem);
+    stem.position.y = -0.024;
+    for (const sx of [-1, 1]) {
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.012, 0.022), matStem);
+      leaf.position.set(sx * 0.028, -0.036, 0);
+      leaf.rotation.z = sx * 0.48;
+      pivot.add(leaf);
+    }
+    const outerRing = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.028, 16), matPetalOuter);
+    outerRing.rotation.x = Math.PI / 2;
+    outerRing.position.y = 0.036;
+    outerRing.scale.set(1.18, 1, 0.92);
+    const midRing = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.032, 16), matPetalMid);
+    midRing.rotation.x = Math.PI / 2;
+    midRing.position.y = 0.036;
+    midRing.scale.set(1.15, 1, 0.90);
+    const coreDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.036, 14), matFlowerCore);
+    coreDisc.rotation.x = Math.PI / 2;
+    coreDisc.position.y = 0.036;
+    for (const ex of [-0.010, 0.010]) {
+      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.016, 0.040), matDark);
+      eye.position.set(ex, 0.038, 0);
+      pivot.add(eye);
+    }
+    const fireball = new THREE.Mesh(new THREE.SphereGeometry(0.024, 12, 10), matPetalMid);
+    fireball.position.set(0.055, 0.078, -0.035);
+    pivot.add(stem, outerRing, midRing, coreDisc, fireball);
+  } else if (propType === 'mario_shell') {
+    handPose = 'palm';
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.072, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.35 }));
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.012, 8, 18), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }));
+    rim.rotation.x = Math.PI / 2;
+    pivot.add(dome, rim);
+  } else if (propType === 'kirby_tomato' || propType === 'kirby_star') {
+    handPose = 'palm';
+    const isStar = propType === 'kirby_star';
+    const mesh = isStar
+      ? new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xeab308, emissiveIntensity: 0.7 }))
+      : new THREE.Mesh(new THREE.SphereGeometry(0.070, 16, 14), new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.3 }));
+    pivot.add(mesh);
   } else {
-    // Elemental Orb / Channeling Construct (Omen shadow orb, Sage ice orb, Astra star, Clove butterfly orb, etc.)
-    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 1), matAcc);
-    const ringA = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.008, 8, 22), matAcc);
-    const ringB = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.007, 8, 22), matPri);
-    ringA.rotation.x = Math.PI / 3;
-    ringB.rotation.y = Math.PI / 3;
-    pivot.add(core, ringA, ringB);
+    // Bespoke tactical energy emitter (never a bare generic sphere)
+    handPose = 'palm';
+    const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.044, 0.09, 6), matSec);
+    const emitterCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.046, 0), matAcc);
+    emitterCore.position.y = 0.04;
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.007, 6, 16), matPri);
+    collar.rotation.x = Math.PI / 2;
+    pivot.add(housing, emitterCore, collar);
   }
 
-  // Stylized gloved left/right channel cuff at bottom edge for first-person continuity
-  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), matDark);
-  palm.scale.set(1.0, 0.72, 1.35);
-  palm.position.set(0.02, -0.095, 0.06);
-  const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.010, 8, 16), matPri);
-  cuff.rotation.x = Math.PI / 2;
-  cuff.position.set(0.03, -0.115, 0.14);
-  pivot.add(palm, cuff);
+  // Agent-matched first-person holding hand (replaces old generic sphere + torus!)
+  const fpHand = createAgentAbilityHand(st, handPose);
+  pivot.add(fpHand);
 
-  Object.assign(grp.userData, { pivot, isAbilityProp: true });
+  Object.assign(grp.userData, { pivot, isAbilityProp: true, fpHand });
   return grp;
 }
 
@@ -1514,37 +2624,54 @@ function getMuzzleFlashTexture() {
 }
 
 // ==================== NEON OVERDRIVE LIGHTNING HANDS VIEWMODEL ====================
-export function createNeonUltHandsViewmodel() {
+export function createNeonUltHandsViewmodel(agentOrColors = null) {
+  const st = resolveAgentHandProfile(agentOrColors, 'neon');
+  const tex = getTacticalHandPBRTextures(st);
+
   const g = new THREE.Group();
-  const matSkin = new THREE.MeshStandardMaterial({ color: 0xd9a077, roughness: 0.55 });
-  const matGlove = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35, metalness: 0.35 });
+  const matSkin = new THREE.MeshStandardMaterial({ map: tex.skinMap, roughness: 0.54 });
+  const matSleeve = new THREE.MeshStandardMaterial({ map: tex.sleeveMap, bumpMap: tex.sleeveBump, bumpScale: 0.004, roughness: 0.56 });
+  const matWrap = new THREE.MeshStandardMaterial({ color: st.gloveHex || 0x0f172a, roughness: 0.42, metalness: 0.28 });
+  const matBand = new THREE.MeshStandardMaterial({ color: st.cuffHex || 0xfacc15, emissive: 0xeab308, emissiveIntensity: 0.45, roughness: 0.25 });
   const matElec = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
   const fingers = [];
-  // Right hand ONLY for Neon Overdrive continuous straight laser
-  {
-    const side = 1;
+
+  for (const side of [1, -1]) {
     const hWrap = new THREE.Group();
-    hWrap.position.set(0.20, -0.10, -0.38);
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.044, 0.28, 12), matGlove);
-    arm.rotation.x = Math.PI * 0.44;
-    arm.position.set(side * 0.04, -0.06, 0.14);
-    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.044, 14, 12), matSkin);
-    palm.scale.set(0.95, 0.7, 1.2);
-    hWrap.add(arm, palm);
+    hWrap.position.set(side * 0.21, side > 0 ? -0.10 : -0.14, -0.38);
+    const pWrist = new THREE.Vector3(side * 0.015, -0.015, 0.045);
+    const pElbow = new THREE.Vector3(side * 0.095, -0.125, 0.25);
+    const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.044, 1.0, 14), matSleeve);
+    orientArmLimb(forearm, pWrist, pElbow);
+    const bioBand = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.0065, 8, 16), matBand);
+    bioBand.position.copy(pWrist).lerp(pElbow, 0.12);
+    bioBand.lookAt(pElbow);
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.038, 14, 12), matWrap);
+    palm.scale.set(0.95, 0.68, 1.2);
+    hWrap.add(forearm, bioBand, palm);
+
     for (let f = -1.5; f <= 1.5; f += 1) {
-      const fin = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.010, 0.075, 8), matSkin);
-      fin.rotation.x = Math.PI * 0.48;
-      fin.position.set(f * 0.016, 0.006, -0.06);
+      const finger = buildJointedFinger(0.034, 0.026, 0.0082, matWrap, matSkin, -0.14, -0.18, 1);
+      finger.position.set(f * 0.016, 0.006, -0.025);
+      finger.rotation.set(-Math.PI * 0.46, f * 0.08, 0);
       const tipSpark = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 8), matElec);
-      tipSpark.position.set(f * 0.016, 0.008, -0.102);
-      hWrap.add(fin, tipSpark);
+      tipSpark.position.set(f * 0.016, 0.008, -0.098);
+      hWrap.add(finger, tipSpark);
       fingers.push(tipSpark);
     }
-    const arcRing = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.005, 6, 18), matElec);
+    // Crackling lightning arc between posed fingers
+    for (let a = -1; a <= 1; a++) {
+      const arc = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.004, 0.004), matElec);
+      arc.position.set(a * 0.018, 0.012, -0.096);
+      arc.rotation.z = a * 0.4;
+      hWrap.add(arc);
+    }
+    const arcRing = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.0045, 6, 18), matElec);
     arcRing.position.set(0, 0, -0.05);
     hWrap.add(arcRing);
     g.add(hWrap);
   }
+
   const flash = new THREE.Group();
   const flashOrb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.9 }));
   flash.add(flashOrb);
@@ -1571,7 +2698,7 @@ export function createNeonUltHandsViewmodel() {
 // ==================== VALORANT 6 GUNS + SPECIAL CROSSOVER RIGHT-HAND VIEWMODELS ====================
 export function createFirstPersonWeapon(gunId = 'spectre', agentOrColors = null, isFirstPerson = true) {
   const agent = agentOrColors && agentOrColors.id ? agentOrColors : null;
-  const agentColors = agent?.colors || agentOrColors || null;
+  const st = resolveAgentHandProfile(agentOrColors);
 
   // Non-gun crossover champions: RIGHT-HAND ONLY viewmodel (NO left hand!)
   if (isFirstPerson && agent?.noGun) {
@@ -1589,17 +2716,16 @@ export function createFirstPersonWeapon(gunId = 'spectre', agentOrColors = null,
     g.add(flash);
 
     if (mode === 'sword') {
-      // Steve Diamond Sword: hilt resting in Steve's right hand, tip pointing upward and tilted forward
       const armPivot = new THREE.Group();
       const sleeve = new THREE.Mesh(
         new THREE.BoxGeometry(0.095, 0.095, 0.28),
-        new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.65, metalness: 0.08 })
+        new THREE.MeshStandardMaterial({ color: st.sleevePrimaryHex || 0x06b6d4, roughness: 0.65, metalness: 0.08 })
       );
       sleeve.position.set(0.07, -0.09, 0.18);
       sleeve.rotation.set(0.38, -0.22, -0.12);
       const hand = new THREE.Mesh(
         new THREE.BoxGeometry(0.09, 0.09, 0.105),
-        new THREE.MeshStandardMaterial({ color: 0xd9a077, roughness: 0.62, metalness: 0.05 })
+        new THREE.MeshStandardMaterial({ color: st.skinHex || 0xc68642, roughness: 0.62, metalness: 0.05 })
       );
       hand.position.set(0.01, -0.01, 0.03);
       hand.rotation.set(0.28, -0.2, 0.06);
@@ -1607,7 +2733,6 @@ export function createFirstPersonWeapon(gunId = 'spectre', agentOrColors = null,
 
       const swordWrap = new THREE.Group();
       swordWrap.position.set(0.01, -0.01, 0.03);
-      // Tilt upright sword forward (-Z) and slightly inward toward view center
       swordWrap.rotation.set(-0.38, -0.25, 0.12);
       const fbBlade = new THREE.Mesh(
         new THREE.BoxGeometry(0.055, 0.56, 0.028),
@@ -1623,9 +2748,7 @@ export function createFirstPersonWeapon(gunId = 'spectre', agentOrColors = null,
           box.getSize(sz);
           const sc = 0.52 / Math.max(0.1, Math.max(sz.x, sz.y, sz.z));
           clone.scale.setScalar(sc);
-          // 1) Stand flat XZ sword up into XY plane (hilt at +X, tip at -X)
           clone.rotation.set(-Math.PI / 2, 0, 0);
-          // 2) Rotate around Z by -90deg so tip (-X) points UP (+Y) and hilt (+X) is at BOTTOM (-Y)
           const upright = new THREE.Group();
           upright.add(clone);
           upright.rotation.z = -Math.PI / 2;
@@ -1649,21 +2772,25 @@ export function createFirstPersonWeapon(gunId = 'spectre', agentOrColors = null,
       armPivot.add(swordWrap);
       g.add(armPivot);
     } else if (mode === 'claw') {
-      // Right-hand Freddy animatronic open palm + 4 curved claws clearly framed forward-upward!
       const clawWrap = new THREE.Group();
       const rArm = new THREE.Mesh(
         new THREE.CylinderGeometry(0.048, 0.056, 0.28, 14),
-        new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.58, metalness: 0.22 })
+        new THREE.MeshStandardMaterial({ color: st.sleevePrimaryHex || 0x78350f, roughness: 0.58, metalness: 0.22 })
       );
       rArm.rotation.x = Math.PI * 0.42;
       rArm.position.set(0.06, -0.09, 0.16);
+      const endoRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.050, 0.008, 8, 16),
+        new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.85, roughness: 0.25 })
+      );
+      endoRing.position.set(0.03, -0.05, 0.03);
       const rPalm = new THREE.Mesh(
         new THREE.BoxGeometry(0.105, 0.042, 0.115),
-        new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.52, metalness: 0.25 })
+        new THREE.MeshStandardMaterial({ color: st.skinHex || 0x92400e, roughness: 0.52, metalness: 0.25 })
       );
       rPalm.rotation.set(-0.45, -0.25, 0.35);
       rPalm.position.set(0.0, -0.02, -0.03);
-      clawWrap.add(rArm, rPalm);
+      clawWrap.add(rArm, endoRing, rPalm);
       const matClawSteel = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.88, roughness: 0.22 });
       for (let i = 0; i < 4; i++) {
         const finger = new THREE.Group();
@@ -1722,7 +2849,6 @@ export function createFirstPersonWeapon(gunId = 'spectre', agentOrColors = null,
           clone.scale.setScalar(sc);
           clone.position.set(-ctr.x * sc, -ctr.y * sc, -ctr.z * sc);
           wrap.add(clone);
-          // Flip Y +180deg so curved hook tips point outward/forward away from player
           wrap.rotation.set(-0.22, Math.PI + 0.18, 0);
           clawWrap.clear();
           clawWrap.add(wrap);
@@ -1732,24 +2858,24 @@ export function createFirstPersonWeapon(gunId = 'spectre', agentOrColors = null,
     } else if (mode === 'fist') {
       const sleeve = new THREE.Mesh(
         new THREE.CylinderGeometry(0.062, 0.072, 0.28, 16),
-        new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.48 })
+        new THREE.MeshStandardMaterial({ color: st.sleevePrimaryHex || 0xdc2626, roughness: 0.48 })
       );
       sleeve.rotation.x = Math.PI * 0.45;
       sleeve.position.set(0.04, -0.07, 0.14);
       const cuff = new THREE.Mesh(
         new THREE.TorusGeometry(0.065, 0.018, 10, 20),
-        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 })
+        new THREE.MeshStandardMaterial({ color: st.cuffHex || 0xf8fafc, roughness: 0.35 })
       );
       cuff.position.set(0.02, -0.04, 0.01);
       const fist = new THREE.Mesh(
         new THREE.SphereGeometry(0.088, 20, 18),
-        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.32, metalness: 0.05 })
+        new THREE.MeshStandardMaterial({ color: st.gloveHex || 0xf8fafc, roughness: 0.32, metalness: 0.05 })
       );
       fist.scale.set(1.05, 0.95, 1.15);
       fist.position.set(0.01, -0.02, -0.09);
       const thumb = new THREE.Mesh(
         new THREE.SphereGeometry(0.044, 12, 10),
-        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.34 })
+        new THREE.MeshStandardMaterial({ color: st.gloveHex || 0xf8fafc, roughness: 0.34 })
       );
       thumb.position.set(-0.065, 0.015, -0.08);
       g.add(sleeve, cuff, fist, thumb);
@@ -1757,8 +2883,8 @@ export function createFirstPersonWeapon(gunId = 'spectre', agentOrColors = null,
       const pinkOrbHand = new THREE.Mesh(
         new THREE.SphereGeometry(0.118, 28, 22),
         new THREE.MeshStandardMaterial({
-          color: 0xffb3c8,
-          emissive: 0xf472b6,
+          color: st.skinHex || 0xffb3c8,
+          emissive: st.sleevePrimaryHex || 0xf472b6,
           emissiveIntensity: 0.18,
           roughness: 0.14,
           metalness: 0.06,
@@ -1831,7 +2957,7 @@ export function createFirstPersonWeapon(gunId = 'spectre', agentOrColors = null,
     .catch(() => {});
 
   if (isFirstPerson) {
-    const { handsGroup, rHandGroup, lHandGroup } = createDetailedFPHands(prof, agentColors);
+    const { handsGroup, rHandGroup, lHandGroup } = createDetailedFPHands(prof, agentOrColors || st);
     g.add(handsGroup);
 
     // Compact tactical muzzle spark (silenced guns get ultra-subtle faint gas flicker, NO yellow sun!
@@ -2300,6 +3426,10 @@ export function createChampionMesh(agent, team = 'blue', opts = {}) {
     walkPhase: 0,
     throwPhase: 0,
     meleePhase: 0,
+    castTimer: 0,
+    castDur: 0.4,
+    castKind: null,
+    lastCastStamp: -99,
     hitFlashTimer: 0,
     lastHitStamp: -99,
     idlePhase: Math.random() * Math.PI * 2,
@@ -2566,13 +3696,26 @@ export function animateChampionMesh(mesh, dt, state) {
   else u.meleePhase = Math.max(0, u.meleePhase - dt * 7.0);
   const meleeArc = Math.sin(u.meleePhase * Math.PI);
 
+  if (state.castAnim && state.castAnim.stamp !== undefined && state.castAnim.stamp !== u.lastCastStamp) {
+    u.lastCastStamp = state.castAnim.stamp;
+    u.castKind = state.castAnim.kind || 'arm_raise_cast';
+    u.castDur = Math.max(0.15, state.castAnim.dur || 0.42);
+    u.castTimer = u.castDur;
+  }
+  if (u.castTimer > 0) {
+    u.castTimer = Math.max(0, u.castTimer - dt);
+  }
+  const castFrac = u.castTimer > 0 && u.castDur > 0 ? Math.max(0, Math.min(1, 1 - u.castTimer / u.castDur)) : 0;
+  const castEnv = u.castTimer > 0 ? Math.sin(castFrac * Math.PI) : 0;
+  const activeCast = u.castTimer > 0 ? u.castKind : null;
+
   const isReload = !!state.reloading;
   const isShooting = !!state.shooting;
   const recoil = isShooting ? Math.sin(u.idlePhase * 16) * 0.06 + 0.06 : 0;
 
   // Position 3rd-person tactical weapon anchor cleanly in front of chest, aligned horizontally forward!
   if (u.weaponAnchor) {
-    u.weaponAnchor.visible = u.showWeapon && state.alive;
+    u.weaponAnchor.visible = u.showWeapon && state.alive && !activeCast;
     if (u.weaponAnchor.visible) {
       const bobY = state.moving ? Math.abs(Math.sin(u.walkPhase)) * 0.045 : Math.sin(u.idlePhase) * 0.015;
       const swayX = state.moving ? Math.cos(u.walkPhase) * 0.025 : 0;
@@ -2614,8 +3757,55 @@ export function animateChampionMesh(mesh, dt, state) {
       return;
     }
 
-    // Two-handed tactical weapon holding arm pose (keeps arms naturally cradling the chest weaponAnchor!)
+    // Two-handed tactical weapon holding arm pose OR 3rd-person ability cast poses
     const applyWeaponArms = (runSwingL = 0, runSwingR = 0) => {
+      if (activeCast) {
+        const pulse = Math.sin(u.idlePhase * 2.5) * 0.06;
+        if (activeCast === 'channel_two_hand') {
+          u.body.position.y += castEnv * 0.15 + pulse * 0.4;
+          applyCharPose(b.spine1, -0.12 * castEnv, 0, 0);
+          applyCharPose(b.spine2, -0.06 * castEnv, pulse * 0.5, 0);
+          applyCharPose(b.head, -0.12 * castEnv, 0, 0);
+          applyCharPose(b.lShoulder, -1.05 * castEnv, -0.35 * castEnv, 0.35 * castEnv + tShOff);
+          applyCharPose(b.rShoulder, -1.05 * castEnv, 0.35 * castEnv, -0.35 * castEnv - tShOff);
+        } else if (activeCast === 'slam_ground') {
+          const slamPitch = castFrac < 0.35
+            ? -(castFrac / 0.35) * 0.85
+            : -0.85 + ((castFrac - 0.35) / 0.65) * 1.45;
+          applyCharPose(b.spine1, Math.max(-0.2, slamPitch * 0.45), 0, 0);
+          applyCharPose(b.lShoulder, -0.85 + slamPitch * 0.55, -0.22, 0.16 + tShOff);
+          applyCharPose(b.rShoulder, -0.85 + slamPitch * 0.55, 0.22, -0.16 - tShOff);
+        } else if (activeCast === 'bow_draw') {
+          applyCharPose(b.spine2, 0.04, -0.45 * castEnv, 0);
+          applyCharPose(b.head, 0, 0.36 * castEnv, 0);
+          applyCharPose(b.lShoulder, -1.15 * castEnv, -0.15 * castEnv, 0.08 + tShOff);
+          applyCharPose(b.rShoulder, -0.95 * castEnv, 0.95 * castEnv, -0.35 - tShOff);
+        } else if (activeCast === 'bracer_tap') {
+          applyCharPose(b.spine2, 0.08 * castEnv, 0.15 * castEnv, 0);
+          applyCharPose(b.lShoulder, -0.88 * castEnv, -0.75 * castEnv, 0.25 + tShOff);
+          applyCharPose(b.rShoulder, -0.95 * castEnv, 0.45 * castEnv, -0.22 - tShOff);
+        } else if (activeCast === 'mask_don') {
+          applyCharPose(b.head, 0.14 * castEnv, 0, 0);
+          applyCharPose(b.lShoulder, -1.18 * castEnv, -0.42 * castEnv, 0.28 + tShOff);
+          applyCharPose(b.rShoulder, -1.18 * castEnv, 0.42 * castEnv, -0.28 - tShOff);
+        } else if (activeCast === 'sprint_lean') {
+          const pump = Math.sin(u.idlePhase * 6.5) * 0.55;
+          applyCharPose(b.spine1, 0.34 * castEnv, 0, 0);
+          applyCharPose(b.lShoulder, -0.45 + pump, -0.12, 0.15 + tShOff);
+          applyCharPose(b.rShoulder, -0.45 - pump, 0.12, -0.15 - tShOff);
+        } else {
+          // 'arm_raise_cast'
+          applyCharPose(b.spine2, 0.05 * castEnv, 0.24 * castEnv, 0);
+          applyCharPose(b.rShoulder, -1.12 * castEnv, 0.18 * castEnv, -0.12 - tShOff);
+          applyCharPose(b.lShoulder, -0.72 * castEnv, -0.32 * castEnv, 0.16 + tShOff);
+        }
+        resetCharPose(b.rElbow);
+        resetCharPose(b.lElbow);
+        resetCharPose(b.lClav);
+        resetCharPose(b.rClav);
+        return;
+      }
+
       if (!u.showWeapon) {
         if (tShOff > 0) {
           applyCharPose(b.rShoulder, runSwingR * 0.24, 0, -tShOff);
@@ -2733,7 +3923,20 @@ export function animateChampionMesh(mesh, dt, state) {
       if (p.LegL) p.LegL.node.rotation.x = p.LegL.restRotX + lSwing * 0.62;
       if (p.LegR) p.LegR.node.rotation.x = p.LegR.restRotX + rSwing * 0.62;
 
-      if (u.showWeapon) {
+      if (activeCast) {
+        if (activeCast === 'channel_two_hand') {
+          u.body.position.y += castEnv * 0.16;
+          if (p.ArmL) p.ArmL.node.rotation.x = p.ArmL.restRotX - 1.35 * castEnv;
+          if (p.ArmR) p.ArmR.node.rotation.x = p.ArmR.restRotX - 1.35 * castEnv;
+        } else if (activeCast === 'slam_ground') {
+          const slam = castFrac < 0.35 ? -(castFrac / 0.35) * 1.1 : 0.85;
+          if (p.ArmL) p.ArmL.node.rotation.x = p.ArmL.restRotX - 0.9 + slam;
+          if (p.ArmR) p.ArmR.node.rotation.x = p.ArmR.restRotX - 0.9 + slam;
+        } else {
+          if (p.ArmR) p.ArmR.node.rotation.x = p.ArmR.restRotX - 1.42 * castEnv;
+          if (p.ArmL) p.ArmL.node.rotation.x = p.ArmL.restRotX - 0.75 * castEnv;
+        }
+      } else if (u.showWeapon) {
         if (p.ArmR) {
           p.ArmR.node.rotation.x = p.ArmR.restRotX - 1.18 - recoil * 0.6;
           p.ArmR.node.rotation.y = p.ArmR.restRotY + 0.16;
@@ -2745,7 +3948,6 @@ export function animateChampionMesh(mesh, dt, state) {
           p.ArmL.node.rotation.z = p.ArmL.restRotZ;
         }
       } else {
-        // Unique interactive crossover attack animations: Steve sword cleave, Freddy claw swipe, Mario punch, Kirby orb burst!
         const atkSwing = meleeArc * 1.45 + (isShooting ? 0.65 : 0);
         if (p.ArmR) {
           p.ArmR.node.rotation.x = p.ArmR.restRotX + rSwing * 0.52 - atkSwing;
@@ -2767,6 +3969,9 @@ export function animateChampionMesh(mesh, dt, state) {
     u.rightLeg.rotation.x = -0.25;
     u.leftArm.rotation.x = -1.1;
     u.rightArm.rotation.x = -1.35;
+  } else if (activeCast) {
+    u.rightArm.rotation.x = -1.45 * castEnv;
+    u.leftArm.rotation.x = activeCast === 'channel_two_hand' ? -1.45 * castEnv : -0.65 * castEnv;
   } else if (state.moving) {
     u.walkPhase += dt * 11;
     const swing = Math.sin(u.walkPhase) * 0.55;

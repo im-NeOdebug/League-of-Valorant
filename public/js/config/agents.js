@@ -22,13 +22,14 @@ export const AGENT_MAP = Object.fromEntries(AGENTS.map((a) => [a.id, a]));
 
 const portraitCache = new Map();
 
-// Official HD Valorant Agent portraits cropped from user's sprite sheet
+// Official HD Valorant Agent portraits cropped from user's sprite sheet & GLB studio renders
 const OFFICIAL_AVATAR_IDS = new Set([
   'viper', 'sova', 'skye', 'sage', 'reyna',
   'raze', 'phoenix', 'omen', 'neon', 'killjoy',
   'kayo', 'jett', 'iso', 'harbor', 'gekko',
   'fade', 'deadlock', 'chamber', 'brimstone',
   'breach', 'astra', 'yoru',
+  'veto', 'clove', 'miks', 'tejo', 'waylay',
 ]);
 
 function hexStr(num) {
