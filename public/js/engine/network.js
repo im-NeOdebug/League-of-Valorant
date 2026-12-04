@@ -7,6 +7,7 @@ export class NetworkClient {
     this.handlers = new Map();
     this._pingTimer = null;
     this._reconnectTimer = null;
+    this._pendingQueue = [];
   }
 
   get roomId() {
@@ -40,6 +41,9 @@ export class NetworkClient {
 
     ws.onopen = () => {
       this.emit('connected', true);
+      while (this._pendingQueue.length > 0 && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify(this._pendingQueue.shift()));
+      }
       if (this._pingTimer) clearInterval(this._pingTimer);
       this._pingTimer = setInterval(() => {
         this.send({ type: 'ping', t: performance.now() });
@@ -78,6 +82,10 @@ export class NetworkClient {
   send(obj) {
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify(obj));
+      return true;
+    }
+    if (this.ws && this.ws.readyState === WebSocket.CONNECTING && obj?.type !== 'ping') {
+      if (this._pendingQueue.length < 16) this._pendingQueue.push(obj);
       return true;
     }
     return false;

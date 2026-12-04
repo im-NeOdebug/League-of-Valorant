@@ -32,12 +32,22 @@ function clearStaleDefaultNames() {
       const val = (localStorage.getItem(k) || '').trim();
       if (STALE_DEFAULT_NAMES.has(val.toLowerCase())) {
         keysToRemove.push(k);
-      } else if (k === 'lov_rift_settings_v1' && val.startsWith('{')) {
+      } else if (val.startsWith('{')) {
         try {
           const parsed = JSON.parse(val);
-          if (parsed && typeof parsed === 'object' && 'playerName' in parsed) {
-            delete parsed.playerName;
-            localStorage.setItem(k, JSON.stringify(parsed));
+          if (parsed && typeof parsed === 'object') {
+            let changed = false;
+            if ('playerName' in parsed) {
+              delete parsed.playerName;
+              changed = true;
+            }
+            for (const pk of Object.keys(parsed)) {
+              if (typeof parsed[pk] === 'string' && STALE_DEFAULT_NAMES.has(parsed[pk].trim().toLowerCase())) {
+                delete parsed[pk];
+                changed = true;
+              }
+            }
+            if (changed) localStorage.setItem(k, JSON.stringify(parsed));
           }
         } catch {}
       }
@@ -435,6 +445,11 @@ document.querySelectorAll('.modal-close').forEach((btn) => {
 const urlParams = new URLSearchParams(location.search);
 const inviteCode = urlParams.get('room');
 if (inviteCode) {
-  document.getElementById('home-room-code').value = inviteCode.toUpperCase();
-  showToast(`Đã nhận mã phòng ${inviteCode.toUpperCase()} — Nhấn VÀO PHÒNG để chơi!`);
+  const code = inviteCode.trim().toUpperCase();
+  document.getElementById('home-room-code').value = code;
+  if (getValidHomeName()) {
+    showToast(`Đã nhận mã phòng ${code} — Nhấn VÀO PHÒNG để chơi!`);
+  } else {
+    showToast(`Đã nhận mã phòng ${code} — Vui lòng đặt tên trước khi VÀO PHÒNG!`);
+  }
 }

@@ -43,9 +43,14 @@ export class LobbyUI {
 
   _requireName() {
     if (this._hasValidName()) return true;
-    this.onToast('Vui lòng nhập tên người chơi trước!');
+    this.onToast('Vui lòng đặt tên trước khi thực hiện bất kỳ thao tác nào!');
     const inp = document.getElementById('lobby-name-input');
-    inp?.focus();
+    if (inp) {
+      inp.classList.remove('input-shake');
+      void inp.offsetWidth;
+      inp.classList.add('input-shake');
+      inp.focus();
+    }
     return false;
   }
 
@@ -58,6 +63,10 @@ export class LobbyUI {
       'btn-room-copy',
       'btn-room-switch',
       'btn-room-ready',
+      'btn-room-leave',
+      'lobby-room-input',
+      'roster-search',
+      'roster-class-filter',
       'btn-lobby-howto',
       'btn-lobby-settings',
     ];
@@ -65,6 +74,7 @@ export class LobbyUI {
       const el = document.getElementById(id);
       if (el) el.disabled = !hasName;
     }
+    document.getElementById('screen-lobby')?.classList.toggle('name-locked', !hasName);
   }
 
   _bindEvents() {
@@ -73,7 +83,7 @@ export class LobbyUI {
       const val = (lobbyNameEl?.value || '').trim();
       this.playerName = val;
       const homeEl = document.getElementById('home-player-name');
-      if (homeEl && homeEl.value.trim() !== val) {
+      if (homeEl && homeEl.value !== val) {
         homeEl.value = val;
         homeEl.dispatchEvent(new Event('input', { bubbles: true }));
       }
@@ -90,6 +100,13 @@ export class LobbyUI {
     };
     lobbyNameEl?.addEventListener('input', () => syncNameFromInput(false));
     lobbyNameEl?.addEventListener('change', () => syncNameFromInput(true));
+    document.getElementById('screen-lobby')?.addEventListener('click', (e) => {
+      if (this._hasValidName()) return;
+      const target = e.target;
+      if (!target || target === lobbyNameEl) return;
+      if (target.closest?.('#btn-lobby-back')) return;
+      this._requireName();
+    });
 
     document.getElementById('btn-room-create')?.addEventListener('click', () => {
       if (!this._requireName()) return;
@@ -136,6 +153,7 @@ export class LobbyUI {
     });
 
     document.getElementById('btn-room-leave')?.addEventListener('click', () => {
+      if (!this._requireName()) return;
       if (this.network.roomId) this.network.send({ type: 'leave_room' });
     });
 
@@ -478,6 +496,8 @@ export class LobbyUI {
         this.onToast('Chỉ Chủ phòng mới có thể nhấn Bắt đầu trận!');
         return;
       }
+      this.network.send({ type: 'set_name', name: this.playerName });
+      this.network.send({ type: 'select_agent', name: this.playerName });
       this.network.send({ type: 'start_match' });
       return;
     }
