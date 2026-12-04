@@ -24,6 +24,7 @@ export class HudUI {
     document.getElementById('hit-target-hp')?.classList.add('hidden');
     this._lastMinimapDraw = 0;
     this._miniAvatarImgs = new Map();
+    this._expandedMapPingType = 'default';
     this._bindDomEvents();
   }
 
@@ -75,34 +76,78 @@ export class HudUI {
       }
     });
 
-    // Click on minimap to ping location directly (True North-up: -Z=Top, +Z=Bottom!)
-    const minimapEl = document.getElementById('minimap-canvas');
-    minimapEl?.addEventListener('click', (e) => {
-      const g = this.game;
-      if (!g?.localPlayer) return;
-      const rect = e.currentTarget.getBoundingClientRect();
-      const nx = (e.clientX - rect.left) / rect.width;
-      const ny = (e.clientY - rect.top) / rect.height;
-      const wx = nx * (MAP_HALF * 2) - MAP_HALF;
-      const wz = ny * (MAP_HALF * 2) - MAP_HALF;
-      const pingType = e.altKey ? 'missing' : e.ctrlKey ? 'omw' : e.shiftKey ? 'assist' : 'default';
-      g.triggerPingAt(g.localPlayer, wx, wz, pingType);
+    // Click on minimap or expanded center map to ping location directly (True North-up: -Z=Top, +Z=Bottom!)
+    const bindMapCanvasPing = (canvasEl, useSelectedMode = false) => {
+      canvasEl?.addEventListener('click', (e) => {
+        const g = this.game;
+        if (!g?.localPlayer) return;
+        const rect = e.currentTarget.getBoundingClientRect();
+        const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        const ny = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+        const wx = nx * (MAP_HALF * 2) - MAP_HALF;
+        const wz = ny * (MAP_HALF * 2) - MAP_HALF;
+        const fallbackType = useSelectedMode ? (this._expandedMapPingType || 'default') : 'default';
+        const pingType = e.altKey ? 'missing' : e.ctrlKey ? 'omw' : e.shiftKey ? 'assist' : fallbackType;
+        g.triggerPingAt(g.localPlayer, wx, wz, pingType);
+        if (useSelectedMode) this._renderMinimap();
+      });
+      canvasEl?.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        const g = this.game;
+        if (!g?.localPlayer) return;
+        const rect = e.currentTarget.getBoundingClientRect();
+        const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        const ny = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+        const wx = nx * (MAP_HALF * 2) - MAP_HALF;
+        const wz = ny * (MAP_HALF * 2) - MAP_HALF;
+        g.triggerPingAt(g.localPlayer, wx, wz, 'danger');
+        if (useSelectedMode) this._renderMinimap();
+      });
+    };
+    bindMapCanvasPing(document.getElementById('minimap-canvas'), false);
+    bindMapCanvasPing(document.getElementById('expanded-minimap-canvas'), true);
+
+    document.getElementById('btn-close-expanded-map')?.addEventListener('click', () => this.closeExpandedMap());
+    document.getElementById('expanded-map-overlay')?.addEventListener('click', (e) => {
+      if (e.target?.id === 'expanded-map-overlay') this.closeExpandedMap();
     });
-    minimapEl?.addEventListener('contextmenu', (e) => {
-      e.preventDefault();
-      const g = this.game;
-      if (!g?.localPlayer) return;
-      const rect = e.currentTarget.getBoundingClientRect();
-      const nx = (e.clientX - rect.left) / rect.width;
-      const ny = (e.clientY - rect.top) / rect.height;
-      const wx = nx * (MAP_HALF * 2) - MAP_HALF;
-      const wz = ny * (MAP_HALF * 2) - MAP_HALF;
-      g.triggerPingAt(g.localPlayer, wx, wz, 'danger');
+    document.querySelectorAll('#expanded-map-ping-bar .expanded-ping-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this._expandedMapPingType = btn.dataset.ping || 'default';
+        document.querySelectorAll('#expanded-map-ping-bar .expanded-ping-btn').forEach((b) => {
+          b.classList.toggle('active', b === btn);
+        });
+      });
     });
+  }
+
+  isExpandedMapOpen() {
+    const ov = document.getElementById('expanded-map-overlay');
+    return !!ov && !ov.classList.contains('hidden');
+  }
+
+  openExpandedMap() {
+    const ov = document.getElementById('expanded-map-overlay');
+    if (!ov) return;
+    ov.classList.remove('hidden');
+    document.getElementById('pointer-lock-banner')?.classList.add('hidden');
+    const expCanvas = document.getElementById('expanded-minimap-canvas');
+    if (expCanvas) this._drawMapToCanvas(expCanvas);
+  }
+
+  closeExpandedMap() {
+    const ov = document.getElementById('expanded-map-overlay');
+    if (!ov) return;
+    ov.classList.add('hidden');
+    const g = this.game;
+    if (g?.running && document.pointerLockElement !== g.canvas && !g.shop?.isOpen?.() && !this.isChatOpen()) {
+      document.getElementById('pointer-lock-banner')?.classList.remove('hidden');
+    }
   }
 
   init(game) {
     this.game = game;
+    this.closeExpandedMap();
     this.worldBars.clear();
     this._lastItemsSig = '';
     this._lastTrinket = '';
@@ -147,6 +192,7 @@ export class HudUI {
       slot.id = `hud-ab-${key}`;
       slot.innerHTML = `
         <button class="ab-lvl-btn hidden" data-lvl="${key}">+</button>
+        <div class="ab-duration-ring" id="ab-dur-${key}"></div>
         <span class="ab-icon">${ab.icon}</span>
         <span class="ab-mana" id="ab-mana-${key}"></span>
         <span class="ab-charges-badge hidden" id="ab-charges-${key}"></span>
@@ -473,9 +519,13 @@ export class HudUI {
       const isChamberQSlot = key === 'Q' && !!p.chamberQActive;
       const isSovaUltSlot = key === 'X' && !!p.sovaUlt?.active;
       const isNeonSprint = p.agent?.id === 'neon' && ((key === 'E' && !!p.neonSprintActive) || (key === 'X' && (p.neonUltUntil || 0) > now));
+      const isFreddyQ = p.agent?.id === 'freddy' && key === 'Q' && (p.freddyQUntil || 0) > now;
+      const isFreddyX = p.agent?.id === 'freddy' && key === 'X' && (p.freddyXUntil || 0) > now;
+      const isLockedActive = isFreddyQ || isFreddyX;
       const isEquipped = p.equippedAbility?.slotKey === key && !isSovaUltSlot;
-      const isRecast = isChamberUltSlot || isJettUltSlot || isChamberQSlot || isSovaUltSlot || isNeonSprint || g.abilities.hasActiveAnchor(p.id, key);
+      const isRecast = isChamberUltSlot || isJettUltSlot || isChamberQSlot || isSovaUltSlot || isNeonSprint || isLockedActive || g.abilities.hasActiveAnchor(p.id, key);
       slot.classList.toggle('recast-active', isRecast);
+      slot.classList.toggle('locked-active', isLockedActive);
       slot.classList.toggle('equipped', isEquipped);
       const manaCost = rank > 0 ? ab.mana[rank - 1] : ab.mana[0];
       slot.classList.toggle('no-mana', rank > 0 && p.mp < manaCost && !isRecast);
@@ -487,11 +537,35 @@ export class HudUI {
             ? `${p.abilityCharges?.Q?.cur ?? 0}/8`
             : isSovaUltSlot
               ? `${p.sovaUlt.shots}v`
-              : isEquipped
-                ? 'CHUỘT'
-                : isRecast
-                  ? 'ĐANG'
-                  : (manaCost > 0 ? manaCost : '');
+              : isLockedActive
+                ? 'KHÓA'
+                : isEquipped
+                  ? 'CHUỘT'
+                  : isRecast
+                    ? 'ĐANG'
+                    : (manaCost > 0 ? manaCost : '');
+
+      const durRing = document.getElementById(`ab-dur-${key}`);
+      if (durRing) {
+        const eff = p.activeAbilityEffects?.[key];
+        const hasFiniteDur = eff && eff.dur > 0 && eff.until > now;
+        const hasIndefiniteActive =
+          (key === 'Q' && isChamberQSlot) ||
+          (key === 'X' && (isChamberUltSlot || isJettUltSlot || (p.agent?.id === 'raze' && !!p.razeUlt?.active))) ||
+          (key === 'E' && isNeonSprint) ||
+          (p.agent?.id === 'steve' && ((key === 'C' && !!p.steveRodActive) || (key === 'E' && !!p.steveAppleActive)));
+        if (hasFiniteDur) {
+          const elapsed01 = Math.max(0, Math.min(1, (now - eff.start) / eff.dur));
+          const elapsedDeg = Math.round(elapsed01 * 360);
+          durRing.classList.add('active');
+          durRing.style.setProperty('--dur-elapsed-deg', `${elapsedDeg}deg`);
+        } else if (hasIndefiniteActive) {
+          durRing.classList.add('active');
+          durRing.style.setProperty('--dur-elapsed-deg', '0deg');
+        } else {
+          durRing.classList.remove('active');
+        }
+      }
 
       const pips = document.getElementById(`ab-pips-${key}`);
       if (pips.childElementCount !== ab.maxRank) {
@@ -752,12 +826,21 @@ export class HudUI {
   }
 
   _renderMinimap() {
+    const miniCanvas = document.getElementById('minimap-canvas');
+    if (miniCanvas) this._drawMapToCanvas(miniCanvas);
+    if (this.isExpandedMapOpen()) {
+      const expCanvas = document.getElementById('expanded-minimap-canvas');
+      if (expCanvas) this._drawMapToCanvas(expCanvas);
+    }
+  }
+
+  _drawMapToCanvas(canvas) {
     const g = this.game;
     const p = g.localPlayer;
-    const canvas = document.getElementById('minimap-canvas');
-    if (!canvas || !g.minimapBase) return;
+    if (!canvas || !g?.minimapBase || !p) return;
     const ctx = canvas.getContext('2d');
     const W = canvas.width;
+    const sc = W / 210;
     ctx.clearRect(0, 0, W, W);
     ctx.drawImage(g.minimapBase, 0, 0, W, W);
 
@@ -770,7 +853,7 @@ export class HudUI {
     ctx.fillStyle = 'rgba(34,197,94,0.35)';
     for (const b of BRUSH_ZONES) {
       const pt = toMini(b.x, b.z);
-      ctx.fillRect(pt.x - 2, pt.y - 2, 4, 4);
+      ctx.fillRect(pt.x - 2 * sc, pt.y - 2 * sc, 4 * sc, 4 * sc);
     }
 
     for (const c of g.entities.camps) {
@@ -778,7 +861,7 @@ export class HudUI {
       const pt = toMini(c.pos.x, c.pos.z);
       ctx.fillStyle = c.type === 'baron' ? '#a855f7' : c.type === 'drake' ? '#f59e0b' : '#eab308';
       ctx.beginPath();
-      ctx.arc(pt.x, pt.y, c.type === 'drake' || c.type === 'baron' ? 4 : 2.3, 0, Math.PI * 2);
+      ctx.arc(pt.x, pt.y, (c.type === 'drake' || c.type === 'baron' ? 4 : 2.3) * sc, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -786,14 +869,14 @@ export class HudUI {
       if (!t.alive) continue;
       const pt = toMini(t.pos.x, t.pos.z);
       ctx.fillStyle = t.team === 'blue' ? '#38bdf8' : '#f43f5e';
-      ctx.fillRect(pt.x - 2.5, pt.y - 2.5, 5, 5);
+      ctx.fillRect(pt.x - 2.5 * sc, pt.y - 2.5 * sc, 5 * sc, 5 * sc);
     }
     for (const n of g.entities.nexuses) {
       if (!n.alive) continue;
       const pt = toMini(n.pos.x, n.pos.z);
       ctx.fillStyle = n.team === 'blue' ? '#0ac8b9' : '#e84057';
       ctx.beginPath();
-      ctx.arc(pt.x, pt.y, 5, 0, Math.PI * 2);
+      ctx.arc(pt.x, pt.y, 5 * sc, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -801,7 +884,7 @@ export class HudUI {
       if (!m.alive) continue;
       const pt = toMini(m.pos.x, m.pos.z);
       ctx.fillStyle = m.team === 'blue' ? '#7dd3fc' : '#fda4af';
-      ctx.fillRect(pt.x - 1, pt.y - 1, 2, 2);
+      ctx.fillRect(pt.x - 1 * sc, pt.y - 1 * sc, 2 * sc, 2 * sc);
     }
 
     // Player Camera Vision Cone (true North-up: turning mouse RIGHT rotates cone CLOCKWISE!)
@@ -813,7 +896,7 @@ export class HudUI {
       ctx.fillStyle = 'rgba(250, 204, 21, 0.24)';
       ctx.beginPath();
       ctx.moveTo(ppt.x, ppt.y);
-      ctx.arc(ppt.x, ppt.y, 18, ang - 0.55, ang + 0.55);
+      ctx.arc(ppt.x, ppt.y, 18 * sc, ang - 0.55, ang + 0.55);
       ctx.closePath();
       ctx.fill();
     }
@@ -822,9 +905,9 @@ export class HudUI {
     const pingColors = { danger: '#ef4444', missing: '#facc15', omw: '#22c55e', assist: '#38bdf8', default: '#0ac8b9' };
     for (const pg of g.activePings || []) {
       const pt = toMini(pg.x, pg.z);
-      const r = 4 + ((g.time * 18) % 10);
+      const r = (4 + ((g.time * 18) % 10)) * sc;
       ctx.strokeStyle = pingColors[pg.pingType] || '#0ac8b9';
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = Math.max(1.8, 1.8 * sc);
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
       ctx.stroke();
@@ -833,7 +916,7 @@ export class HudUI {
     for (const c of g.champions) {
       if (!c.alive || !g.isUnitVisibleToTeam(c, p.team)) continue;
       const pt = toMini(c.pos.x, c.pos.z);
-      const rad = c.isLocalPlayer ? 8.5 : 6.8;
+      const rad = (c.isLocalPlayer ? 8.5 : 6.8) * Math.min(1.85, sc);
       const ringCol = c.isLocalPlayer ? '#facc15' : c.team === 'blue' ? '#0ac8b9' : '#e84057';
       const avtImg = this._getMiniAvatarImg(c.agent);
       if (avtImg) {
@@ -844,14 +927,14 @@ export class HudUI {
         ctx.drawImage(avtImg, pt.x - rad, pt.y - rad, rad * 2, rad * 2);
         ctx.restore();
         ctx.strokeStyle = ringCol;
-        ctx.lineWidth = c.isLocalPlayer ? 2.0 : 1.5;
+        ctx.lineWidth = (c.isLocalPlayer ? 2.0 : 1.5) * Math.min(1.6, sc);
         ctx.beginPath();
         ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2);
         ctx.stroke();
       } else {
         ctx.fillStyle = ringCol;
         ctx.beginPath();
-        ctx.arc(pt.x, pt.y, c.isLocalPlayer ? 5 : 4, 0, Math.PI * 2);
+        ctx.arc(pt.x, pt.y, (c.isLocalPlayer ? 5 : 4) * Math.min(1.8, sc), 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = '#000';
         ctx.lineWidth = 1;

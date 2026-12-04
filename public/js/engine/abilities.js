@@ -33,6 +33,17 @@ export class AbilitySystem {
     this.isoDuel = null;
   }
 
+  setAbilityActiveDuration(unit, slotKey, dur, start = this.game.time) {
+    if (!unit || !slotKey || !(dur > 0)) return;
+    if (!unit.activeAbilityEffects) unit.activeAbilityEffects = {};
+    unit.activeAbilityEffects[slotKey] = { start, until: start + dur, dur };
+  }
+
+  clearAbilityActiveDuration(unit, slotKey) {
+    if (!unit?.activeAbilityEffects || !slotKey) return;
+    delete unit.activeAbilityEffects[slotKey];
+  }
+
   getMaxCharges(ab) {
     if (!ab) return 1;
     if (ab.kind === 'smoke' || ab.kind === 'multi_smoke' || ab.kind === 'flash') return 2;
@@ -611,9 +622,16 @@ export class AbilitySystem {
     if (unit.sovaUlt?.active) {
       return false;
     }
+    if (ab.kind === 'freddy_q_buff' && (unit.freddyQUntil || 0) > now) {
+      return false;
+    }
+    if (ab.kind === 'freddy_ult' && (unit.freddyXUntil || 0) > now) {
+      return false;
+    }
 
     const existingAnchor = this.anchors.get(`${unit.id}_${slotKey}`);
     if ((ab.kind === 'anchor_tp' || ab.kind === 'recall_beacon') && existingAnchor && existingAnchor.until > now) {
+      this.clearAbilityActiveDuration(unit, slotKey);
       const tx = existingAnchor.x;
       const tz = existingAnchor.z;
       const shield = existingAnchor.shield || 0;
@@ -686,6 +704,7 @@ export class AbilitySystem {
           unit.skillStealthUntil = 0;
           unit.invulnUntil = 0;
           unit.immuneCCUntil = 0;
+          this.clearAbilityActiveDuration(unit, slotKey);
           const baseCd = ab.cd[Math.min(ab.cd.length - 1, effRank - 1)] || 80;
           unit.cooldowns[slotKey] = this.game.time + calcCooldown(baseCd, unit);
           recalcStats(unit);
@@ -720,6 +739,7 @@ export class AbilitySystem {
             if (pending) {
               this._disposeObject(pending.beaconMesh);
               this.tejoStrikes.delete(unit.id);
+              this.clearAbilityActiveDuration(unit, slotKey);
             }
           }
           soundEngine.playAbilityEquip(this._audioCtx(unit, slotKey, ab));
@@ -752,6 +772,7 @@ export class AbilitySystem {
           until: now + 8.0,
           beaconMesh,
         });
+        this.setAbilityActiveDuration(unit, slotKey, 8.0, now);
         if (unit.isLocalPlayer) {
           soundEngine.playAbilityEquip(this._audioCtx(unit, slotKey, ab));
           this.game.hud?.showAnnouncement(
@@ -776,7 +797,7 @@ export class AbilitySystem {
         unit.lichBaneUntil = now + 6.0;
       }
 
-      if (ab.kind === 'chamber_ult' || ab.kind === 'chamber_q' || ab.kind === 'sova_ult' || ab.kind === 'neon_sprint' || ab.kind === 'jett_ult' || ab.kind === 'freddy_ult') {
+      if (ab.kind === 'chamber_ult' || ab.kind === 'chamber_q' || ab.kind === 'sova_ult' || ab.kind === 'neon_sprint' || ab.kind === 'jett_ult' || ab.kind === 'freddy_q_buff' || ab.kind === 'freddy_ult') {
         if (ab.kind !== 'chamber_q') unit.cooldowns[slotKey] = 0;
       } else if (maxCharges > 1 && chObj) {
         chObj.cur = Math.max(0, chObj.cur - 1);
@@ -835,6 +856,7 @@ export class AbilitySystem {
           color,
           nextShotAt: now + 0.12,
         };
+        this.setAbilityActiveDuration(unit, slotKey, dur, now);
         if (unit.isLocalPlayer && !unit.isBot) {
           unit.equippedAbility = {
             slotKey,
@@ -946,8 +968,10 @@ export class AbilitySystem {
         unit.velY = p.height || 10.0;
         unit.dashWindFxUntil = now + 0.55;
         if (p.asBoost) {
-          unit.buffs.push({ asBoost: p.asBoost, until: now + (p.duration || 3.0) });
+          const uDur = p.duration || 3.0;
+          unit.buffs.push({ asBoost: p.asBoost, until: now + uDur });
           recalcStats(unit);
+          this.setAbilityActiveDuration(unit, slotKey, uDur, now);
         }
         this._spawnRingVfx(unit.pos.x, 0, unit.pos.z, 2.8, color, 0.48, elem);
         this.vfx.spawnDashWindTrail(unit.pos, -Math.sin(unit.yaw), -Math.cos(unit.yaw), color);
@@ -1012,8 +1036,9 @@ export class AbilitySystem {
         const mesh = this.vfx.createThrownOrb(elem, color);
         mesh.position.set(ax, 1.0, az);
         this.game.scene.add(mesh);
+        const anchorDur = p.duration || 12;
         this.anchors.set(`${unit.id}_${slotKey}`, {
-          x: ax, z: az, until: now + (p.duration || 12),
+          x: ax, z: az, until: now + anchorDur,
           moving: isMoving, dirX: dir.x, dirZ: dir.z, speed: p.speed || 10,
           tpDelay: p.tpDelay || 0, tpDarkness: !!p.tpDarkness, tpGold: !!p.tpGold, tpTint: p.tpTint || '',
           aoedmg: p.aoedmg ? dmg : 0,
@@ -1023,6 +1048,7 @@ export class AbilitySystem {
           shield: p.shield ? p.shield + (p.shieldPerRank || 0) * (effRank - 1) : 0,
           healOnReturn: p.healOnReturn || 0,
         });
+        this.setAbilityActiveDuration(unit, slotKey, anchorDur, now);
         if (ab.kind === 'recall_beacon') {
           unit.buffs.push({ msBoost: p.msBoost || 0.25, asBoost: p.asBoost || 0.25, until: now + p.duration });
           if (p.shield) {
@@ -1042,6 +1068,7 @@ export class AbilitySystem {
         const smokeHp = p.hp || (p.blockBullets ? 500 : 0);
         const spawnSmokeAt = (lx, lz) => {
           const dur = p.duration || 10;
+          this.setAbilityActiveDuration(unit, slotKey, dur, this.game.time);
           for (let i = 0; i < count; i++) {
             const sx = lx + (i === 0 ? 0 : (Math.random() - 0.5) * 9);
             const sz = lz + (i === 0 ? 0 : (Math.random() - 0.5) * 9);
@@ -1103,6 +1130,7 @@ export class AbilitySystem {
           const rx = Math.cos(yawSnap);
           const rz = -Math.sin(yawSnap);
           const dur = p.duration || 6;
+          this.setAbilityActiveDuration(unit, slotKey, dur, now);
           for (const side of [-1.6, 1.6]) {
             const ox = unit.pos.x + rx * side;
             const oz = unit.pos.z + rz * side;
@@ -1129,6 +1157,7 @@ export class AbilitySystem {
         }
         const deployWall = (lx, lz) => {
           const dur = p.duration || 7;
+          this.setAbilityActiveDuration(unit, slotKey, dur, this.game.time);
           const mesh = this.vfx.createElementalWall(elem, w, h, color, unit.agent?.id);
           mesh.position.set(lx, 0, lz);
           mesh.rotation.y = yawSnap;
@@ -1166,6 +1195,7 @@ export class AbilitySystem {
         const w = p.width || 14;
         const h = p.height || 5.0;
         const dur = p.duration || 9.0;
+        this.setAbilityActiveDuration(unit, slotKey, dur, now);
         const yawSnap = unit.yaw;
         const mesh = this.vfx.createDeadlockBarrierMesh(w, h);
         mesh.position.set(tgt.x, 0, tgt.z);
@@ -1232,6 +1262,7 @@ export class AbilitySystem {
         unit.neonUltMaxAmmo = p.maxAmmo || 40;
         unit.neonUltReloadUntil = 0;
         unit.equippedAbility = null;
+        this.setAbilityActiveDuration(unit, slotKey, dur, now);
         recalcStats(unit);
         this.game.equipNeonUltHands?.(unit);
         this._spawnRingVfx(unit.pos.x, 0, unit.pos.z, 4.2, color, 0.65, elem);
@@ -1246,6 +1277,7 @@ export class AbilitySystem {
         const castDelay = p.castDelay || 1.5;
         const dur = p.duration || 12.0;
         unit.equippedAbility = null;
+        this.setAbilityActiveDuration(unit, slotKey, castDelay, now);
         if (unit.isLocalPlayer) {
           this.game.triggerFirstPersonAbilityAnim?.('yoru_mask', color, { duration: castDelay });
         }
@@ -1255,6 +1287,7 @@ export class AbilitySystem {
             if (!unit.alive) return;
             const tNow = this.game.time;
             unit.yoruUltUntil = tNow + dur;
+            this.setAbilityActiveDuration(unit, slotKey, dur, tNow);
             unit.skillStealthUntil = Math.max(unit.skillStealthUntil || 0, tNow + dur);
             unit.invulnUntil = Math.max(unit.invulnUntil || 0, tNow + dur);
             unit.immuneCCUntil = Math.max(unit.immuneCCUntil || 0, tNow + dur);
@@ -1403,6 +1436,7 @@ export class AbilitySystem {
           pos: eyeMesh.position, mesh: eyeMesh, until: now + leerDur, blindRadius: blindRad,
           dmg, dmgType: p.dmgType || 'magic', hitSet,
         });
+        this.setAbilityActiveDuration(unit, slotKey, leerDur, now);
         break;
       }
 
@@ -1428,6 +1462,7 @@ export class AbilitySystem {
         const rad = p.radius || 4.0;
         const totalHps = 55 + 15 * (effRank - 1) + 0.35 * (unit.stats?.ap || 0);
         unit.skyeHealChannel = { until: now + dur, radius: rad, hps: totalHps, nextTick: now };
+        this.setAbilityActiveDuration(unit, slotKey, dur, now);
         this._spawnRingVfx(unit.pos.x, 0.2, unit.pos.z, rad, 0x4ade80, 0.6, 'heal');
         break;
       }
@@ -1517,6 +1552,7 @@ export class AbilitySystem {
           nextFire: now + 0.4, interval: 1 / (p.fireRate || 3.0),
           until: now + (p.duration || 22), mesh, color,
         });
+        this.setAbilityActiveDuration(unit, slotKey, p.duration || 22, now);
         break;
       }
 
@@ -1533,6 +1569,7 @@ export class AbilitySystem {
         unit.steveShieldUntil = now + dur;
         unit.steveShieldEndHealPct = p.endHealPct || 0.10;
         unit.steveShieldReduce = p.dmgReduce || 0.30;
+        this.setAbilityActiveDuration(unit, slotKey, dur, now);
         this.game.attachSteveShield?.(unit, true);
         break;
       }
@@ -1554,6 +1591,7 @@ export class AbilitySystem {
         unit.steveUltUntil = now + dur;
         unit.steveUltRegenPct = regenPct;
         unit.steveUltBonusHp = bonusHp;
+        this.setAbilityActiveDuration(unit, slotKey, dur, now);
         unit.maxHp += bonusHp;
         unit.hp = Math.min(unit.maxHp, unit.hp + bonusHp);
         const msBoost = (p.msFlat || 30) / Math.max(300, unit.agent?.baseStats?.ms || 342);
@@ -1588,6 +1626,7 @@ export class AbilitySystem {
         if (p.msBoost) {
           unit.buffs.push({ msBoost: p.msBoost, until: now + 3.0 });
           recalcStats(unit);
+          this.setAbilityActiveDuration(unit, slotKey, 3.0, now);
         }
         if (ab.kind === 'flash' && !p.decoy) {
           soundEngine.playAbility('generic', this._audioCtx(unit, slotKey, ab));
@@ -1720,6 +1759,7 @@ export class AbilitySystem {
           oz = strike.oz;
           this._disposeObject(strike.beaconMesh);
           this.tejoStrikes.delete(unit.id);
+          this.clearAbilityActiveDuration(unit, slotKey);
           const ddx = tgt.x - ox;
           const ddz = tgt.z - oz;
           const dlen = Math.hypot(ddx, ddz);
@@ -1977,6 +2017,7 @@ export class AbilitySystem {
             detonateElapsed: 0,
             animPhase: 0,
           });
+          this.setAbilityActiveDuration(unit, slotKey, (p.range || 32) / Math.max(1, spd), now);
           break;
         }
 
@@ -2017,6 +2058,7 @@ export class AbilitySystem {
             ccDur: p.ccDur || 2.0,
             color: color || 0x38bdf8,
           });
+          this.setAbilityActiveDuration(unit, slotKey, (p.range || 30) / Math.max(1, spd), now);
           break;
         }
 
@@ -2058,6 +2100,8 @@ export class AbilitySystem {
             reveal: !!p.reveal, element: elem, color, mesh,
           });
         }
+        const seekerDur = p.duration || ((p.range || 30) / Math.max(1, spd));
+        this.setAbilityActiveDuration(unit, slotKey, seekerDur, now);
         break;
       }
 
@@ -2083,6 +2127,7 @@ export class AbilitySystem {
         const deployZone = (lx, lz) => {
           soundEngine.playAbility(ab.kind === 'zone_dot' ? 'explosion' : 'generic', this._audioCtx(unit, slotKey, ab, { skipVoice: _zoneVoicePlayed }));
           _zoneVoicePlayed = true;
+          this.setAbilityActiveDuration(unit, slotKey, dur, this.game.time);
           const zm = this.vfx.createElementalZone(zoneElem, rad, color, { pillar: !!p.pillar, pulseStyle: p.pulseStyle });
           zm.position.set(lx, 0, lz);
           if (p.fpProp === 'miks_grenade') {
@@ -2183,6 +2228,8 @@ export class AbilitySystem {
       case 'deploy_interceptor': {
         soundEngine.playAbility('generic', this._audioCtx(unit, slotKey, ab));
         const deployObj = (lx, lz) => {
+          const objDur = ab.kind === 'deploy_trap' ? (p.duration || 25) : (p.duration || 16);
+          this.setAbilityActiveDuration(unit, slotKey, objDur, this.game.time);
           const mesh = this.vfx.createDeployableMesh(ab.kind, elem, color, { agentId: unit.agent?.id, radius: p.radius });
           mesh.position.set(lx, 0, lz);
           this.game.scene.add(mesh);
@@ -2218,6 +2265,7 @@ export class AbilitySystem {
         const triggerRecon = (rx, rz) => {
           soundEngine.playAbility('flash', this._audioCtx(unit, slotKey, ab, { skipVoice: _reconVoicePlayed }));
           _reconVoicePlayed = true;
+          if (p.duration) this.setAbilityActiveDuration(unit, slotKey, p.duration, this.game.time);
           this._spawnRingVfx(rx, 0, rz, rad, color, 0.72, elem);
           if (unit.agent?.id === 'kayo' && slotKey === 'E') {
             this.vfx.spawnKayoSonarPulse?.(rx, rz, rad, p.duration || 5.0, color);
@@ -2291,6 +2339,7 @@ export class AbilitySystem {
           until: now + dur,
         });
         recalcStats(unit);
+        this.setAbilityActiveDuration(unit, slotKey, dur, now);
         this._spawnRingVfx(unit.pos.x, 0, unit.pos.z, 3.2, color, 0.55, elem);
         break;
       }
@@ -2302,6 +2351,8 @@ export class AbilitySystem {
         unit.freddyQBonusDmg = dmg;
         unit.freddyQRange = p.range || 6.2;
         unit.freddyQSlowDur = p.ccDur || 2.0;
+        unit.freddyQRank = effRank;
+        this.setAbilityActiveDuration(unit, slotKey, dur, now);
         this._spawnRingVfx(unit.pos.x, 0.25, unit.pos.z, 2.8, 0xdc2626, 0.45, 'shadow');
         break;
       }
@@ -2332,6 +2383,7 @@ export class AbilitySystem {
           until: now + dur,
           isFreddyX: true,
         });
+        this.setAbilityActiveDuration(unit, slotKey, dur, now);
         recalcStats(unit);
         break;
       }
@@ -2422,6 +2474,7 @@ export class AbilitySystem {
               cOrig: { x: unit.pos.x, z: unit.pos.z },
               tOrig: { x: enemy.pos.x, z: enemy.pos.z },
             };
+            this.setAbilityActiveDuration(unit, slotKey, p.duration || 9.0, tNow);
             unit.pos.set(-10, 85.4, 0);
             unit.yaw = -Math.PI / 2;
             enemy.pos.set(10, 85.4, 0);
@@ -2489,6 +2542,7 @@ export class AbilitySystem {
     const wasActive = !!su.active;
     su.active = false;
     su.shots = 0;
+    this.clearAbilityActiveDuration(unit, su.slotKey || 'X');
     if (startCooldown && wasActive && su.slotKey) {
       unit.cooldowns[su.slotKey] = this.game.time + (su.cdDur || 75);
     }
@@ -2564,6 +2618,19 @@ export class AbilitySystem {
     return true;
   }
 
+  consumeFreddyQ(unit, hitTarget = null) {
+    if (!unit || !(unit.freddyQUntil > 0)) return;
+    const now = this.game.time;
+    const rank = unit.freddyQRank || unit.skillRanks?.Q || 1;
+    unit.freddyQUntil = 0;
+    this.clearAbilityActiveDuration(unit, 'Q');
+    const ab = unit.agent?.abilities?.Q;
+    if (ab) {
+      const baseCd = ab.cd?.[Math.min((ab.cd?.length || 1) - 1, rank - 1)] || 11;
+      unit.cooldowns.Q = now + calcCooldown(baseCd, unit);
+    }
+  }
+
   consumeFreddyX(unit, hitTarget) {
     if (!unit || !(unit.freddyXUntil > 0)) return;
     const now = this.game.time;
@@ -2571,6 +2638,7 @@ export class AbilitySystem {
     const stunDur = unit.freddyXStunDur || 2.0;
     const rank = unit.freddyXRank || 1;
     unit.freddyXUntil = 0;
+    this.clearAbilityActiveDuration(unit, 'X');
     unit.skillStealthUntil = 0;
     if (Array.isArray(unit.buffs)) {
       unit.buffs = unit.buffs.filter((b) => !b.isFreddyX);
@@ -2600,8 +2668,17 @@ export class AbilitySystem {
       if (ch.sovaUlt?.active && (now >= ch.sovaUlt.until || !ch.alive)) {
         this.endSovaUlt(ch, true);
       }
+      if ((ch.freddyQUntil || 0) > 0 && (now >= ch.freddyQUntil || !ch.alive)) {
+        this.consumeFreddyQ(ch, null);
+      }
       if ((ch.freddyXUntil || 0) > 0 && (now >= ch.freddyXUntil || !ch.alive)) {
         this.consumeFreddyX(ch, null);
+      }
+      if (ch.activeAbilityEffects) {
+        for (const k of ['C', 'Q', 'E', 'X']) {
+          const eff = ch.activeAbilityEffects[k];
+          if (eff && now >= eff.until) delete ch.activeAbilityEffects[k];
+        }
       }
       this.ensureCharges(ch);
       for (const k of ['C', 'Q', 'E', 'X']) {
@@ -3704,6 +3781,7 @@ export class AbilitySystem {
       if (now >= d.until || !d.caster.alive || !d.target.alive) {
         if (d.caster.alive) d.caster.pos.set(d.cOrig.x, 0, d.cOrig.z);
         if (d.target.alive) d.target.pos.set(d.tOrig.x, 0, d.tOrig.z);
+        this.clearAbilityActiveDuration(d.caster, 'X');
         this.isoDuel = null;
         if (this.game.mapRefs?.isoArena) this.game.mapRefs.isoArena.visible = false;
       } else {

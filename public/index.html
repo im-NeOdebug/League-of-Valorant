@@ -314,6 +314,27 @@
       <div class="pw-center active" data-ping="default"><span>📍</span><small>Chú ý</small></div>
     </div>
 
+    <!-- Expanded Center Tactical Map [M] -->
+    <div id="expanded-map-overlay" class="expanded-map-overlay hidden">
+      <div class="expanded-map-shell">
+        <div class="expanded-map-header">
+          <span class="expanded-map-title">🗺️ BẢN ĐỒ CHIẾN THUẬT · NHẤP CHUỘT ĐỂ PING</span>
+          <button id="btn-close-expanded-map" class="modal-close" title="Đóng [M / ESC]">✕</button>
+        </div>
+        <div class="expanded-map-ping-bar" id="expanded-map-ping-bar">
+          <button class="expanded-ping-btn active" data-ping="default">📍 Chú ý</button>
+          <button class="expanded-ping-btn" data-ping="danger">⚠️ Nguy hiểm</button>
+          <button class="expanded-ping-btn" data-ping="missing">❓ Mất tích</button>
+          <button class="expanded-ping-btn" data-ping="omw">🏃 Đang tới</button>
+          <button class="expanded-ping-btn" data-ping="assist">🛡️ Hỗ trợ</button>
+        </div>
+        <div class="expanded-map-canvas-wrap">
+          <canvas id="expanded-minimap-canvas" width="560" height="560"></canvas>
+        </div>
+        <div class="expanded-map-hint">Chuột trái: Ping loại đang chọn · Chuột phải: Nguy hiểm · [M] / [ESC]: Đóng bản đồ</div>
+      </div>
+    </div>
+
     <div id="recall-bar-wrap" class="recall-bar-wrap hidden">
       <div class="recall-label">ĐANG BIẾN VỀ BỆ ĐÁ CỔ... (<span id="recall-secs">6.0</span>s)</div>
       <div class="recall-track"><div id="recall-fill" class="recall-fill"></div></div>

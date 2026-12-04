@@ -2579,7 +2579,7 @@ export function createFirstPersonAbilityProp(propType, agentOrColors = null, col
   const fpHand = createAgentAbilityHand(st, handPose);
   pivot.add(fpHand);
 
-  Object.assign(grp.userData, { pivot, isAbilityProp: true, fpHand });
+  Object.assign(grp.userData, { pivot, isAbilityProp: true, fpHand, noSpin: true });
   return grp;
 }
 

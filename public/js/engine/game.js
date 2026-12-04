@@ -67,6 +67,7 @@ export class GameEngine {
     });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, settings.graphics === 'high' ? 1.5 : 1.15));
+    window.__lovGame = this;
     this.renderer.shadowMap.enabled = settings.graphics !== 'low';
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -191,6 +192,7 @@ export class GameEngine {
         skillRanks: { C: 0, Q: 0, E: 0, X: 0 },
         cooldowns: {},
         abilityCharges: {},
+        activeAbilityEffects: {},
         equippedAbility: null,
         neonSprintActive: false,
         neonUltUntil: 0,
@@ -510,6 +512,16 @@ export class GameEngine {
       this.abilities.endSovaUlt(c, startCd);
     }
 
+    if ((c.freddyQUntil || 0) > 0 && this.abilities?.consumeFreddyQ) {
+      if (startCd) this.abilities.consumeFreddyQ(c, null);
+      else c.freddyQUntil = 0;
+    }
+    if ((c.freddyXUntil || 0) > 0 && this.abilities?.consumeFreddyX) {
+      if (startCd) this.abilities.consumeFreddyX(c, null);
+      else c.freddyXUntil = 0;
+    }
+    c.activeAbilityEffects = {};
+
     c.razeUlt = null;
     c.sovaUlt = null;
     c.chamberUlt = null;
@@ -654,12 +666,14 @@ export class GameEngine {
       if (e.code === kb.chat) {
         e.preventDefault();
         this._cancelPingWheel();
+        this.hud?.closeExpandedMap?.();
         if (document.pointerLockElement === this.canvas) document.exitPointerLock();
         this.hud.openChat(e.shiftKey);
         return;
       }
       if (e.code === kb.scoreboard) {
         e.preventDefault();
+        this.hud?.closeExpandedMap?.();
         document.getElementById('modal-scoreboard')?.classList.remove('hidden');
         this.hud.renderScoreboard();
         return;
@@ -667,15 +681,31 @@ export class GameEngine {
       if (e.code === kb.shop) {
         e.preventDefault();
         this._cancelPingWheel();
+        this.hud?.closeExpandedMap?.();
         this.shop.toggle();
+        return;
+      }
+      if (e.code === (kb.expandMap || 'KeyM')) {
+        if (e.repeat) return;
+        e.preventDefault();
+        this._cancelPingWheel();
+        if (this.hud?.isExpandedMapOpen?.()) {
+          this.hud.closeExpandedMap();
+        } else {
+          if (this.shop.isOpen()) this.shop.close();
+          if (document.pointerLockElement === this.canvas) document.exitPointerLock();
+          this.hud?.openExpandedMap?.();
+        }
         return;
       }
       if (e.code === 'Escape') {
         if (this._pingWheelOpen || this._pingHolding) { this._cancelPingWheel(); return; }
+        if (this.hud?.isExpandedMapOpen?.()) { this.hud.closeExpandedMap(); return; }
         if (this.shop.isOpen()) { this.shop.close(); return; }
         if (document.pointerLockElement !== this.canvas) this.onOpenSettings();
         return;
       }
+      if (this.hud?.isExpandedMapOpen?.()) return;
 
       this.keysDown.add(e.code);
       if (!this.localPlayer) return;
@@ -771,7 +801,7 @@ export class GameEngine {
     };
 
     this._onMouseDown = (e) => {
-      if (!this.running || this.shop.isOpen() || this.hud.isChatOpen()) return;
+      if (!this.running || this.shop.isOpen() || this.hud.isChatOpen() || this.hud?.isExpandedMapOpen?.()) return;
       if (e.button === 2 && this.localPlayer?.chamberUlt?.active) {
         this.mouseDownRight = true;
       }
@@ -888,7 +918,7 @@ export class GameEngine {
     this._onContextMenu = (e) => e.preventDefault();
     this._onPointerLockChange = () => {
       const locked = document.pointerLockElement === this.canvas;
-      document.getElementById('pointer-lock-banner')?.classList.toggle('hidden', locked);
+      document.getElementById('pointer-lock-banner')?.classList.toggle('hidden', locked || !!this.hud?.isExpandedMapOpen?.() || this.shop?.isOpen?.());
     };
 
     window.addEventListener('blur', this._onBlur);
@@ -1011,6 +1041,7 @@ export class GameEngine {
     this.camera.fov = settings.fov || 85;
     this.camera.updateProjectionMatrix();
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, settings.graphics === 'high' ? 1.5 : 1.15));
+    window.__lovGame = this;
     this.renderer.shadowMap.enabled = settings.graphics !== 'low';
     soundEngine.setVolume(settings.masterVolume ?? 0.7);
     document.documentElement.style.setProperty('--ch-color', settings.crosshairColor || '#00ffcc');
@@ -1708,6 +1739,9 @@ export class GameEngine {
         if (unit.isLocalPlayer && tgt.isChampion && !tgt.isBot && this.network?.roomId) {
           this.network.send({ type: 'damage_event', targetId: tgt.id, rawDmg, dmgType: 'physical', isBasic: true });
         }
+      }
+      if (isFreddyQ && targetsToHit.length > 0) {
+        this.abilities.consumeFreddyQ(unit, targetsToHit[0]);
       }
       if (mode === 'claw' && (unit.freddyXUntil || 0) > this.time && (targetsToHit.length > 0)) {
         this.abilities.consumeFreddyX(unit, targetsToHit[0]);
@@ -3094,6 +3128,7 @@ export class GameEngine {
       } else if (p.steveShieldUntil > 0) {
         p.steveShieldUntil = 0;
         p.steveShieldBlocking = false;
+        this.abilities?.clearAbilityActiveDuration(p, 'Q');
         this.attachSteveShield(p, false);
         p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * (p.steveShieldEndHealPct || 0.10)));
         soundEngine.playAbility('heal', { agentId: 'steve', slotKey: 'Q', isLocal: true, skipVoice: true });
@@ -3107,6 +3142,7 @@ export class GameEngine {
             p.shieldUntil = now + 5.0;
             p.steveAppleRegenUntil = now + (sp.regenDur || 5.0);
             p.steveAppleRegenPct = sp.regenPctPerSec || 0.02;
+            this.abilities?.setAbilityActiveDuration(p, 'E', sp.regenDur || 5.0, now);
             soundEngine.playAbility('heal', { agentId: 'steve', slotKey: 'E', isLocal: true, skipVoice: true });
             this.unequipSteveSpecial(p);
           }
@@ -3308,11 +3344,9 @@ export class GameEngine {
           const pv = this.fpEquippedAbilityRig.userData?.pivot;
           if (pv) {
             if (!this.fpEquippedAbilityRig.userData?.noBob) {
-              pv.position.y = -0.22 + Math.sin(this.time * 3.0) * 0.012;
+              pv.position.y = -0.22 + Math.sin(this.time * 3.0) * 0.008;
             }
-            if (!this.fpEquippedAbilityRig.userData?.noSpin) {
-              pv.rotation.y += dt * 1.6;
-            }
+            pv.rotation.y = 0;
           }
         }
       }
@@ -3349,9 +3383,7 @@ export class GameEngine {
             pivot.position.y = -0.24 + arc * 0.12;
             pivot.position.z = -0.44 - Math.sin(frac * Math.PI * 0.85) * 0.12;
             pivot.rotation.x = arc * 0.25;
-            if (!this.fpAbilityRig.userData?.noSpin) {
-              pivot.rotation.y = dt ? pivot.rotation.y + dt * 2.4 : 0;
-            }
+            pivot.rotation.y = 0;
           }
         }
       }
@@ -3559,6 +3591,7 @@ export class GameEngine {
     this.running = false;
     clearTimeout(this._pingHoldTimer);
     document.getElementById('ping-wheel')?.classList.add('hidden');
+    this.hud?.closeExpandedMap?.();
     window.removeEventListener('resize', this._onResize);
     window.removeEventListener('keydown', this._onKeyDown);
     window.removeEventListener('keyup', this._onKeyUp);
@@ -3569,6 +3602,7 @@ export class GameEngine {
     this.canvas.removeEventListener('contextmenu', this._onContextMenu);
     document.removeEventListener('pointerlockchange', this._onPointerLockChange);
     if (this._onAssetAttached) window.removeEventListener('lov-asset-attached', this._onAssetAttached);
+    if (window.__lovGame === this) window.__lovGame = null;
     this.renderer.dispose();
   }
 }

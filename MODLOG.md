@@ -2,6 +2,23 @@
 
 Journal maintained under the `universal-modder` workflow (`mod-any-game` / `asset-pipeline` / `game-automation` / `publish-mod`).
 
+## Phase 9 — English Valorant-Styled Voiceovers, Center Expanded Map Ping [M], Freddy Q/X Lock & Single-Hit Consumption, Clockwise Active-Duration Gold Borders & Fixed Held Ability Props (2026-12-04)
+1. **All-English Voiceovers Styled After Valorant Agents (`public/assets/audio/{announcer,shop,ping,champions/*}/*.mp3`):**
+   - Regenerated all 192 original MP3 voiceover files in English: 22 LoL-style Arena Announcer lines (`en-GB-SoniaNeural`), 10 Shopkeeper lines (`en-GB-RyanNeural`), 5 Tactical Ping lines (`en-US-AndrewNeural`), and 155 champion voicelines (`select`, `C`, `Q`, `E`, `X` across all 31 champions) cast with per-agent accents, pitches, pacing, and personalities matching each Valorant agent & crossover character (keeping all dialogue original).
+2. **Center Expanded Map Overlay for Pinging (`keybinds.js`, `index.html`, `styles.css`, `hud_ui.js`, `game.js`):**
+   - Added `expandMap: 'KeyM'` keybind (`[M]`) toggling `#expanded-map-overlay` (`#expanded-minimap-canvas`, `560×560`) in the center of the screen, automatically releasing pointer lock so the player can click anywhere on the Rift to ping (`default`, `danger`, `missing`, `omw`, `assist` quick-select bar + `Right-Click` danger + modifier keys), closing cleanly on `[M]`, `[Esc]`, backdrop click, or opening Shop/Chat/Scoreboard.
+3. **Freddy Q & X Empowerment Locking + Single-Hit Consumption (`abilities.js`, `game.js`, `hud_ui.js`):**
+   - Locked Freddy's `[Q]` (`freddy_q_buff`) and `[X]` (`freddy_ult`) while their empowerment is active so they cannot be double-cast and do not start cooldown prematurely.
+   - Added `consumeFreddyQ` so `[Q]` empowers strictly **1** landed melee strike (or unlocks and starts cooldown on 5s expiry/death), matching `[X]` (`consumeFreddyX`).
+4. **Clockwise Yellow Active-Duration HUD Borders (`abilities.js`, `hud_ui.js`, `styles.css`, `game.js`):**
+   - Added `setAbilityActiveDuration` / `clearAbilityActiveDuration` across timed abilities (buffs, smokes, walls, zones, traps, turrets, seekers, anchors, ults, Freddy Q/X, Steve shield/apple/ult, etc.) and rendered `.ab-duration-ring` (`conic-gradient` outer gold border sweeping clockwise from 12 o'clock) around ability HUD icons to display remaining active effect duration.
+5. **Fixed Held Ability Props (`models.js`, `game.js`):**
+   - Set `noSpin: true` by default in `createFirstPersonAbilityProp` and removed continuous Y-axis `pivot.rotation.y` spinning on `fpEquippedAbilityRig` and `fpAbilityRig` so equipped abilities remain fixed on the holding hand without rotating.
+6. **Verification:**
+   - Verified all 192/192 regenerated English MP3 voice files decode cleanly in Edge `AudioContext` (`0` errors, `0` silent tracks) and passed live headless Edge CDP E2E tests on `http://127.0.0.1:8080/` covering `[M]` map open/ping/close (`KeyM` & `Esc`), fixed non-spinning equipped ability props, clockwise yellow active-duration borders, Freddy Q & X lock/1-hit/cooldown/timeout behavior, `0` console errors, `0` page errors, and `0` non-favicon HTTP `>=400` responses.
+
+---
+
 ## Phase 8 — Full Game Voiceover (LoL Announcer, Shopkeeper, Ping Wheel), Realistic Weapon Acoustics & 31-Champion Voiceline-Synced Ability SFX (2026-12-04)
 1. **LoL Announcer, Shopkeeper & Ping Voicelines (`public/assets/audio/{announcer,shop,ping}/*.mp3`, `audio.js`, `entities.js`, `game.js`, `shop_ui.js`, `hud_ui.js`, `index.html`, `styles.css`):**
    - Generated 22 original Vietnamese LoL-style announcer voicelines (`match_start`, `minions_spawn`, `first_blood`, `kill_enemy`, `ally_slain`, `you_slain`, `double_kill`, `triple_kill`, `quadra_kill`, `pentakill`, `shutdown`, `assist`, `turret_destroyed`, `inhib_destroyed`, `drake_spawn`, `drake_slain`, `drake_soul`, `baron_spawn`, `baron_slain`, `turret_warn`, `victory`, `defeat`) with arena reverb, priority interruption, and non-overlapping queue.

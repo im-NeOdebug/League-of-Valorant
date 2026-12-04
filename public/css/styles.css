@@ -569,6 +569,27 @@ input, select { user-select: text; font-family: inherit; }
 .ability-slot.no-mana { border-color: #3b82f6; filter: saturate(.4); }
 .ability-slot.no-charges { filter: brightness(0.42) saturate(0.35); border-color: #334155; }
 .ability-slot.equipped { border-color: #facc15; box-shadow: 0 0 14px rgba(250,204,21,.85), inset 0 0 8px rgba(34,211,238,.35); }
+.ability-slot.locked-active { border-color: rgba(250,204,21,.95); box-shadow: 0 0 10px rgba(250,204,21,.55); }
+.ab-duration-ring {
+  position: absolute;
+  inset: -3px;
+  border-radius: 6px;
+  padding: 3px;
+  pointer-events: none;
+  z-index: 4;
+  display: none;
+  background: conic-gradient(
+    from 0deg,
+    rgba(250, 204, 21, 0.14) 0deg var(--dur-elapsed-deg, 0deg),
+    #facc15 var(--dur-elapsed-deg, 0deg) 360deg
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  filter: drop-shadow(0 0 5px rgba(250, 204, 21, 0.85));
+}
+.ab-duration-ring.active { display: block; }
 .ab-charges-badge {
   position: absolute; top: 1px; right: 2px; font-size: 9px; font-weight: 900; line-height: 1;
   background: rgba(8,18,34,.92); color: #38bdf8; border: 1px solid rgba(56,189,248,.65);
@@ -1160,3 +1181,79 @@ input, select { user-select: text; font-family: inherit; }
 .pw-left.active { background: rgba(250,204,21,0.30); border-color: #facc15; }
 .pw-right.active { background: rgba(34,197,94,0.30); border-color: #4ade80; }
 .pw-bottom.active { background: rgba(56,189,248,0.30); border-color: #38bdf8; }
+
+/* Expanded Center Tactical Map [M] */
+.expanded-map-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(2, 6, 14, 0.62);
+  backdrop-filter: blur(2px);
+}
+.expanded-map-overlay.hidden { display: none; }
+.expanded-map-shell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background: linear-gradient(180deg, rgba(11, 23, 40, 0.96), rgba(5, 11, 22, 0.98));
+  border: 2px solid var(--gold);
+  border-radius: 6px;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.85), 0 0 24px rgba(200, 170, 110, 0.25);
+}
+.expanded-map-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.expanded-map-title {
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: var(--gold-bright);
+}
+.expanded-map-ping-bar {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.expanded-ping-btn {
+  background: #0d1c30;
+  color: #cbd5e1;
+  border: 1px solid #334e73;
+  border-radius: 4px;
+  padding: 4px 9px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.expanded-ping-btn:hover { border-color: var(--gold); color: #fff; }
+.expanded-ping-btn.active {
+  background: rgba(10, 200, 185, 0.22);
+  border-color: #facc15;
+  color: #fef08a;
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.35);
+}
+.expanded-map-canvas-wrap {
+  border: 2px solid var(--border-gold);
+  border-radius: 4px;
+  background: #050c17;
+  padding: 2px;
+}
+#expanded-minimap-canvas {
+  display: block;
+  width: min(64vh, 72vw, 560px);
+  height: min(64vh, 72vw, 560px);
+  cursor: crosshair;
+}
+.expanded-map-hint {
+  font-size: 11px;
+  color: var(--muted);
+}
