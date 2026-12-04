@@ -131,6 +131,13 @@ export class HudUI {
     if (!ov) return;
     ov.classList.remove('hidden');
     document.getElementById('pointer-lock-banner')?.classList.add('hidden');
+    const g = this.game;
+    if (g) {
+      g.keysDown?.clear?.();
+      g.mouseDownLeft = false;
+      g.mouseDownRight = false;
+      g.fireHoldTime = 0;
+    }
     const expCanvas = document.getElementById('expanded-minimap-canvas');
     if (expCanvas) this._drawMapToCanvas(expCanvas);
   }

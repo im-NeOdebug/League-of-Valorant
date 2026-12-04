@@ -662,6 +662,8 @@ export class GameEngine {
         if (e.code === 'Escape') { this.hud.closeChat(); e.preventDefault(); }
         return;
       }
+      const settingsOpen = !document.getElementById('modal-settings')?.classList.contains('hidden');
+      if (settingsOpen) return;
 
       if (e.code === kb.chat) {
         e.preventDefault();
@@ -691,6 +693,11 @@ export class GameEngine {
         this._cancelPingWheel();
         if (this.hud?.isExpandedMapOpen?.()) {
           this.hud.closeExpandedMap();
+          if (!this.shop.isOpen() && !this.hud.isChatOpen()) {
+            try {
+              Promise.resolve(this.canvas.requestPointerLock?.()).catch(() => {});
+            } catch (_) {}
+          }
         } else {
           if (this.shop.isOpen()) this.shop.close();
           if (document.pointerLockElement === this.canvas) document.exitPointerLock();
@@ -1262,7 +1269,7 @@ export class GameEngine {
   handleChatCommand(raw) {
     const cmd = raw.trim().toLowerCase();
     if (cmd === '/help') {
-      this.hud.addChatMessage('Lệnh', '/ff (Đầu hàng sớm) · [Z] Ping bản đồ · [P] Cửa hàng · [B] Biến về', 'Info', 'blue');
+      this.hud.addChatMessage('Lệnh', '/ff (Đầu hàng sớm) · [Z] Ping bản đồ · [M] Bản đồ lớn · [P] Cửa hàng · [B] Biến về', 'Info', 'blue');
       return true;
     }
     if (cmd === '/ff') {

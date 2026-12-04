@@ -566,8 +566,16 @@ input, select { user-select: text; font-family: inherit; }
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer;
 }
 .ability-slot.unlearned { opacity: .45; }
-.ability-slot.no-mana { border-color: #3b82f6; filter: saturate(.4); }
-.ability-slot.no-charges { filter: brightness(0.42) saturate(0.35); border-color: #334155; }
+.ability-slot.no-mana { border-color: #3b82f6; }
+.ability-slot.no-mana .ab-icon,
+.ability-slot.no-mana .ab-mana,
+.ability-slot.no-mana .ab-key,
+.ability-slot.no-mana .ab-pips { filter: saturate(.4); }
+.ability-slot.no-charges { border-color: #334155; }
+.ability-slot.no-charges .ab-icon,
+.ability-slot.no-charges .ab-mana,
+.ability-slot.no-charges .ab-key,
+.ability-slot.no-charges .ab-pips { filter: brightness(0.42) saturate(0.35); }
 .ability-slot.equipped { border-color: #facc15; box-shadow: 0 0 14px rgba(250,204,21,.85), inset 0 0 8px rgba(34,211,238,.35); }
 .ability-slot.locked-active { border-color: rgba(250,204,21,.95); box-shadow: 0 0 10px rgba(250,204,21,.55); }
 .ab-duration-ring {

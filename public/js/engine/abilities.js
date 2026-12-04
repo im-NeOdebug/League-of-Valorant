@@ -117,6 +117,7 @@ export class AbilitySystem {
       unit.invulnUntil = now + 1.2;
       this._disposeObject(phxAnchor.mesh);
       this.anchors.delete(`${unit.id}_X`);
+      this.clearAbilityActiveDuration(unit, 'X');
       this._spawnRingVfx(unit.pos.x, 0, unit.pos.z, 3.2, 0xf97316, 0.6);
       soundEngine.playAbility('blink', { agentId: 'phoenix', slotKey: 'X', isLocal: !!unit.isLocalPlayer, dist: this._distToLocal(unit) });
       this.game.hud?.showAnnouncement('TÁI SINH!', `${unit.agent.name} đã hồi sinh tại điểm neo!`, unit.agent, null);
@@ -338,6 +339,7 @@ export class AbilitySystem {
 
     this.pendingTeleports.push({
       unit,
+      slotKey: opts.slotKey || null,
       tx,
       tz,
       executeAt: now + delay,
@@ -931,12 +933,15 @@ export class AbilitySystem {
 
         if (p.verticalLift) unit.velY = p.verticalLift;
         if (p.msBoost) {
-          unit.buffs.push({ msBoost: p.msBoost, until: now + (p.boostDur || 3.5) });
+          const bDur = p.boostDur || 3.5;
+          unit.buffs.push({ msBoost: p.msBoost, until: now + bDur });
           recalcStats(unit);
+          this.setAbilityActiveDuration(unit, slotKey, bDur, now);
         }
         if (p.shield) {
           unit.shield = (unit.shield || 0) + p.shield + (p.shieldPerRank || 0) * (effRank - 1);
           unit.shieldUntil = now + 4.0;
+          if (!p.msBoost) this.setAbilityActiveDuration(unit, slotKey, 4.0, now);
         }
 
         unit.dashingUntil = now + dur;
@@ -986,7 +991,9 @@ export class AbilitySystem {
 
         if (p.tpDelay > 0) {
           soundEngine.playAbility('generic', this._audioCtx(unit, slotKey, ab));
+          this.setAbilityActiveDuration(unit, slotKey, p.tpDelay, now);
           this._scheduleTeleport(unit, dest.x, dest.z, {
+            slotKey,
             tpDelay: p.tpDelay,
             tpDarkness: !!p.tpDarkness,
             tpGold: !!p.tpGold,
@@ -996,6 +1003,7 @@ export class AbilitySystem {
             shield: shieldAmt,
             aoedmg: aoeDmg,
             aoeRadius: p.radius || 7,
+            onComplete: shieldAmt > 0 ? () => this.setAbilityActiveDuration(unit, slotKey, 4.5, this.game.time) : null,
           });
         } else {
           soundEngine.playAbility('blink', this._audioCtx(unit, slotKey, ab));
@@ -1007,6 +1015,7 @@ export class AbilitySystem {
           if (shieldAmt) {
             unit.shield = (unit.shield || 0) + shieldAmt;
             unit.shieldUntil = now + 5.0;
+            this.setAbilityActiveDuration(unit, slotKey, 5.0, now);
           }
           if (aoeDmg) {
             this._hitEnemyUnitsInRadius(unit, unit.pos.x, unit.pos.z, p.radius || 7, aoeDmg, 'magic', { cc: 'blind', ccDur: 1.4 });
@@ -1082,7 +1091,7 @@ export class AbilitySystem {
               createdAt: this.game.time,
               duration: dur,
               until: this.game.time + dur,
-              mesh, owner: unit, dmgPerSec: p.dmgPerSec || 0, apRatio: p.apRatio || 0, cc: p.cc,
+              mesh, owner: unit, slotKey, dmgPerSec: p.dmgPerSec || 0, apRatio: p.apRatio || 0, cc: p.cc,
               blockBullets: !!p.blockBullets,
               hp: smokeHp,
               maxHp: smokeHp,
@@ -1148,7 +1157,7 @@ export class AbilitySystem {
               hp: (p.hp || 9999) + (p.hpPerRank || 0) * (effRank - 1),
               maxHp: (p.hp || 9999) + (p.hpPerRank || 0) * (effRank - 1),
               createdAt: now, duration: dur, until: now + dur,
-              mesh, owner: unit, dmgPerSec: p.dmgPerSec || 0, apRatio: p.apRatio || 0,
+              mesh, owner: unit, slotKey, dmgPerSec: p.dmgPerSec || 0, apRatio: p.apRatio || 0,
               moving: false, nextTick: now + 0.5,
             });
           }
@@ -1173,7 +1182,7 @@ export class AbilitySystem {
             maxHp: (p.hp || 9999) + (p.hpPerRank || 0) * (effRank - 1),
             createdAt: this.game.time,
             duration: dur,
-            until: this.game.time + dur, mesh, owner: unit,
+            until: this.game.time + dur, mesh, owner: unit, slotKey,
             dmgPerSec: p.dmgPerSec || 0, apRatio: p.apRatio || 0,
             moving: !!p.moving, speed: p.speed || 0,
             dirX: dir.x / flatDirLen, dirZ: dir.z / flatDirLen,
@@ -1218,6 +1227,7 @@ export class AbilitySystem {
           until: now + dur,
           mesh,
           owner: unit,
+          slotKey,
           dmgPerSec: 0,
           apRatio: 0,
           moving: false,
@@ -1430,7 +1440,7 @@ export class AbilitySystem {
         }
         this.reynaEyes.push({
           id: `reyna_eye_${Date.now()}`,
-          owner: unit, team: unit.team, isReynaEye: true, alive: true,
+          owner: unit, slotKey, team: unit.team, isReynaEye: true, alive: true,
           hp: p.hp || 2, maxHp: p.hp || 2, armor: 0, mr: 0,
           radius: 0.55, hitRadius: 0.75, hitHeight: 0.9,
           pos: eyeMesh.position, mesh: eyeMesh, until: now + leerDur, blindRadius: blindRad,
@@ -1478,11 +1488,14 @@ export class AbilitySystem {
         const orb = this.vfx.createThrownOrb(elem, color);
         orb.position.set(ex, ey, ez);
         this.game.scene.add(orb);
+        const hauntDur = p.duration || 6.0;
+        if (isFade) this.setAbilityActiveDuration(unit, slotKey, p.delay || 0.5, now);
         this.delayedCasts.push({
           executeAt: now + (p.delay || 0.5),
           onExecute: () => {
             this._disposeObject(orb);
             const r = isFade ? (p.revealRadius || 16.0) : (p.radius || 16.0);
+            if (isFade) this.setAbilityActiveDuration(unit, slotKey, hauntDur, this.game.time);
             if (!isFade) soundEngine.playAbility('flash', { agentId: unit.agent?.id, slotKey, isLocal: !!unit.isLocalPlayer, dist: this._distToLocal({ x: ex, z: ez }), skipVoice: true });
             this._spawnRingVfx(ex, 0.5, ez, r, color, 0.6, elem);
             for (const t of this.game.getEnemyTargets(unit.team)) {
@@ -1490,8 +1503,8 @@ export class AbilitySystem {
               if (!isFade && (t.yoruUltUntil || 0) > this.game.time) continue;
               if (Math.hypot(t.pos.x - ex, t.pos.z - ez) <= r) {
                 if (isFade) {
-                  t.revealedUntil = Math.max(t.revealedUntil || 0, this.game.time + 5.0);
-                  t.sovaGlowUntil = Math.max(t.sovaGlowUntil || 0, this.game.time + 5.0);
+                  t.revealedUntil = Math.max(t.revealedUntil || 0, this.game.time + hauntDur);
+                  t.sovaGlowUntil = Math.max(t.sovaGlowUntil || 0, this.game.time + hauntDur);
                 } else {
                   if (dmg > 0) {
                     const res = applyDamage(unit, t, dmg, p.dmgType || 'magic', {});
@@ -1509,6 +1522,9 @@ export class AbilitySystem {
 
       case 'fade_nightfall': {
         soundEngine.playAbility('generic', this._audioCtx(unit, slotKey, ab));
+        const castDelay = p.castDelay || 1.0;
+        const waveDur = (p.range || 28) / Math.max(1, p.speed || 6.0);
+        this.setAbilityActiveDuration(unit, slotKey, castDelay + waveDur, now);
         const flatLen = Math.hypot(dir.x, dir.z) || 1;
         const ux = dir.x / flatLen;
         const uz = dir.z / flatLen;
@@ -1545,7 +1561,7 @@ export class AbilitySystem {
         mesh.rotation.y = tYaw;
         this.game.scene.add(mesh);
         this.deployables.push({
-          kind: 'kj_turret', owner: unit, team: unit.team, x: tgt.x, z: tgt.z,
+          kind: 'kj_turret', owner: unit, slotKey, team: unit.team, x: tgt.x, z: tgt.z,
           yaw: tYaw, range: p.range || 14.0, cosHalfCone: Math.cos(((p.coneDeg || 150) * 0.5) * Math.PI / 180),
           dmg: (p.dmg || 22) + (p.dmgPerRank || 6) * (effRank - 1) + (p.apRatio || 0.2) * (unit.stats?.ap || 0),
           dmgType: p.dmgType || 'magic',
@@ -1704,19 +1720,22 @@ export class AbilitySystem {
             }
           }
           if (p.msBoost || p.selfBuffArmor || p.asBoost) {
+            const buffDur = p.duration || 4.0;
             unit.buffs.push({
               msBoost: p.msBoost || 0,
               armorBonus: p.selfBuffArmor || 0,
               asBoost: p.asBoost || 0,
-              until: tNow + (p.duration || 4.0),
+              until: tNow + buffDur,
             });
             recalcStats(unit);
+            this.setAbilityActiveDuration(unit, slotKey, buffDur, tNow);
           }
         };
 
         if (effectiveDelay > 0) {
           soundEngine.playAbility('generic', this._audioCtx(unit, slotKey, ab));
           _lineVoicePlayed = true;
+          this.setAbilityActiveDuration(unit, slotKey, effectiveDelay, now);
           const warnGrp = new THREE.Group();
           const planeGeo = new THREE.PlaneGeometry(width, range);
           const warnFill = new THREE.Mesh(
@@ -1853,8 +1872,10 @@ export class AbilitySystem {
           }
         }
         if (p.msBoost) {
-          unit.buffs.push({ msBoost: p.msBoost, until: now + (p.duration || 4.0) });
+          const bDur = p.duration || 4.0;
+          unit.buffs.push({ msBoost: p.msBoost, until: now + bDur });
           recalcStats(unit);
+          this.setAbilityActiveDuration(unit, slotKey, bDur, now);
         }
         break;
       }
@@ -1985,6 +2006,7 @@ export class AbilitySystem {
           this.boomBots.push({
             id: `boombot_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
             owner: unit,
+            slotKey,
             team: unit.team,
             isBoomBot: true,
             alive: true,
@@ -2036,6 +2058,7 @@ export class AbilitySystem {
           this.yoruClones.push({
             id: `yoru_clone_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
             owner: unit,
+            slotKey,
             team: unit.team,
             isYoruClone: true,
             alive: true,
@@ -2237,13 +2260,13 @@ export class AbilitySystem {
           this._spawnRingVfx(lx, 0, lz, 2.2, color, 0.35, elem);
           if (ab.kind === 'deploy_trap') {
             this.traps.push({
-              owner: unit, team: unit.team, x: lx, z: lz,
+              owner: unit, slotKey, team: unit.team, x: lx, z: lz,
               radius: p.radius || 5.5, dmg, cc: p.cc, ccDur: p.ccDur || 2.0,
               reveal: !!p.reveal, until: this.game.time + (p.duration || 25), element: elem, color, mesh,
             });
           } else {
             this.deployables.push({
-              kind: ab.kind, owner: unit, team: unit.team,
+              kind: ab.kind, owner: unit, slotKey, team: unit.team,
               x: lx, z: lz, radius: p.radius || 10, range: p.range || 22,
               dmg, fireRate: p.fireRate || 2.5, nextShot: this.game.time + 0.3,
               until: this.game.time + (p.duration || 16), mesh,
@@ -2465,6 +2488,7 @@ export class AbilitySystem {
             if (!enemy) {
               unit.shield = (unit.shield || 0) + 220;
               unit.shieldUntil = tNow + 5.0;
+              this.setAbilityActiveDuration(unit, slotKey, 5.0, tNow);
               return;
             }
             this.isoDuel = {
@@ -2717,6 +2741,7 @@ export class AbilitySystem {
         u.tpChannelUntil = 0;
         u.chamberTpUntil = 0;
         u.tpDarknessActive = false;
+        if (tp.slotKey) this.clearAbilityActiveDuration(u, tp.slotKey);
         this._disposeObject(tp.startRing);
         this._disposeObject(tp.destRing);
         this.pendingTeleports.splice(i, 1);
@@ -3270,6 +3295,9 @@ export class AbilitySystem {
         }
         this._disposeObject(pr.mesh);
         this.projectiles.splice(i, 1);
+        if (pr.isPet && pr.slotKey && pr.owner && !this.projectiles.some((x) => x.isPet && x.owner === pr.owner && x.slotKey === pr.slotKey)) {
+          this.clearAbilityActiveDuration(pr.owner, pr.slotKey);
+        }
       }
     }
 
@@ -3281,6 +3309,9 @@ export class AbilitySystem {
         soundEngine.playAbility('explosion', { agentId: 'raze', slotKey: 'C', isLocal: !!b.owner?.isLocalPlayer, dist: this._distToLocal(b), skipVoice: true });
         this._disposeObject(b.mesh);
         this.boomBots.splice(i, 1);
+        if (b.slotKey && !this.boomBots.some((x) => x.owner === b.owner && x.slotKey === b.slotKey)) {
+          this.clearAbilityActiveDuration(b.owner, b.slotKey);
+        }
         continue;
       }
 
@@ -3295,6 +3326,9 @@ export class AbilitySystem {
           soundEngine.playAbility('explosion', { agentId: 'raze', slotKey: 'C', isLocal: !!b.owner?.isLocalPlayer, dist: this._distToLocal(b), skipVoice: true });
           this._disposeObject(b.mesh);
           this.boomBots.splice(i, 1);
+          if (b.slotKey && !this.boomBots.some((x) => x.owner === b.owner && x.slotKey === b.slotKey)) {
+            this.clearAbilityActiveDuration(b.owner, b.slotKey);
+          }
         }
         continue;
       }
@@ -3374,6 +3408,9 @@ export class AbilitySystem {
       if (b.dist >= b.maxRange) {
         this._disposeObject(b.mesh);
         this.boomBots.splice(i, 1);
+        if (b.slotKey && !this.boomBots.some((x) => x.owner === b.owner && x.slotKey === b.slotKey)) {
+          this.clearAbilityActiveDuration(b.owner, b.slotKey);
+        }
       }
     }
 
@@ -3396,6 +3433,9 @@ export class AbilitySystem {
         soundEngine.playAbility('flash', { agentId: 'yoru', slotKey: 'C', isLocal: !!cl.owner?.isLocalPlayer, dist: this._distToLocal(cl), skipVoice: true });
         this._disposeObject(cl.mesh);
         this.yoruClones.splice(i, 1);
+        if (cl.slotKey && !this.yoruClones.some((x) => x.owner === cl.owner && x.slotKey === cl.slotKey)) {
+          this.clearAbilityActiveDuration(cl.owner, cl.slotKey);
+        }
         continue;
       }
 
@@ -3416,6 +3456,9 @@ export class AbilitySystem {
       if (cl.dist >= cl.maxRange) {
         this._disposeObject(cl.mesh);
         this.yoruClones.splice(i, 1);
+        if (cl.slotKey && !this.yoruClones.some((x) => x.owner === cl.owner && x.slotKey === cl.slotKey)) {
+          this.clearAbilityActiveDuration(cl.owner, cl.slotKey);
+        }
       }
     }
 
@@ -3434,6 +3477,9 @@ export class AbilitySystem {
       if (!eye.alive || eye.hp <= 0 || now >= eye.until) {
         this._disposeObject(eye.mesh);
         this.reynaEyes.splice(i, 1);
+        if (eye.slotKey && !this.reynaEyes.some((x) => x.owner === eye.owner && x.slotKey === eye.slotKey)) {
+          this.clearAbilityActiveDuration(eye.owner, eye.slotKey);
+        }
         continue;
       }
       eye.mesh.rotation.y += dt * 3.2;
@@ -3634,6 +3680,9 @@ export class AbilitySystem {
         }
         this._disposeObject(sm.mesh);
         this.smokes.splice(i, 1);
+        if (sm.slotKey && sm.owner && !this.smokes.some((x) => x.owner === sm.owner && x.slotKey === sm.slotKey)) {
+          this.clearAbilityActiveDuration(sm.owner, sm.slotKey);
+        }
         continue;
       }
       // Valorant smoke lifecycle: rapid pop-in expand -> steady swirl -> final 1.5s warning flicker & collapse
@@ -3667,6 +3716,9 @@ export class AbilitySystem {
       if (w.until <= now || w.hp <= 0) {
         this._disposeObject(w.mesh);
         this.walls.splice(i, 1);
+        if (w.slotKey && w.owner && !this.walls.some((x) => x.owner === w.owner && x.slotKey === w.slotKey)) {
+          this.clearAbilityActiveDuration(w.owner, w.slotKey);
+        }
         continue;
       }
       // Valorant wall lifecycle: erupt upward on deploy -> shimmer while active -> warn flicker & sink/dissolve in final 1.4s
@@ -3706,6 +3758,9 @@ export class AbilitySystem {
       if (tr.until <= now) {
         this._disposeObject(tr.mesh);
         this.traps.splice(i, 1);
+        if (tr.slotKey && tr.owner && !this.traps.some((x) => x.owner === tr.owner && x.slotKey === tr.slotKey)) {
+          this.clearAbilityActiveDuration(tr.owner, tr.slotKey);
+        }
         continue;
       }
       for (const e of this.game.getEnemyTargets(tr.team)) {
@@ -3715,6 +3770,9 @@ export class AbilitySystem {
           this._spawnRingVfx(tr.x, 0, tr.z, tr.radius, tr.color || 0xfacc15, 0.55, tr.element || 'electric');
           this._disposeObject(tr.mesh);
           this.traps.splice(i, 1);
+          if (tr.slotKey && tr.owner && !this.traps.some((x) => x.owner === tr.owner && x.slotKey === tr.slotKey)) {
+            this.clearAbilityActiveDuration(tr.owner, tr.slotKey);
+          }
           break;
         }
       }
@@ -3725,6 +3783,9 @@ export class AbilitySystem {
       if (dep.until <= now) {
         this._disposeObject(dep.mesh);
         this.deployables.splice(i, 1);
+        if (dep.slotKey && dep.owner && !this.deployables.some((x) => x.owner === dep.owner && x.slotKey === dep.slotKey)) {
+          this.clearAbilityActiveDuration(dep.owner, dep.slotKey);
+        }
         continue;
       }
       if (dep.kind === 'kj_turret' && now >= (dep.nextFire || 0)) {
