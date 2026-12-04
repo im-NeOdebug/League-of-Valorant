@@ -16,7 +16,7 @@ export class LobbyUI {
     this.selectedAgentId = 'jett';
     this.spellF = 'flash';
     this.spellG = 'ignite';
-    this.playerName = 'Duong404';
+    this.playerName = '';
     this.searchQuery = '';
     this.roleFilter = 'all';
 
@@ -26,7 +26,6 @@ export class LobbyUI {
     this.previewMesh = null;
     this.previewRotY = 0.35;
     this.previewDragging = false;
-    this.previewAnimMode = 'idle';
     this._previewAnim = null;
 
     this._bindEvents();
@@ -35,21 +34,65 @@ export class LobbyUI {
     this.renderAgentDetails();
     this.renderSpellsPicker();
     this.renderOfflineTeams();
+    this._syncLobbyNameGate();
+  }
+
+  _hasValidName() {
+    return Boolean(this.playerName && this.playerName.trim().length > 0);
+  }
+
+  _requireName() {
+    if (this._hasValidName()) return true;
+    this.onToast('Vui lòng nhập tên người chơi trước!');
+    const inp = document.getElementById('lobby-name-input');
+    inp?.focus();
+    return false;
+  }
+
+  _syncLobbyNameGate() {
+    const hasName = this._hasValidName();
+    const gatedIds = [
+      'btn-start-match',
+      'btn-room-create',
+      'btn-room-join',
+      'btn-room-copy',
+      'btn-room-switch',
+      'btn-room-ready',
+      'btn-lobby-howto',
+      'btn-lobby-settings',
+    ];
+    for (const id of gatedIds) {
+      const el = document.getElementById(id);
+      if (el) el.disabled = !hasName;
+    }
   }
 
   _bindEvents() {
-    document.getElementById('lobby-name-input')?.addEventListener('change', (e) => {
-      this.playerName = e.target.value.trim() || 'Duong404';
-      this.network.send({ type: 'set_name', name: this.playerName });
-      if (this.network.roomId) {
-        this.network.send({ type: 'select_agent', name: this.playerName });
-      } else {
+    const lobbyNameEl = document.getElementById('lobby-name-input');
+    const syncNameFromInput = (sendNetwork = false) => {
+      const val = (lobbyNameEl?.value || '').trim();
+      this.playerName = val;
+      const homeEl = document.getElementById('home-player-name');
+      if (homeEl && homeEl.value.trim() !== val) {
+        homeEl.value = val;
+        homeEl.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      this._syncLobbyNameGate();
+      if (sendNetwork && val) {
+        this.network.send({ type: 'set_name', name: val });
+        if (this.network.roomId) {
+          this.network.send({ type: 'select_agent', name: val });
+        }
+      }
+      if (!this.network.roomId) {
         this.renderOfflineTeams();
       }
-    });
+    };
+    lobbyNameEl?.addEventListener('input', () => syncNameFromInput(false));
+    lobbyNameEl?.addEventListener('change', () => syncNameFromInput(true));
 
     document.getElementById('btn-room-create')?.addEventListener('click', () => {
-      this.playerName = document.getElementById('lobby-name-input').value.trim() || 'Duong404';
+      if (!this._requireName()) return;
       this.network.send({
         type: 'create_room',
         name: this.playerName,
@@ -60,9 +103,9 @@ export class LobbyUI {
     });
 
     document.getElementById('btn-room-join')?.addEventListener('click', () => {
+      if (!this._requireName()) return;
       const code = document.getElementById('lobby-room-input').value.trim().toUpperCase();
       if (!code) return this.onToast('Vui lòng nhập Mã phòng!');
-      this.playerName = document.getElementById('lobby-name-input').value.trim() || 'Duong404';
       this.network.send({
         type: 'join_room',
         roomId: code,
@@ -72,6 +115,7 @@ export class LobbyUI {
     });
 
     document.getElementById('btn-room-copy')?.addEventListener('click', () => {
+      if (!this._requireName()) return;
       const code = this.network.roomId || document.getElementById('lobby-room-input').value.trim().toUpperCase();
       if (!code) return this.onToast('Hãy tạo hoặc vào phòng trước khi sao chép!');
       const url = `${location.origin}/?room=${code}`;
@@ -80,11 +124,13 @@ export class LobbyUI {
     });
 
     document.getElementById('btn-room-switch')?.addEventListener('click', () => {
+      if (!this._requireName()) return;
       if (this.network.roomId) this.network.send({ type: 'switch_team' });
       else this.onToast('Chuyển đội chỉ dùng khi ở trong phòng trực tuyến.');
     });
 
     document.getElementById('btn-room-ready')?.addEventListener('click', () => {
+      if (!this._requireName()) return;
       if (this.network.roomId) this.network.send({ type: 'toggle_ready' });
       else this.onToast('Ở chế độ Offline/Bot bạn có thể nhấn Bắt đầu ngay!');
     });
@@ -125,10 +171,11 @@ export class LobbyUI {
 
   setMode(mode, nameFromHome = '') {
     this.mode = mode;
-    if (nameFromHome) {
-      this.playerName = nameFromHome;
-      document.getElementById('lobby-name-input').value = nameFromHome;
-    }
+    const cleanName = (nameFromHome || '').trim();
+    this.playerName = cleanName;
+    const lobbyNameInput = document.getElementById('lobby-name-input');
+    if (lobbyNameInput) lobbyNameInput.value = cleanName;
+    this._syncLobbyNameGate();
     const lbl = mode === 'online'
       ? '5v5 TÙY CHỌN TRỰC TUYẾN · SUMMONER\'S RIFT'
       : mode === 'practice'
@@ -181,14 +228,6 @@ export class LobbyUI {
     window.addEventListener('resize', resize);
     setTimeout(resize, 100);
 
-    document.querySelectorAll('#preview-anim-bar .anim-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('#preview-anim-bar .anim-btn').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        this.previewAnimMode = btn.dataset.anim || 'idle';
-      });
-    });
-
     canvas.addEventListener('mousedown', () => { this.previewDragging = true; });
     window.addEventListener('mouseup', () => { this.previewDragging = false; });
     window.addEventListener('mousemove', (e) => {
@@ -205,14 +244,12 @@ export class LobbyUI {
         if (this.previewMesh) {
           if (!this.previewDragging) this.previewRotY += 0.008;
           this.previewMesh.rotation.y = this.previewRotY;
-          const m = this.previewAnimMode;
-          const jumpY = m === 'jump' ? Math.abs(Math.sin(now * 0.005)) * 0.65 : 0;
-          this.previewMesh.position.y = jumpY;
+          this.previewMesh.position.y = 0;
           animateChampionMesh(this.previewMesh, dt, {
-            alive: m !== 'death',
-            moving: m === 'run',
-            inAir: m === 'jump',
-            velY: m === 'jump' ? Math.cos(now * 0.005) * 5 : 0,
+            alive: true,
+            moving: false,
+            inAir: false,
+            velY: 0,
             showWeapon: false,
             visible: true,
           });
@@ -232,6 +269,7 @@ export class LobbyUI {
   }
 
   selectAgent(agentId) {
+    if (!this._requireName()) return;
     this.selectedAgentId = agentId;
     soundEngine.playChampionVoice(agentId, 'select');
     this.renderRoster();
@@ -319,6 +357,7 @@ export class LobbyUI {
       const tag = this.spellF === sp.id ? '<span class="tag">F</span>' : this.spellG === sp.id ? '<span class="tag">G</span>' : '';
       btn.innerHTML = `${sp.icon}${tag}`;
       btn.addEventListener('click', () => {
+        if (!this._requireName()) return;
         if (this.spellG === sp.id) this.spellG = this.spellF;
         this.spellF = sp.id;
         this.renderSpellsPicker();
@@ -326,6 +365,7 @@ export class LobbyUI {
       });
       btn.addEventListener('contextmenu', (e) => {
         e.preventDefault();
+        if (!this._requireName()) return;
         if (this.spellF === sp.id) this.spellF = this.spellG;
         this.spellG = sp.id;
         this.renderSpellsPicker();
@@ -390,7 +430,7 @@ export class LobbyUI {
       const botAg = previewBots[idx % previewBots.length];
       return `<div class="slot-row bot"><img class="slot-avatar bot-avt" src="${getAgentPortraitDataURL(botAg)}" alt="${botAg.name}"/><div class="slot-info"><div class="slot-name"><span>Bot · ${botAg.name}</span><span>AI</span></div><div class="slot-meta">Tự động ghép đội</div></div></div>`;
     };
-    blue.innerHTML = `<div class="slot-row me"><img class="slot-avatar" src="${agImg}" alt="${agName}"/><div class="slot-info"><div class="slot-name"><span>${this.playerName} (BẠN)</span><span>✓</span></div><div class="slot-meta">${agName} · ${weapTag}</div></div></div>` +
+    blue.innerHTML = `<div class="slot-row me"><img class="slot-avatar" src="${agImg}" alt="${agName}"/><div class="slot-info"><div class="slot-name"><span>${this.playerName || 'Chưa đặt tên'} (BẠN)</span><span>${this._hasValidName() ? '✓' : '⚠'}</span></div><div class="slot-meta">${agName} · ${weapTag}</div></div></div>` +
       Array.from({ length: 4 }, (_, i) => makeBotSlot(i)).join('');
     red.innerHTML = Array.from({ length: 5 }, (_, i) => makeBotSlot(i + 4)).join('');
   }
@@ -432,6 +472,7 @@ export class LobbyUI {
   }
 
   startMatchFromLobby() {
+    if (!this._requireName()) return;
     if (this.network.roomId) {
       if (!this.network.isHost) {
         this.onToast('Chỉ Chủ phòng mới có thể nhấn Bắt đầu trận!');

@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>LEAGUE OF VALORANT — RIFT: FIRST STRIKE</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpolygon points='32,4 60,18 60,46 32,60 4,46 4,18' fill='%23091322' stroke='%23ff4655' stroke-width='4'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='sans-serif' font-weight='900' font-size='26' fill='%23d4af37'%3ELV%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="./css/styles.css" />
   <script type="importmap">
   {
@@ -17,33 +18,43 @@
   </script>
 </head>
 <body>
-  <!-- ==================== SCREEN 1: MINIMAL HOME / LAUNCHER ==================== -->
+  <!-- ==================== SCREEN 1: TACTICAL LAUNCHER ==================== -->
   <section id="screen-home" class="screen active">
     <div class="home-bg-fx"></div>
+    <div class="home-vignette"></div>
     <div class="home-minimal-shell">
       <header class="home-header">
+        <div class="home-kicker">GIAO THỨC TÁC CHIẾN · 5V5 FPS MOBA</div>
         <h1 class="brand-title">LEAGUE OF <span>VALORANT</span></h1>
+        <div class="brand-subtitle">SUMMONER'S RIFT · FIRST STRIKE</div>
         <div class="server-pill" id="home-server-info">Đang kết nối...</div>
       </header>
 
-      <div class="home-minimal-card">
-        <input id="home-player-name" class="home-name-input" type="text" maxlength="18" placeholder="Tên người chơi" value="Duong404" />
+      <div class="home-minimal-card name-locked" id="home-launcher-card">
+        <div class="home-name-group">
+          <div class="home-name-head">
+            <label class="home-name-label" for="home-player-name">MÃ ĐỊNH DANH CHIẾN BINH</label>
+            <span class="req-badge" id="home-req-badge">BẮT BUỘC</span>
+          </div>
+          <input id="home-player-name" class="home-name-input" type="text" maxlength="18" autocomplete="off" placeholder="Nhập tên của bạn để mở khóa..." value="" />
+          <div id="home-name-hint" class="name-gate-hint">⚠ Vui lòng đặt tên trước khi truy cập chế độ chơi hoặc menu</div>
+        </div>
 
         <div class="home-primary-btns">
-          <button id="btn-mode-bot" class="btn-hex btn-gold large full">ĐẤU 5V5 VỚI MÁY</button>
-          <button id="btn-mode-practice" class="btn-hex btn-cyan large full">PHÒNG TẬP</button>
-          <button id="btn-mode-online" class="btn-hex btn-outline large full">TẠO PHÒNG ONLINE</button>
+          <button id="btn-mode-bot" class="btn-hex btn-gold large full" disabled>⚔ ĐẤU 5V5 VỚI MÁY</button>
+          <button id="btn-mode-practice" class="btn-hex btn-cyan large full" disabled>🎯 PHÒNG TẬP</button>
+          <button id="btn-mode-online" class="btn-hex btn-crimson large full" disabled>🌐 TẠO PHÒNG ONLINE</button>
         </div>
 
         <div class="join-row home-join-compact">
-          <input id="home-room-code" type="text" maxlength="10" placeholder="Mã phòng Online..." />
-          <button id="btn-home-join" class="btn-hex btn-cyan">VÀO PHÒNG</button>
+          <input id="home-room-code" type="text" maxlength="10" autocomplete="off" placeholder="Mã phòng Online..." disabled />
+          <button id="btn-home-join" class="btn-hex btn-cyan" disabled>VÀO PHÒNG</button>
         </div>
       </div>
 
-      <div class="home-actions-bar">
-        <button id="btn-open-howto" class="btn-hex btn-outline small">Hướng dẫn</button>
-        <button id="btn-open-settings" class="btn-hex btn-outline small">Cài đặt</button>
+      <div class="home-actions-bar name-locked" id="home-actions-bar">
+        <button id="btn-open-howto" class="btn-hex btn-outline small" disabled>📖 Hướng dẫn</button>
+        <button id="btn-open-settings" class="btn-hex btn-outline small" disabled>⚙ Cài đặt</button>
       </div>
     </div>
   </section>
@@ -75,7 +86,7 @@
           <div class="input-pair">
             <div>
               <label>Tên của bạn</label>
-              <input id="lobby-name-input" type="text" maxlength="18" value="Duong404" />
+              <input id="lobby-name-input" type="text" maxlength="18" autocomplete="off" placeholder="Nhập tên..." value="" />
             </div>
             <div>
               <label>Mã phòng</label>
@@ -108,16 +119,14 @@
         </div>
       </aside>
 
-      <!-- Center: 3D Rotating Champion Preview -->
+      <!-- Center: 3D Rotating Champion Preview (Standing Pose Only) -->
       <div class="lobby-preview-stage">
+        <div class="stage-reticle stage-tl"></div>
+        <div class="stage-reticle stage-tr"></div>
+        <div class="stage-reticle stage-bl"></div>
+        <div class="stage-reticle stage-br"></div>
         <canvas id="lobby-preview-canvas"></canvas>
-        <div class="preview-anim-bar" id="preview-anim-bar">
-          <button class="anim-btn active" data-anim="idle">Đứng</button>
-          <button class="anim-btn" data-anim="run">Chạy</button>
-          <button class="anim-btn" data-anim="jump">Nhảy</button>
-          <button class="anim-btn" data-anim="death">Hạ gục</button>
-        </div>
-        <div class="preview-caption">Kéo chuột để xoay mô hình 3D</div>
+        <div class="preview-caption">Tư thế chuẩn · Kéo chuột để xoay mô hình 3D</div>
       </div>
 
       <!-- Right: Champion Skills, Weapon & Summoner Spells -->

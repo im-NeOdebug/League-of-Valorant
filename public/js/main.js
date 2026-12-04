@@ -17,6 +17,38 @@ import { preloadCommonModels, preloadAgentGLB } from './engine/models.js';
 import { AGENT_MAP, getAgentPortraitDataURL } from './config/agents.js';
 import { SUMMONER_SPELLS } from './config/items.js';
 
+// Remove any stale saved player name (including old default Duong404 / Dương404) so name starts empty
+const STALE_DEFAULT_NAMES = new Set(['duong404', 'dương404']);
+function clearStaleDefaultNames() {
+  try {
+    const keysToRemove = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k) continue;
+      if (/^(lov_)?(player_?name|user_?name|nickname|name)$/i.test(k)) {
+        keysToRemove.push(k);
+        continue;
+      }
+      const val = (localStorage.getItem(k) || '').trim();
+      if (STALE_DEFAULT_NAMES.has(val.toLowerCase())) {
+        keysToRemove.push(k);
+      } else if (k === 'lov_rift_settings_v1' && val.startsWith('{')) {
+        try {
+          const parsed = JSON.parse(val);
+          if (parsed && typeof parsed === 'object' && 'playerName' in parsed) {
+            delete parsed.playerName;
+            localStorage.setItem(k, JSON.stringify(parsed));
+          }
+        } catch {}
+      }
+    }
+    for (const k of keysToRemove) localStorage.removeItem(k);
+  } catch {
+    // ignore storage access issues
+  }
+}
+clearStaleDefaultNames();
+
 // Immediately warm browser Cache API & parse Summoner's Rift 3D + common champion/weapon/hands GLBs!
 preloadRiftGLB();
 preloadCommonModels();
@@ -116,16 +148,115 @@ fetch('/api/info')
     document.getElementById('home-server-info').textContent = 'Đang chạy cục bộ';
   });
 
-// Home Screen Buttons
+// Home Screen Name Gate & Buttons
+const homeNameInput = document.getElementById('home-player-name');
+const lobbyNameInput = document.getElementById('lobby-name-input');
+if (homeNameInput) homeNameInput.value = '';
+if (lobbyNameInput) lobbyNameInput.value = '';
+
+function getValidHomeName() {
+  return (homeNameInput?.value || '').trim();
+}
+
+function syncHomeNameGate() {
+  const name = getValidHomeName();
+  const hasName = name.length > 0;
+  const gatedIds = [
+    'btn-mode-bot',
+    'btn-mode-practice',
+    'btn-mode-online',
+    'home-room-code',
+    'btn-home-join',
+    'btn-open-howto',
+    'btn-open-settings',
+  ];
+  for (const id of gatedIds) {
+    const el = document.getElementById(id);
+    if (el) el.disabled = !hasName;
+  }
+
+  const card = document.getElementById('home-launcher-card');
+  const actionsBar = document.getElementById('home-actions-bar');
+  const hint = document.getElementById('home-name-hint');
+  const badge = document.getElementById('home-req-badge');
+  card?.classList.toggle('name-locked', !hasName);
+  card?.classList.toggle('name-ready', hasName);
+  actionsBar?.classList.toggle('name-locked', !hasName);
+  if (badge) {
+    badge.textContent = hasName ? 'ĐÃ XÁC NHẬN' : 'BẮT BUỘC';
+    badge.classList.toggle('ready', hasName);
+  }
+  if (hint) {
+    hint.textContent = hasName
+      ? `✓ Sẵn sàng tác chiến: ${name}`
+      : '⚠ Vui lòng đặt tên trước khi truy cập chế độ chơi hoặc menu';
+    hint.classList.toggle('ready', hasName);
+  }
+}
+
+function promptRequiredName() {
+  showToast('Vui lòng đặt tên trước khi thực hiện bất kỳ thao tác nào!');
+  if (homeNameInput) {
+    homeNameInput.classList.remove('input-shake');
+    void homeNameInput.offsetWidth;
+    homeNameInput.classList.add('input-shake');
+    homeNameInput.focus();
+  }
+}
+
+function requireHomeName() {
+  const name = getValidHomeName();
+  if (!name) {
+    promptRequiredName();
+    return null;
+  }
+  return name;
+}
+
+homeNameInput?.addEventListener('input', syncHomeNameGate);
+homeNameInput?.addEventListener('change', syncHomeNameGate);
+homeNameInput?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !getValidHomeName()) {
+    e.preventDefault();
+    promptRequiredName();
+  }
+});
+document.getElementById('home-room-code')?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    if (!requireHomeName()) return;
+    document.getElementById('btn-home-join')?.click();
+  }
+});
+document.getElementById('home-launcher-card')?.addEventListener('click', (e) => {
+  if (!getValidHomeName() && e.target !== homeNameInput) {
+    promptRequiredName();
+  }
+});
+document.getElementById('home-actions-bar')?.addEventListener('click', () => {
+  if (!getValidHomeName()) {
+    promptRequiredName();
+  }
+});
+window.addEventListener('pageshow', () => {
+  if (homeNameInput && STALE_DEFAULT_NAMES.has(homeNameInput.value.trim().toLowerCase())) {
+    homeNameInput.value = '';
+  }
+  syncHomeNameGate();
+});
+syncHomeNameGate();
+
 document.getElementById('btn-mode-online')?.addEventListener('click', () => {
-  const name = document.getElementById('home-player-name').value.trim() || 'Duong404';
+  const name = requireHomeName();
+  if (!name) return;
   lobbyUI.setMode('online', name);
   showScreen('screen-lobby');
   network.send({ type: 'create_room', name, agentId: lobbyUI.selectedAgentId, spellF: lobbyUI.spellF, spellG: lobbyUI.spellG });
 });
 
 document.getElementById('btn-home-join')?.addEventListener('click', () => {
-  const name = document.getElementById('home-player-name').value.trim() || 'Duong404';
+  const name = requireHomeName();
+  if (!name) return;
   const code = document.getElementById('home-room-code').value.trim().toUpperCase();
   if (!code) return showToast('Vui lòng nhập Mã Phòng!');
   lobbyUI.setMode('online', name);
@@ -134,25 +265,34 @@ document.getElementById('btn-home-join')?.addEventListener('click', () => {
 });
 
 document.getElementById('btn-mode-bot')?.addEventListener('click', () => {
-  const name = document.getElementById('home-player-name').value.trim() || 'Duong404';
+  const name = requireHomeName();
+  if (!name) return;
   lobbyUI.setMode('bot', name);
   showScreen('screen-lobby');
 });
 
 document.getElementById('btn-mode-practice')?.addEventListener('click', () => {
-  const name = document.getElementById('home-player-name').value.trim() || 'Duong404';
+  const name = requireHomeName();
+  if (!name) return;
   lobbyUI.setMode('practice', name);
   showScreen('screen-lobby');
 });
 
 document.getElementById('btn-lobby-back')?.addEventListener('click', () => {
   if (network.roomId) network.send({ type: 'leave_room' });
+  syncHomeNameGate();
   showScreen('screen-home');
 });
 
 // Modals: How To Play & Settings
-document.getElementById('btn-open-howto')?.addEventListener('click', () => document.getElementById('modal-howto')?.classList.remove('hidden'));
-document.getElementById('btn-lobby-howto')?.addEventListener('click', () => document.getElementById('modal-howto')?.classList.remove('hidden'));
+document.getElementById('btn-open-howto')?.addEventListener('click', () => {
+  if (!requireHomeName()) return;
+  document.getElementById('modal-howto')?.classList.remove('hidden');
+});
+document.getElementById('btn-lobby-howto')?.addEventListener('click', () => {
+  if (!lobbyUI._requireName()) return;
+  document.getElementById('modal-howto')?.classList.remove('hidden');
+});
 
 function openSettingsModal(inGame = false) {
   document.getElementById('btn-resume-game')?.classList.toggle('hidden', !inGame);
@@ -204,8 +344,14 @@ function renderKeybindsEditor() {
   }
 }
 
-document.getElementById('btn-open-settings')?.addEventListener('click', () => openSettingsModal(false));
-document.getElementById('btn-lobby-settings')?.addEventListener('click', () => openSettingsModal(false));
+document.getElementById('btn-open-settings')?.addEventListener('click', () => {
+  if (!requireHomeName()) return;
+  openSettingsModal(false);
+});
+document.getElementById('btn-lobby-settings')?.addEventListener('click', () => {
+  if (!lobbyUI._requireName()) return;
+  openSettingsModal(false);
+});
 
 document.getElementById('set-sens')?.addEventListener('input', (e) => {
   settings.sensitivity = Number(e.target.value);
@@ -261,6 +407,7 @@ function returnHome() {
   document.getElementById('modal-settings')?.classList.add('hidden');
   document.getElementById('modal-endgame')?.classList.add('hidden');
   if (network.roomId) network.send({ type: 'leave_room' });
+  syncHomeNameGate();
   showScreen('screen-home');
 }
 

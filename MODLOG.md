@@ -2,6 +2,21 @@
 
 Journal maintained under the `universal-modder` workflow (`mod-any-game` / `asset-pipeline` / `game-automation` / `publish-mod`).
 
+## Phase 10 — Standing-Only Agent Preview, Tactical Combat UI Overhaul & Mandatory Player Name Gate (2026-12-04)
+1. **Removed Agent Pose Selection (`index.html`, `lobby_ui.js`, `styles.css`):**
+   - Removed `#preview-anim-bar` (`Đứng`, `Chạy`, `Nhảy`, `Hạ gục`) and `previewAnimMode` state/listeners; the Lobby 3D preview now always renders the champion in the standing (`idle`) pose (`alive: true, moving: false, inAir: false, velY: 0, position.y = 0`).
+2. **Removed Default Name `Duong404` & Enforced Mandatory Player Name Gate (`index.html`, `main.js`, `lobby_ui.js`):**
+   - Removed all `Duong404` pre-filled values and fallbacks across `#home-player-name`, `#lobby-name-input`, `main.js`, and `lobby_ui.js`.
+   - Added `clearStaleDefaultNames()` on startup (`main.js`) to purge any stale saved `Duong404` / `Dương404` or legacy player-name entries in `localStorage` so the name field always starts empty (`""`), and handled `pageshow` bfcache restoration.
+   - Locked and guarded all home menus and game modes (`#btn-mode-bot`, `#btn-mode-practice`, `#btn-mode-online`, `#home-room-code`, `#btn-home-join`, `#btn-open-howto`, `#btn-open-settings`) plus lobby room/match/agent/spell/menu controls (`_syncLobbyNameGate()` / `_requireName()`) until a non-empty player name is entered.
+3. **Tactical Combat UI Overhaul & Zero-Error Polish (`index.html`, `styles.css`):**
+   - Upgraded Home, Lobby, HUD, and Modal styling to a sharper Valorant × Hextech tactical aesthetic (obsidian/crimson/gold/cyan palette, chamfered bevelled buttons & cards, tactical corner reticles on the 3D preview stage, high-contrast locked/ready callsign validation indicator, and single-line lobby action buttons).
+   - Added an inline SVG `<link rel="icon">` in `index.html` to eliminate `/favicon.ico` 404 console errors.
+4. **Verification:**
+   - Verified in headless Microsoft Edge via CDP against `http://127.0.0.1:8080/` (with stale `localStorage` seeded to `Duong404` / `Dương404`, empty/whitespace name blocking, `?room=INVITE12` invite link gating, unlocked Home → Lobby → Practice Mode match launch, lobby name clearing re-lock, and standing-only preview): `0` console errors, `0` page errors, and `0` HTTP >=400 network failures.
+
+---
+
 ## Phase 9 — English Valorant-Styled Voiceovers, Center Expanded Map Ping [M], Freddy Q/X Lock & Single-Hit Consumption, Clockwise Active-Duration Gold Borders & Fixed Held Ability Props (2026-12-04)
 1. **All-English Voiceovers Styled After Valorant Agents (`public/assets/audio/{announcer,shop,ping,champions/*}/*.mp3`):**
    - Regenerated all 192 original MP3 voiceover files in English: 22 LoL-style Arena Announcer lines (`en-GB-SoniaNeural`), 10 Shopkeeper lines (`en-GB-RyanNeural`), 5 Tactical Ping lines (`en-US-AndrewNeural`), and 155 champion voicelines (`select`, `C`, `Q`, `E`, `X` across all 31 champions) cast with per-agent accents, pitches, pacing, and personalities matching each Valorant agent & crossover character (keeping all dialogue original).
