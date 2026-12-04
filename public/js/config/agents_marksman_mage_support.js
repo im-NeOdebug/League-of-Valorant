@@ -24,8 +24,8 @@ export const AGENTS_MARKSMAN_MAGE_SUPPORT = [
       },
       E: {
         name: 'Khói Bầu Trời (Sky Smoke)', icon: '☁️', cd: [16, 15, 14, 13, 12], mana: [50, 50, 50, 50, 50], maxRank: 5,
-        desc: 'Thả 2 khói che tầm nhìn trong 12s, gây 15 ST Phép/s và Làm chậm 20% kẻ địch bên trong.',
-        kind: 'multi_smoke', params: { fpProp: 'brim_bracer', range: 30, count: 2, radius: 6.2, duration: 12.0, cc: 'slow', dmgPerSec: 15, color: 0xa16207 },
+        desc: 'Thả 1 cầu khói che tầm nhìn trong 12s, gây 15 ST Phép/s và Làm chậm 20% kẻ địch bên trong.',
+        kind: 'smoke', params: { fpProp: 'brim_bracer', range: 30, radius: 6.2, duration: 12.0, cc: 'slow', dmgPerSec: 15, color: 0xa16207 },
       },
       X: {
         name: 'Không Kích Quỹ Đạo (Orbital Strike)', icon: '🛰️', cd: [95, 80, 65], mana: [100, 100, 100], maxRank: 3,
@@ -247,7 +247,7 @@ export const AGENTS_MARKSMAN_MAGE_SUPPORT = [
     abilities: {
       C: {
         name: 'Tái Tạo (Regrowth)', icon: '🌱', cd: [16, 15, 14, 13, 12], mana: [60, 60, 60, 60, 60], maxRank: 5,
-        desc: 'Vận sức 5s hồi 55–115 (+35% AP) Máu/s (tổng 275–575) chia đều cho đồng minh xung quanh.',
+        desc: 'Trang bị rồi giữ Chuột trái để vận sức tối đa 5s, hồi 55–115 (+35% AP) Máu/s (tổng 275–575) chia đều cho đồng minh xung quanh; thả chuột để dừng.',
         kind: 'skye_heal', params: { maxChannel: 5.0, fpProp: 'skye_totem', radius: 4.0, heal: 55, healPerRank: 15, apRatio: 0.35, color: 0x4ade80 },
       },
       Q: {
@@ -356,8 +356,8 @@ export const AGENTS_MARKSMAN_MAGE_SUPPORT = [
       },
       E: {
         name: 'Dạng Sóng (Waveform)', icon: '☁️', cd: [16, 15, 14, 13, 12], mana: [50, 50, 50, 50, 50], maxRank: 5,
-        desc: 'Thả 2 cầu khói che tầm nhìn trong 12s và gây 20 ST Phép/s lên địch bên trong.',
-        kind: 'multi_smoke', params: { fpProp: 'miks_speaker', range: 30, count: 2, radius: 6.2, duration: 12.0, dmgPerSec: 20, color: 0x0891b2 },
+        desc: 'Thả 1 cầu khói che tầm nhìn trong 12s và gây 20 ST Phép/s lên địch bên trong.',
+        kind: 'smoke', params: { fpProp: 'miks_speaker', range: 30, radius: 6.2, duration: 12.0, dmgPerSec: 20, color: 0x0891b2 },
       },
       X: {
         name: 'Địa Chấn Bass (Bassquake)', icon: '🎸', cd: [85, 72, 58], mana: [100, 100, 100], maxRank: 3,

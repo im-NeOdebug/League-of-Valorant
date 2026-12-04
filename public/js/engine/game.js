@@ -14,6 +14,7 @@ import {
   resolveCircleCollisions,
   resolveSweptWallCollisions,
   worldToWallLocal,
+  setSolidStructures,
 } from './map.js';
 import {
   createChampionMesh,
@@ -158,10 +159,10 @@ export class GameEngine {
     }
 
     const blueOffsets = [
-      { x: -112.0, z: 112.0 }, { x: -113.5, z: 110.8 }, { x: -110.8, z: 113.5 }, { x: -113.2, z: 113.2 }, { x: -110.2, z: 110.2 },
+      { x: -116.2, z: 116.2 }, { x: -117.4, z: 115.2 }, { x: -115.2, z: 117.4 }, { x: -117.3, z: 117.3 }, { x: -114.9, z: 114.9 },
     ];
     const redOffsets = [
-      { x: 112.0, z: -112.0 }, { x: 113.5, z: -110.8 }, { x: 110.8, z: -113.5 }, { x: 113.2, z: -113.2 }, { x: 110.2, z: -110.2 },
+      { x: 116.2, z: -116.2 }, { x: 117.4, z: -115.2 }, { x: 115.2, z: -117.4 }, { x: 117.3, z: -117.3 }, { x: 114.9, z: -114.9 },
     ];
 
     for (const r of roster) {
@@ -201,7 +202,7 @@ export class GameEngine {
         gold: mode === 'practice' ? 10000 : 500,
         items: [],
         trinket: 'stealth_ward',
-        shopUndoStack: [],
+        lastShopUndo: null,
         gunId: 'spectre',
         ownedGuns: new Set(['spectre']),
         ammo: WEAPONS.spectre.mag,
@@ -244,10 +245,6 @@ export class GameEngine {
 
     if (this.localPlayer) {
       this._equipFirstPersonGun(this.localPlayer.gunId);
-      if (mode === 'practice') {
-        this.entities.spawnPracticeDummy(-84, 84);
-        this.entities.spawnPracticeDummy(-78, 78);
-      }
     }
 
     this.hud.init(this);
@@ -552,7 +549,16 @@ export class GameEngine {
     c.dashingUntil = 0;
     c.dashing3D = false;
     c.hoverUntil = 0;
-    c.skyeHealChannel = null;
+    c.yoruTpFlashUntil = 0;
+    if (c.skyeHealChannel?.active && !removeWorldDeployables) {
+      this.abilities?.stopSkyeHealChannel?.(c);
+    } else {
+      c.skyeHealChannel = null;
+      if (c._skyeChannelAura) {
+        this.abilities?._disposeObject?.(c._skyeChannelAura);
+        c._skyeChannelAura = null;
+      }
+    }
 
     if (c.isLocalPlayer) {
       this.attachSteveShield(c, false);
@@ -604,15 +610,38 @@ export class GameEngine {
         this.abilities.walls,
         this.abilities.traps,
         this.abilities.deployables,
+        this.abilities.yoruClones,
+        this.abilities.thrownProjectiles,
       ]) {
         if (!Array.isArray(list)) continue;
         for (let i = list.length - 1; i >= 0; i--) {
           if (list[i]?.owner === c) {
             if (list[i].mesh) this.abilities._disposeObject?.(list[i].mesh);
+            if (list[i].reticleMesh) this.abilities._disposeObject?.(list[i].reticleMesh);
             list.splice(i, 1);
           }
         }
       }
+      if (Array.isArray(this.abilities.pendingTeleports)) {
+        for (let i = this.abilities.pendingTeleports.length - 1; i >= 0; i--) {
+          const tp = this.abilities.pendingTeleports[i];
+          if (tp?.unit === c) {
+            if (tp.startRing) this.abilities._disposeObject?.(tp.startRing);
+            if (tp.destRing) this.abilities._disposeObject?.(tp.destRing);
+            this.abilities.pendingTeleports.splice(i, 1);
+          }
+        }
+      }
+      if (Array.isArray(this.abilities.activeDashes)) {
+        for (let i = this.abilities.activeDashes.length - 1; i >= 0; i--) {
+          if (this.abilities.activeDashes[i]?.unit === c) {
+            this.abilities.activeDashes.splice(i, 1);
+          }
+        }
+      }
+      c.tpChannelUntil = 0;
+      c.tpDarknessActive = false;
+      c.activeAbilityEffects = {};
     }
   }
 
@@ -712,7 +741,16 @@ export class GameEngine {
         if (document.pointerLockElement !== this.canvas) this.onOpenSettings();
         return;
       }
-      if (this.hud?.isExpandedMapOpen?.()) return;
+      if (this.hud?.isExpandedMapOpen?.()) {
+        if (this.hud?.isMapTargeting?.() && this.localPlayer) {
+          const skillMap = { [kb.abilityC]: 'C', [kb.abilityQ]: 'Q', [kb.abilityE]: 'E', [kb.abilityX]: 'X' };
+          const sKey = skillMap[e.code];
+          if (sKey && this.abilities._isMinimapTargetedAbility(this.localPlayer, sKey, this.localPlayer.agent?.abilities?.[sKey])) {
+            this.abilities.castAbility(this.localPlayer, sKey);
+          }
+        }
+        return;
+      }
 
       this.keysDown.add(e.code);
       if (!this.localPlayer) return;
@@ -831,6 +869,8 @@ export class GameEngine {
           if (p.equippedAbility.isSovaBow) {
             p.equippedAbility.charging = true;
             p.equippedAbility.charge01 = 0;
+          } else if (p.equippedAbility.isSkyeHeal) {
+            this.abilities.startSkyeHealChannel(p);
           } else {
             this.abilities.castAbility(p, p.equippedAbility.slotKey, false, { executeEquipped: true });
           }
@@ -842,6 +882,10 @@ export class GameEngine {
         const p = this.localPlayer;
         if (p?.equippedAbility) {
           const kind = p.equippedAbility.ab?.kind;
+          if (p.agent?.id === 'yoru' && p.equippedAbility.slotKey === 'C') {
+            this.abilities.castAbility(p, p.equippedAbility.slotKey, false, { executeEquipped: true, rightClick: true, placeDormant: true });
+            return;
+          }
           if (kind === 'waylay_q' || kind === 'sage_heal' || (p.agent?.id === 'yoru' && kind === 'anchor_tp')) {
             this.abilities.castAbility(p, p.equippedAbility.slotKey, false, { executeEquipped: true, rightClick: true, placeStatic: true });
             return;
@@ -905,6 +949,9 @@ export class GameEngine {
           const ch = Math.max(0.35, p.equippedAbility.charge01 || 0.35);
           p.equippedAbility.charging = false;
           this.abilities.castAbility(p, p.equippedAbility.slotKey, false, { executeEquipped: true, charge01: ch });
+        }
+        if (p?.skyeHealChannel?.active) {
+          this.abilities.stopSkyeHealChannel(p);
         }
       }
       if (e.button === 2) {
@@ -970,7 +1017,18 @@ export class GameEngine {
       if (!u || u.isLocalPlayer) return;
       if (msg.pos) u.pos.set(msg.pos.x, msg.pos.y, msg.pos.z);
       u.yaw = msg.yaw; u.pitch = msg.pitch;
-      this.abilities.castAbility(u, msg.slot, true);
+      if (msg.skyeHealStop) {
+        if (u.skyeHealChannel) u.skyeHealChannel.isRemoteStop = true;
+        this.abilities.stopSkyeHealChannel(u, true);
+        return;
+      }
+      this.abilities.castAbility(u, msg.slot, true, {
+        placeDormant: !!msg.placeDormant,
+        releaseDormant: !!msg.releaseDormant,
+        rightClick: !!msg.rightClick,
+        targetPos: msg.targetPos || null,
+        fromMapTarget: !!msg.targetPos,
+      });
     });
 
     this.network.on('shoot_event', (msg) => {
@@ -1379,6 +1437,7 @@ export class GameEngine {
       const ru = unit.razeUlt;
       ru.active = false;
       ru.ammo = 0;
+      unit._razeRocketUntil = this.time + 3.0;
       const eyePos = new THREE.Vector3(unit.pos.x, unit.pos.y + 1.45, unit.pos.z);
       const cosP = Math.cos(unit.pitch || 0);
       const dir = new THREE.Vector3(-Math.sin(unit.yaw) * cosP, Math.sin(unit.pitch || 0), -Math.cos(unit.yaw) * cosP).normalize();
@@ -2285,6 +2344,24 @@ export class GameEngine {
         firstBlood: isFirstBlood,
         shutdown: hadBounty,
       });
+      if (killerUnit.isLocalPlayer) {
+        const kid = killerUnit.agent?.id;
+        const ultKillActive =
+          (kid === 'jett' && killerUnit.jettUlt?.active) ||
+          (kid === 'chamber' && killerUnit.chamberUlt?.active) ||
+          (kid === 'neon' && (killerUnit.neonUltUntil || 0) > this.time) ||
+          (kid === 'reyna' && (killerUnit.reynaUltUntil || 0) > this.time) ||
+          (kid === 'raze' && ((killerUnit._razeRocketUntil || 0) > this.time || killerUnit.razeUlt?.active)) ||
+          (kid === 'brimstone' && (killerUnit._brimUltUntil || 0) > this.time) ||
+          (kid === 'omen' && (killerUnit._omenUltKillUntil || 0) > this.time) ||
+          (kid === 'yoru' && (killerUnit._yoruPostUltKillUntil || 0) > this.time) ||
+          (kid === 'iso' && this.abilities?.isoDuel?.caster === killerUnit);
+        if (ultKillActive) {
+          setTimeout(() => {
+            soundEngine.playChampionVoice(kid, 'X', { isLocal: true, variantKey: 'X_kill', force: true });
+          }, 650);
+        }
+      }
     } else {
       const killerLabel = killer?.isMonster ? killer.name : 'Trụ / Lính';
       this.hud.addKillFeed(killerLabel, victim.agent.name, victim.team === 'blue' ? 'red' : 'blue');
@@ -2372,6 +2449,8 @@ export class GameEngine {
     if (!gun) return false;
     if (champ.isLocalPlayer && !this.canShop(champ)) return false;
     if (champ.ownedGuns.has(gunId)) {
+      if (champ.skyeHealChannel?.active) this.abilities?.stopSkyeHealChannel?.(champ);
+      else if (champ.equippedAbility) champ.equippedAbility = null;
       champ.gunId = gunId;
       champ.maxAmmo = gun.mag;
       champ.ammo = gun.mag;
@@ -2383,17 +2462,26 @@ export class GameEngine {
       return true;
     }
     if (champ.gold < gun.cost) return false;
+    if (champ.skyeHealChannel?.active) this.abilities?.stopSkyeHealChannel?.(champ);
+    else if (champ.equippedAbility) champ.equippedAbility = null;
     const prevGun = champ.gunId;
     champ.gold -= gun.cost;
     champ.ownedGuns.add(gunId);
     champ.gunId = gunId;
     champ.maxAmmo = gun.mag;
     champ.ammo = gun.mag;
-    champ.shopUndoStack?.push({ kind: 'gun', gunId, prevGun, cost: gun.cost });
+    champ.lastShopUndo = {
+      kind: 'gun',
+      gunId,
+      prevGun,
+      cost: gun.cost,
+      expiresAt: performance.now() + 5000,
+    };
     recalcStats(champ);
     if (champ.isLocalPlayer) {
       this._equipFirstPersonGun(gunId);
       soundEngine.playShopBuy('gun', false);
+      this.hud?.update?.();
     }
     return true;
   }
@@ -2404,14 +2492,26 @@ export class GameEngine {
     if (champ.isLocalPlayer && !this.canShop(champ)) return false;
 
     if (it.trinket) {
+      const prevTrinket = champ.trinket || 'stealth_ward';
+      if (prevTrinket === itemId) return false;
       champ.trinket = itemId;
-      if (champ.isLocalPlayer) soundEngine.playShopBuy('item', false);
+      champ.lastShopUndo = {
+        kind: 'trinket',
+        itemId,
+        prevTrinket,
+        expiresAt: performance.now() + 5000,
+      };
+      if (champ.isLocalPlayer) {
+        soundEngine.playShopBuy('item', false);
+        this.hud?.update?.();
+      }
       return true;
     }
 
     if (it.elixir) {
       if (champ.gold < it.cost) return false;
       champ.gold -= it.cost;
+      const prevBuff = (champ.buffs || []).find((b) => b.elixirId === itemId) || null;
       champ.buffs = (champ.buffs || []).filter((b) => b.elixirId !== itemId);
       const buff = { elixirId: itemId, name: it.name, until: this.time + 180 };
       if (itemId === 'elixir_iron') {
@@ -2425,7 +2525,13 @@ export class GameEngine {
         buff.lifeStealBoost = 0.12;
       }
       champ.buffs.push(buff);
-      champ.shopUndoStack?.push({ kind: 'elixir', itemId, cost: it.cost });
+      champ.lastShopUndo = {
+        kind: 'elixir',
+        itemId,
+        cost: it.cost,
+        prevBuff,
+        expiresAt: performance.now() + 5000,
+      };
       champ._matchTime = this.time;
       recalcStats(champ);
       if (champ.isLocalPlayer) soundEngine.playShopBuy('item', false);
@@ -2435,19 +2541,35 @@ export class GameEngine {
     const { effectiveCost, consumedIndices } = getEffectiveItemPurchase(itemId, champ.items);
     const activeCount = champ.items.filter(Boolean).length;
     if (champ.gold < effectiveCost || activeCount - consumedIndices.length >= 6) return false;
-    const restoredItems = [];
+    const restoredEntries = [];
     for (const idx of consumedIndices) {
-      restoredItems.push(champ.items[idx]);
+      restoredEntries.push({ idx, itemId: champ.items[idx] });
       champ.items[idx] = null;
     }
     champ.gold -= effectiveCost;
     const emptyIdx = champ.items.findIndex((x) => !x);
-    if (emptyIdx >= 0 && emptyIdx < 6) champ.items[emptyIdx] = itemId;
-    else champ.items.push(itemId);
-    champ.shopUndoStack?.push({ kind: 'item', itemId, cost: effectiveCost, restoredItems });
+    let placedIdx;
+    if (emptyIdx >= 0 && emptyIdx < 6) {
+      champ.items[emptyIdx] = itemId;
+      placedIdx = emptyIdx;
+    } else {
+      placedIdx = champ.items.length;
+      champ.items.push(itemId);
+    }
+    champ.lastShopUndo = {
+      kind: 'item',
+      itemId,
+      cost: effectiveCost,
+      placedIdx,
+      restoredEntries,
+      expiresAt: performance.now() + 5000,
+    };
     champ._matchTime = this.time;
     recalcStats(champ);
-    if (champ.isLocalPlayer) soundEngine.playShopBuy('item', it.tier === 'legendary');
+    if (champ.isLocalPlayer) {
+      soundEngine.playShopBuy('item', it.tier === 'legendary');
+      this.hud?.update?.();
+    }
     return true;
   }
 
@@ -2457,23 +2579,69 @@ export class GameEngine {
     const tmp = champ.items[fromIdx] || null;
     champ.items[fromIdx] = champ.items[toIdx] || null;
     champ.items[toIdx] = tmp;
+    const undo = champ.lastShopUndo;
+    if (undo) {
+      const remap = (idx) => (idx === fromIdx ? toIdx : idx === toIdx ? fromIdx : idx);
+      if (undo.kind === 'item') {
+        undo.placedIdx = remap(undo.placedIdx);
+        for (const e of undo.restoredEntries || []) e.idx = remap(e.idx);
+      } else if (undo.kind === 'sell') {
+        undo.slotIdx = remap(undo.slotIdx);
+      }
+    }
     this.hud?.update?.();
     return true;
   }
 
+  getShopUndoRemainingMs(champ) {
+    if (!champ?.lastShopUndo) return 0;
+    const rem = champ.lastShopUndo.expiresAt - performance.now();
+    if (rem <= 0) {
+      champ.lastShopUndo = null;
+      return 0;
+    }
+    return rem;
+  }
+
   undoLastPurchase(champ) {
-    if (!champ || !this.canShop(champ) || !champ.shopUndoStack?.length) return false;
-    const last = champ.shopUndoStack.pop();
+    if (!champ || !this.canShop(champ)) return false;
+    if (this.getShopUndoRemainingMs(champ) <= 0) return false;
+    const last = champ.lastShopUndo;
+    champ.lastShopUndo = null;
     if (last.kind === 'item') {
-      const idx = champ.items.lastIndexOf(last.itemId);
-      if (idx >= 0) champ.items.splice(idx, 1);
-      for (const rid of last.restoredItems || []) {
-        if (champ.items.length < 6) champ.items.push(rid);
+      if (last.placedIdx >= 0 && champ.items[last.placedIdx] === last.itemId) {
+        champ.items[last.placedIdx] = null;
+      } else {
+        const idx = champ.items.lastIndexOf(last.itemId);
+        if (idx >= 0) champ.items[idx] = null;
+      }
+      for (const entry of last.restoredEntries || []) {
+        if (entry.idx >= 0 && entry.idx < 6 && !champ.items[entry.idx]) {
+          champ.items[entry.idx] = entry.itemId;
+        } else {
+          const emp = champ.items.findIndex((x) => !x);
+          if (emp >= 0 && emp < 6) champ.items[emp] = entry.itemId;
+          else if (champ.items.length < 6) champ.items.push(entry.itemId);
+        }
       }
       champ.gold += last.cost;
+    } else if (last.kind === 'sell') {
+      if (last.slotIdx >= 0 && last.slotIdx < 6 && !champ.items[last.slotIdx]) {
+        champ.items[last.slotIdx] = last.itemId;
+      } else {
+        const emp = champ.items.findIndex((x) => !x);
+        if (emp >= 0 && emp < 6) champ.items[emp] = last.itemId;
+        else if (champ.items.length < 6) champ.items.push(last.itemId);
+      }
+      champ.gold = Math.max(0, champ.gold - last.refund);
     } else if (last.kind === 'elixir') {
       champ.buffs = (champ.buffs || []).filter((b) => b.elixirId !== last.itemId);
+      if (last.prevBuff && last.prevBuff.until > this.time) {
+        champ.buffs.push(last.prevBuff);
+      }
       champ.gold += last.cost;
+    } else if (last.kind === 'trinket') {
+      champ.trinket = last.prevTrinket || 'stealth_ward';
     } else if (last.kind === 'gun') {
       champ.ownedGuns.delete(last.gunId);
       champ.gunId = last.prevGun || 'spectre';
@@ -2485,7 +2653,10 @@ export class GameEngine {
     }
     champ._matchTime = this.time;
     recalcStats(champ);
-    if (champ.isLocalPlayer) soundEngine.playShopUndo();
+    if (champ.isLocalPlayer) {
+      soundEngine.playShopUndo();
+      this.hud?.update?.();
+    }
     return true;
   }
 
@@ -2494,10 +2665,21 @@ export class GameEngine {
     if (!itemId) return false;
     if (champ.isLocalPlayer && !this.canShop(champ)) return false;
     const it = ITEM_MAP[itemId];
+    const refund = Math.round((it?.cost || 100) * 0.7);
     champ.items[slotIdx] = null;
-    champ.gold += Math.round((it?.cost || 100) * 0.7);
+    champ.gold += refund;
+    champ.lastShopUndo = {
+      kind: 'sell',
+      itemId,
+      slotIdx,
+      refund,
+      expiresAt: performance.now() + 5000,
+    };
     recalcStats(champ);
-    if (champ.isLocalPlayer) soundEngine.playShopSell();
+    if (champ.isLocalPlayer) {
+      soundEngine.playShopSell();
+      this.hud?.update?.();
+    }
     return true;
   }
 
@@ -2552,6 +2734,8 @@ export class GameEngine {
 
   startRecall(champ) {
     if (!champ.alive || champ.recallTimer > 0) return;
+    if (champ.skyeHealChannel?.active) this.abilities?.stopSkyeHealChannel?.(champ);
+    else if (champ.equippedAbility) champ.equippedAbility = null;
     champ.recallTimer = 6.0;
     if (champ.isLocalPlayer) soundEngine.playAbility('recall');
   }
@@ -2727,8 +2911,8 @@ export class GameEngine {
             c.mp = Math.min(c.maxMp, c.mp + c.maxMp * 0.16 * dt);
           }
         }
-      } else if (c.shopUndoStack?.length) {
-        c.shopUndoStack.length = 0;
+      } else if (!this.canShop(c) && c.lastShopUndo) {
+        c.lastShopUndo = null;
       }
 
       if (c.items.includes('warmog') && now - (c.lastCombatTime || 0) >= 6) {
@@ -3221,6 +3405,22 @@ export class GameEngine {
     } else if (this._kjPreviewMesh) {
       this._kjPreviewMesh.visible = false;
     }
+
+    if (p?.equippedAbility?.isYoruClone) {
+      if (!this._yoruClonePreviewMesh) {
+        this._yoruClonePreviewMesh = new THREE.Mesh(
+          new THREE.RingGeometry(0.65, 0.92, 24),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false })
+        );
+        this._yoruClonePreviewMesh.rotation.x = -Math.PI / 2;
+        this.scene.add(this._yoruClonePreviewMesh);
+      }
+      const tgt = this.abilities._aimGroundPoint(p, p.equippedAbility.p?.placeRange || 14);
+      this._yoruClonePreviewMesh.visible = true;
+      this._yoruClonePreviewMesh.position.set(tgt.x, 0.14, tgt.z);
+    } else if (this._yoruClonePreviewMesh) {
+      this._yoruClonePreviewMesh.visible = false;
+    }
   }
 
   _updateNeonContinuousLaser(p) {
@@ -3297,10 +3497,13 @@ export class GameEngine {
     this.camera.rotation.y = p.yaw;
     this.camera.rotation.x = p.alive ? p.pitch : -0.55;
 
-    // ADS / Chamber Scope FOV Zoom
+    // ADS / Chamber Scope FOV Zoom + Yoru Teleport Arrival Distortion
     const isChamberScoped = p.alive && !!p.chamberUlt?.active && this.mouseDownRight && !this.shop.isOpen() && !this.hud.isChatOpen();
     const isAds = p.alive && this.mouseDownRight && !p.agent?.noGun && !WEAPONS[p.gunId || 'spectre']?.noAds && document.pointerLockElement === this.canvas;
-    const targetFov = isChamberScoped ? 30 : (this.settings.fov || 85) - (isAds ? 14 : 0);
+    const yoruTpPulse = p.alive && (p.yoruTpFlashUntil || 0) > this.time
+      ? Math.max(0, (p.yoruTpFlashUntil - this.time) / 0.36) * 7.5
+      : 0;
+    const targetFov = (isChamberScoped ? 30 : (this.settings.fov || 85) - (isAds ? 14 : 0)) + yoruTpPulse;
     if (Math.abs(this.camera.fov - targetFov) > 0.1) {
       this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 15);
       this.camera.updateProjectionMatrix();
@@ -3350,10 +3553,17 @@ export class GameEngine {
         } else {
           const pv = this.fpEquippedAbilityRig.userData?.pivot;
           if (pv) {
-            if (!this.fpEquippedAbilityRig.userData?.noBob) {
-              pv.position.y = -0.22 + Math.sin(this.time * 3.0) * 0.008;
+            if (eq.isSkyeHeal && p.skyeHealChannel?.active) {
+              pv.position.y = -0.15 + Math.sin(this.time * 9.0) * 0.018;
+              pv.rotation.z = Math.sin(this.time * 6.5) * 0.08;
+              pv.rotation.y = 0;
+            } else {
+              if (!this.fpEquippedAbilityRig.userData?.noBob) {
+                pv.position.y = -0.22 + Math.sin(this.time * 3.0) * 0.008;
+              }
+              pv.rotation.z = 0;
+              pv.rotation.y = 0;
             }
-            pv.rotation.y = 0;
           }
         }
       }
@@ -3503,6 +3713,11 @@ export class GameEngine {
     setFx('fx-damage', p.alive && now - (p.lastCombatTime || -99) < 0.25 && p.hp < p.maxHp * 0.45);
     setFx('fx-dash-wind', p.alive && ((p.dashingUntil || 0) > now || (p.dashWindFxUntil || 0) > now));
     setFx('fx-chamber-tp', p.alive && (p.chamberTpUntil || 0) > now);
+    const yoruTpEl = document.getElementById('fx-yoru-tp');
+    if (yoruTpEl) {
+      const yoruRem = p.alive ? Math.max(0, (p.yoruTpFlashUntil || 0) - now) : 0;
+      yoruTpEl.style.opacity = yoruRem > 0 ? String(Math.min(1, yoruRem / 0.36).toFixed(2)) : '0';
+    }
 
     // Enemy Yoru Ultimate proximity warning within 3m (#fx-yoru-near)
     const yoruNear = p.alive && this.champions.some(
@@ -3594,11 +3809,75 @@ export class GameEngine {
     }
   }
 
+  resetPracticeMap() {
+    this.time = 0;
+    this.blueKills = 0;
+    this.redKills = 0;
+    this.firstBloodDone = false;
+    this.teamDrakeKills = { blue: 0, red: 0 };
+    this.drakeRetired = false;
+    this.teamBaronUntil = { blue: 0, red: 0 };
+    this.practiceZeroCd = false;
+    this.activePings = [];
+    for (const orb of this.kirbyOrbs || []) {
+      if (orb?.mesh) this.scene.remove(orb.mesh);
+    }
+    this.kirbyOrbs = [];
+
+    const cdBtn = document.querySelector('#practice-toolbar button[data-pt="cd"]');
+    if (cdBtn) {
+      cdBtn.classList.remove('active');
+      cdBtn.textContent = 'Hồi chiêu 0s: TẮT';
+    }
+
+    this.abilities?.clearAll?.();
+    this.entities?.resetToInitial?.();
+
+    const worldLayer = document.getElementById('world-ui-layer');
+    if (worldLayer) worldLayer.innerHTML = '';
+    this.hud?.worldBars?.clear?.();
+    document.getElementById('hit-target-hp')?.classList.add('hidden');
+    for (const hid of ['hud-announcement', 'death-overlay', 'recall-bar-wrap', 'skye-channel-bar-wrap', 'turret-aggro-warn', 'brush-status-pill', 'hud-tooltip', 'hud-iso-duel']) {
+      document.getElementById(hid)?.classList.add('hidden');
+    }
+    const kf = document.getElementById('hud-kill-feed');
+    if (kf) kf.innerHTML = '';
+    for (const fxId of ['fx-blind', 'fx-nearsight', 'fx-freddy-scratch', 'fx-concuss', 'fx-damage', 'fx-stasis', 'fx-yoru-near', 'fx-tp-darkness', 'fx-chamber-tp', 'fx-yoru-tp', 'fx-dash-wind']) {
+      const el = document.getElementById(fxId);
+      if (el) el.style.opacity = '0';
+    }
+    const ultBorderEl = document.getElementById('fx-ult-border');
+    if (ultBorderEl) {
+      ultBorderEl.classList.remove(...ULT_BORDER_CLASSES);
+      ultBorderEl.style.opacity = '0';
+    }
+    this._lastUltBorderSig = '';
+    if (this.scene?.fog && this._baseFogColor) {
+      this.scene.fog.density = this._baseFogDensity ?? 0.0024;
+      this.scene.fog.color.copy(this._baseFogColor);
+    }
+  }
+
   destroy() {
     this.running = false;
     clearTimeout(this._pingHoldTimer);
     document.getElementById('ping-wheel')?.classList.add('hidden');
+    document.getElementById('modal-scoreboard')?.classList.add('hidden');
+    this.shop?.close?.();
     this.hud?.closeExpandedMap?.();
+    if (document.pointerLockElement === this.canvas) {
+      try { document.exitPointerLock(); } catch (_) {}
+    }
+    if (this.mode === 'practice') {
+      this.resetPracticeMap();
+    } else {
+      this.entities?.clearDummies?.();
+      this.abilities?.clearAll?.();
+      const worldLayer = document.getElementById('world-ui-layer');
+      if (worldLayer) worldLayer.innerHTML = '';
+      this.hud?.worldBars?.clear?.();
+    }
+    setSolidStructures([]);
     window.removeEventListener('resize', this._onResize);
     window.removeEventListener('keydown', this._onKeyDown);
     window.removeEventListener('keyup', this._onKeyUp);

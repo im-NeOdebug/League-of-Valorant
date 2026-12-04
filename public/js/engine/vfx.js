@@ -2827,4 +2827,196 @@ export class ElementalVFX {
     const ret = this.createLandingReticle(x, z, radius * 0.7, color);
     this.effects.push({ mesh: ret, age: 0, duration, expand: 0 });
   }
+
+  spawnYoruTeleportRift(fromX, fromZ, toX, toZ, color = 0x2563eb) {
+    const portalYaw = Math.atan2(toX - fromX, toZ - fromZ);
+    const spawnRiftPortal = (x, z, isArrival) => {
+      const grp = new THREE.Group();
+      const coreMat = new THREE.MeshBasicMaterial({
+        color: isArrival ? 0x1d4ed8 : 0x0f172a,
+        transparent: true,
+        opacity: 0.9,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      coreMat.userData = {};
+      const core = new THREE.Mesh(new THREE.CircleGeometry(0.85, 24), coreMat);
+      core.userData.baseOp = 0.9;
+      core.scale.set(0.62, 1.45, 1);
+      core.position.y = 1.15;
+
+      const rim = new THREE.Mesh(
+        new THREE.TorusGeometry(0.95, 0.08, 8, 28),
+        new THREE.MeshBasicMaterial({
+          color: isArrival ? 0x38bdf8 : color,
+          transparent: true,
+          opacity: 0.95,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      rim.userData.baseOp = 0.95;
+      rim.scale.set(0.66, 1.48, 1);
+      rim.position.y = 1.15;
+
+      const rimCross = new THREE.Mesh(
+        new THREE.TorusGeometry(0.92, 0.055, 8, 24),
+        new THREE.MeshBasicMaterial({
+          color: isArrival ? 0x60a5fa : color,
+          transparent: true,
+          opacity: 0.78,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      rimCross.userData.baseOp = 0.78;
+      rimCross.scale.set(0.62, 1.42, 1);
+      rimCross.rotation.y = Math.PI / 2;
+      rimCross.position.y = 1.15;
+
+      const accent = new THREE.Mesh(
+        new THREE.TorusGeometry(1.12, 0.045, 6, 20),
+        new THREE.MeshBasicMaterial({
+          color: 0xf97316,
+          transparent: true,
+          opacity: 0.88,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      accent.userData.baseOp = 0.88;
+      accent.scale.set(0.75, 1.35, 1);
+      accent.rotation.z = 0.45;
+      accent.position.y = 1.15;
+
+      const groundRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.9, 1.45, 32),
+        new THREE.MeshBasicMaterial({
+          color: isArrival ? 0x38bdf8 : color,
+          transparent: true,
+          opacity: 0.9,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      groundRing.userData.baseOp = 0.9;
+      groundRing.rotation.x = -Math.PI / 2;
+      groundRing.position.y = 0.12;
+
+      grp.add(core, rim, rimCross, accent, groundRing);
+      grp.rotation.y = portalYaw;
+      grp.position.set(x, 0, z);
+      this.scene.add(grp);
+      const dur = isArrival ? 0.56 : 0.48;
+      this.effects.push({
+        mesh: grp,
+        age: 0,
+        duration: dur,
+        onUpdate: (e, dt) => {
+          const p = Math.min(1, e.age / e.duration);
+          const sc = isArrival ? (1.25 - p * 0.4) : (1.0 - p * 0.55);
+          core.scale.set(0.62 * sc, 1.45 * sc, 1);
+          rim.rotation.z += dt * (isArrival ? -5.5 : 5.5);
+          rimCross.rotation.x += dt * (isArrival ? 5.0 : -5.0);
+          accent.rotation.z -= dt * 7.0;
+          groundRing.scale.setScalar(1 + p * (isArrival ? 1.4 : 0.9));
+        },
+      });
+    };
+
+    // 1. Departure burst & rift at old position
+    spawnRiftPortal(fromX, fromZ, false);
+    this.spawnImpactBurst(fromX, 0.35, fromZ, 2.8, 'cosmic', color, 0.48);
+
+    // 2. Arrival burst & rift at new position
+    spawnRiftPortal(toX, toZ, true);
+    this.spawnImpactBurst(toX, 0.35, toZ, 3.4, 'cosmic', 0x38bdf8, 0.58);
+
+    // 3. Tether / dimensional streak between departure & arrival
+    const dist = Math.hypot(toX - fromX, toZ - fromZ);
+    if (dist > 0.25) {
+      const startVec = new THREE.Vector3(fromX, 1.15, fromZ);
+      const endVec = new THREE.Vector3(toX, 1.15, toZ);
+      this.spawnElementalBeam(startVec, endVec, 'electric', color, 0.22, 0.38);
+      this.spawnElementalBeam(startVec, endVec, 'cosmic', 0x38bdf8, 0.10, 0.32);
+
+      const segs = Math.min(20, Math.max(5, Math.round(dist * 0.6)));
+      for (let i = 0; i <= segs; i++) {
+        const t = i / segs;
+        this._addParticle({
+          x: fromX + (toX - fromX) * t + (Math.random() - 0.5) * 0.35,
+          y: 1.05 + (Math.random() - 0.5) * 0.55,
+          z: fromZ + (toZ - fromZ) * t + (Math.random() - 0.5) * 0.35,
+          vx: (Math.random() - 0.5) * 1.4,
+          vy: 0.6 + Math.random() * 1.2,
+          vz: (Math.random() - 0.5) * 1.4,
+          size: 0.65,
+          endSize: 0.08,
+          color: i % 3 === 0 ? 0xf97316 : 0x38bdf8,
+          map: this.tex.lightning,
+          opacity: 0.92,
+          duration: 0.36 + Math.random() * 0.14,
+          gravity: 0.4,
+        });
+      }
+    }
+  }
+
+  createSkyeChannelAura(radius = 4.0) {
+    const grp = new THREE.Group();
+    const outerRing = new THREE.Mesh(
+      new THREE.RingGeometry(Math.max(0.5, radius - 0.18), radius, 40),
+      new THREE.MeshBasicMaterial({
+        color: 0x4ade80,
+        transparent: true,
+        opacity: 0.85,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    outerRing.rotation.x = -Math.PI / 2;
+    outerRing.position.y = 0.08;
+
+    const innerDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(radius, 36),
+      new THREE.MeshBasicMaterial({
+        map: this.tex.runeRing,
+        color: 0x22c55e,
+        transparent: true,
+        opacity: 0.42,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    innerDisc.rotation.x = -Math.PI / 2;
+    innerDisc.position.y = 0.06;
+
+    const nodes = [];
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const orb = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.16, 0),
+        new THREE.MeshBasicMaterial({ color: 0x86efac, transparent: true, opacity: 0.92 })
+      );
+      orb.position.set(Math.cos(a) * (radius * 0.72), 0.75, Math.sin(a) * (radius * 0.72));
+      orb.userData = { baseAng: a, rad: radius * 0.72, phase: i * 1.05 };
+      nodes.push(orb);
+      grp.add(orb);
+    }
+
+    grp.add(innerDisc, outerRing);
+    grp.userData.innerDisc = innerDisc;
+    grp.userData.nodes = nodes;
+    return grp;
+  }
+
+  spawnSkyeHealTether(fromPos, toPos) {
+    const start = new THREE.Vector3(fromPos.x, (fromPos.y || 0) + 1.15, fromPos.z);
+    const end = new THREE.Vector3(toPos.x, (toPos.y || 0) + 1.15, toPos.z);
+    this.spawnElementalBeam(start, end, 'nature', 0x4ade80, 0.11, 0.28);
+    this.spawnImpactBurst(toPos.x, (toPos.y || 0) + 0.35, toPos.z, 1.35, 'heal', 0x86efac, 0.34);
+  }
 }

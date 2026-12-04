@@ -74,6 +74,7 @@ let activeGame = null;
 let lastLaunchParams = null;
 const hudUI = new HudUI(settings);
 const shopUI = new ShopUI();
+shopUI.prewarm();
 
 function showToast(msg) {
   const el = document.getElementById('toast-banner');

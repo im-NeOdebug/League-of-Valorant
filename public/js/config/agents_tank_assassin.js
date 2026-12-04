@@ -9,7 +9,7 @@ export const AGENTS_TANK_ASSASSIN = [
     origin: 'Valorant',
     bio: 'Đặc vụ Thụy Điển dùng cánh tay cơ khí bắn sóng địa chấn xuyên tường làm choáng toàn bộ đội hình địch.',
     colors: { primary: 0xc2410c, secondary: 0x431407, accent: 0xfacc15, skin: 0xe6b89c, hair: 0x7c2d12, style: 'armored' },
-    baseStats: { hp: 650, hpLvl: 108, mp: 320, mpLvl: 42, ad: 64, adLvl: 3.4, armor: 40, armorLvl: 4.5, mr: 34, mrLvl: 2.05, ms: 338, as: 0.68, asLvl: 0.022 },
+    baseStats: { hp: 780, hpLvl: 129.6, mp: 320, mpLvl: 42, ad: 64, adLvl: 3.4, armor: 48, armorLvl: 5.4, mr: 40.8, mrLvl: 2.46, ms: 338, as: 0.68, asLvl: 0.022 },
     passive: { name: 'Lõi Cơ Khí', icon: '🦾', desc: 'Kỹ năng trúng tướng địch tăng 15 Giáp và Kháng phép cộng dồn tối đa 3 lần trong 5s.' },
     abilities: {
       C: {
@@ -42,7 +42,7 @@ export const AGENTS_TANK_ASSASSIN = [
     origin: 'Valorant',
     bio: 'Đặc vụ bất tử có khả năng hút sinh lực, thả khói che tầm nhìn kể cả sau khi gục và tự hồi sinh bằng chiêu cuối.',
     colors: { primary: 0xdb2777, secondary: 0x3b0764, accent: 0x38bdf8, skin: 0xf1d2c2, hair: 0xf472b6, style: 'hooded' },
-    baseStats: { hp: 640, hpLvl: 106, mp: 340, mpLvl: 45, ad: 62, adLvl: 3.3, armor: 38, armorLvl: 4.2, mr: 34, mrLvl: 2.05, ms: 342, as: 0.70, asLvl: 0.024 },
+    baseStats: { hp: 768, hpLvl: 127.2, mp: 340, mpLvl: 45, ad: 62, adLvl: 3.3, armor: 45.6, armorLvl: 5.04, mr: 40.8, mrLvl: 2.46, ms: 342, as: 0.70, asLvl: 0.024 },
     passive: { name: 'Tinh Hoa Bất Diệt', icon: '🦋', desc: 'Tham gia hạ gục giúp hồi ngay 12% Máu tối đa.' },
     abilities: {
       C: {
@@ -75,7 +75,7 @@ export const AGENTS_TANK_ASSASSIN = [
     origin: 'Valorant',
     bio: 'Đặc vụ Anh Quốc điều khiển ngọn lửa vừa thiêu đốt kẻ thù vừa tự hồi máu cho bản thân và tái sinh từ tro tàn.',
     colors: { primary: 0xf97316, secondary: 0x1e293b, accent: 0xfde047, skin: 0x8d5524, hair: 0x111827, style: 'jacket' },
-    baseStats: { hp: 645, hpLvl: 107, mp: 330, mpLvl: 42, ad: 63, adLvl: 3.3, armor: 38, armorLvl: 4.3, mr: 34, mrLvl: 2.05, ms: 340, as: 0.70, asLvl: 0.023 },
+    baseStats: { hp: 774, hpLvl: 128.4, mp: 330, mpLvl: 42, ad: 63, adLvl: 3.3, armor: 45.6, armorLvl: 5.16, mr: 40.8, mrLvl: 2.46, ms: 340, as: 0.70, asLvl: 0.023 },
     passive: { name: 'Hấp Thụ Lửa', icon: '🔥', desc: 'Đứng trong lửa của bản thân giúp Phoenix hồi máu liên tục.' },
     abilities: {
       C: {
@@ -108,7 +108,7 @@ export const AGENTS_TANK_ASSASSIN = [
     origin: 'Valorant (2025)',
     bio: 'Đặc vụ Senegal với DNA đột biến khắc chế toàn bộ trang bị ném của đối thủ và hóa khổng lồ miễn nhiễm khống chế.',
     colors: { primary: 0x6d28d9, secondary: 0x18181b, accent: 0x22d3ee, skin: 0x6b4226, hair: 0x09090b, style: 'armored' },
-    baseStats: { hp: 660, hpLvl: 112, mp: 310, mpLvl: 40, ad: 65, adLvl: 3.5, armor: 42, armorLvl: 4.6, mr: 36, mrLvl: 2.05, ms: 336, as: 0.68, asLvl: 0.021 },
+    baseStats: { hp: 792, hpLvl: 134.4, mp: 310, mpLvl: 40, ad: 65, adLvl: 3.5, armor: 50.4, armorLvl: 5.52, mr: 43.2, mrLvl: 2.46, ms: 336, as: 0.68, asLvl: 0.021 },
     passive: { name: 'Vỏ Bọc Đột Biến', icon: '🧬', desc: 'Giảm 10% sát thương nhận vào từ kỹ năng.' },
     abilities: {
       C: {
@@ -141,7 +141,7 @@ export const AGENTS_TANK_ASSASSIN = [
     origin: 'Valorant',
     bio: 'Người máy chiến đấu được chế tạo để tiêu diệt Kẻ Rạng Ngời bằng dao áp chế kỹ năng và xung quá tải.',
     colors: { primary: 0x2563eb, secondary: 0x334155, accent: 0x38bdf8, skin: 0x475569, hair: 0x1e293b, style: 'robot' },
-    baseStats: { hp: 645, hpLvl: 106, mp: 320, mpLvl: 40, ad: 64, adLvl: 3.3, armor: 39, armorLvl: 4.3, mr: 35, mrLvl: 2.05, ms: 340, as: 0.70, asLvl: 0.023 },
+    baseStats: { hp: 774, hpLvl: 127.2, mp: 320, mpLvl: 40, ad: 64, adLvl: 3.3, armor: 46.8, armorLvl: 5.16, mr: 42, mrLvl: 2.46, ms: 340, as: 0.70, asLvl: 0.023 },
     passive: { name: 'Lõi Kháng Năng Lượng', icon: '🤖', desc: 'Nhận thêm +15% Giáp và Kháng phép khi đang có lá chắn hoặc bật Chiêu cuối.' },
     abilities: {
       C: {
@@ -174,7 +174,7 @@ export const AGENTS_TANK_ASSASSIN = [
     origin: 'Valorant',
     bio: 'Đặc vụ điều khiển cổ vật nước tạo khiên chắn đạn, sóng thủy triều đẩy lùi và xoáy nước làm choáng diện rộng.',
     colors: { primary: 0x0284c7, secondary: 0x0f172a, accent: 0x5eead4, skin: 0xa1623b, hair: 0x1e293b, style: 'armored' },
-    baseStats: { hp: 640, hpLvl: 106, mp: 350, mpLvl: 45, ad: 62, adLvl: 3.3, armor: 38, armorLvl: 4.2, mr: 35, mrLvl: 2.05, ms: 338, as: 0.67, asLvl: 0.020 },
+    baseStats: { hp: 768, hpLvl: 127.2, mp: 350, mpLvl: 45, ad: 62, adLvl: 3.3, armor: 45.6, armorLvl: 5.04, mr: 42, mrLvl: 2.46, ms: 338, as: 0.67, asLvl: 0.020 },
     passive: { name: 'Thủy Triều Bảo Hộ', icon: '🌊', desc: 'Mỗi lần tạo tường nước hoặc vòm nước sẽ hồi 5% Máu tối đa.' },
     abilities: {
       C: {
@@ -296,8 +296,8 @@ export const AGENTS_TANK_ASSASSIN = [
       },
       X: {
         name: 'Từ Cõi Bóng Tối (From the Shadows)', icon: '💀', cd: [95, 80, 65], mana: [100, 100, 100], maxRank: 3,
-        desc: 'Dịch chuyển tầm xa 55m, nhận 250–450 Lá chắn, gây 140–300 (+80% AP) ST Phép và Mù 1.4s.',
-        kind: 'blink', params: { fpProp: 'omen_tp', range: 55, tpDelay: 0.5, tpDarkness: true, shield: 250, shieldPerRank: 100, aoedmg: 140, dmgPerRank: 80, apRatio: 0.8, dmgType: 'magic', radius: 7.5, color: 0x4338ca },
+        desc: 'Dịch chuyển tầm xa 80m qua bản đồ, nhận 250–450 Lá chắn, gây 140–300 (+80% AP) ST Phép và Mù 1.4s.',
+        kind: 'blink', params: { fpProp: 'omen_tp', range: 80, tpDelay: 0.5, tpDarkness: true, shield: 250, shieldPerRank: 100, aoedmg: 140, dmgPerRank: 80, apRatio: 0.8, dmgType: 'magic', radius: 7.5, color: 0x4338ca },
       },
     },
   },
@@ -314,8 +314,8 @@ export const AGENTS_TANK_ASSASSIN = [
     abilities: {
       C: {
         name: 'Đánh Lạc Hướng (Fakeout)', icon: '🪞', cd: [14, 13, 12, 11, 10], mana: [50, 50, 50, 50, 50], maxRank: 5,
-        desc: 'Thả phân thân chạy thẳng; khi bị bắn trúng phát nổ gây 75–175 (+60% AP) ST Phép, Choáng và Flash 2.0s.',
-        kind: 'seeker', params: { fpProp: 'yoru_clone', petType: 'yoru_clone', detectRange: 14, range: 30, speed: 10, radius: 7.5, dmg: 75, dmgPerRank: 25, apRatio: 0.6, flashOnDetonate: true, cc: 'stun', ccDur: 2.0, dmgType: 'magic', color: 0x3b82f6 },
+        desc: 'Chuột trái: thả phân thân chạy thẳng. Chuột phải: đặt tại chỗ (tối đa 20s), nhấn [C] lại để thả. Khi bị bắn trúng phát nổ gây 75–175 (+60% AP) ST Phép, Choáng và Flash 2.0s.',
+        kind: 'seeker', params: { fpProp: 'yoru_clone', petType: 'yoru_clone', detectRange: 14, range: 30, speed: 10, placeRange: 14, dormantDuration: 20, radius: 7.5, dmg: 75, dmgPerRank: 25, apRatio: 0.6, flashOnDetonate: true, cc: 'stun', ccDur: 2.0, dmgType: 'magic', color: 0x3b82f6 },
       },
       Q: {
         name: 'Mù Lòa (Blindside)', icon: '🔵', cd: [12, 11, 10, 9, 8], mana: [50, 50, 50, 50, 50], maxRank: 5,
@@ -324,8 +324,8 @@ export const AGENTS_TANK_ASSASSIN = [
       },
       E: {
         name: 'Cổng Không Gian (Gatecrash)', icon: '🌌', cd: [15, 14, 13, 12, 11], mana: [55, 55, 55, 55, 55], maxRank: 5,
-        desc: 'Phóng cầu không gian tồn tại 30s; tái kích hoạt [E] để dịch chuyển tới vị trí cầu.',
-        kind: 'anchor_tp', params: { tpTint: 'tp-blue', fpProp: 'yoru_rift', range: 35, duration: 30, moving: true, speed: 12, tpDelay: 0.5, color: 0x2563eb },
+        desc: 'Chuột trái phóng cầu không gian (Chuột phải đặt tại chỗ) tồn tại 30s; tái kích hoạt [E] để dịch chuyển tới vị trí cầu.',
+        kind: 'anchor_tp', params: { tpDarkness: true, tpTint: 'tp-blue', fpProp: 'yoru_rift', range: 35, duration: 30, moving: true, speed: 12, tpDelay: 0.5, color: 0x2563eb },
       },
       X: {
         name: 'Dị Giới Lạc Lối (Dimensional Drift)', icon: '🎭', cd: [85, 75, 65], mana: [100, 100, 100], maxRank: 3,

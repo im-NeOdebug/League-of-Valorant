@@ -31,38 +31,72 @@ const RELOAD_FILE_MAP = {
   chamber_q: 'reload_smg',
 };
 
+const CHAMPION_VOICE_MANIFEST = {
+  phoenix: { select: ["select.mp3"], C: ["C_1.mp3", "C_2.mp3", "C_3.mp3"], Q: ["Q_1.mp3", "Q_2.mp3", "Q_3.mp3"], E: ["E_1.mp3", "E_2.mp3", "E_3.mp3"], X_ally: ["X_ally_1.mp3"], X_enemy: ["X_enemy_1.mp3"], X_return: ["X_return_1.mp3", "X_return_2.mp3"] },
+  jett: { select: ["select.mp3"], C: ["C_1.mp3", "C_2.mp3", "C_3.mp3"], Q: ["Q_1.mp3", "Q_2.mp3"], E: ["E_1.mp3"], X_ally: ["X_ally_1.mp3"], X_enemy: ["X_enemy_1.mp3"], X_kill: ["X_kill_1.mp3", "X_kill_2.mp3"] },
+  reyna: { select: ["select.mp3"], C: ["C_1.mp3", "C_2.mp3", "C_3.mp3"], Q: ["Q_1.mp3", "Q_2.mp3", "Q_3.mp3"], E: ["E_1.mp3", "E_2.mp3", "E_3.mp3"], X_ally: ["X_ally_1.mp3"], X_enemy: ["X_enemy_1.mp3"], X_kill: ["X_kill_1.mp3", "X_kill_2.mp3", "X_kill_3.mp3"] },
+  raze: { select: ["select.mp3"], C: ["C_1.mp3", "C_2.mp3", "C_3.mp3"], Q: ["Q_1.mp3", "Q_2.mp3", "Q_3.mp3"], E: ["E_1.mp3", "E_2.mp3", "E_3.mp3"], X_ally: ["X_ally_1.mp3"], X_enemy: ["X_enemy_1.mp3"], X_kill: ["X_kill_1.mp3", "X_kill_2.mp3", "X_kill_3.mp3"] },
+  yoru: { select: ["select.mp3"], C: ["C_1.mp3", "C_2.mp3", "C_3.mp3"], Q: ["Q_1.mp3", "Q_2.mp3", "Q_3.mp3"], E: ["E_1.mp3", "E_2.mp3"], E_tp: ["E_tp_1.mp3", "E_tp_2.mp3"], X_ally: ["X_ally_1.mp3"], X_enemy: ["X_enemy_1.mp3"], X_exit: ["X_exit_1.mp3"], X_kill: ["X_kill_1.mp3", "X_kill_2.mp3"] },
+  neon: { select: ["select.mp3"], C: ["C_1.mp3", "C_2.mp3", "C_3.mp3"], Q: ["Q_1.mp3", "Q_2.mp3", "Q_3.mp3"], E: ["E_1.mp3", "E_2.mp3", "E_3.mp3", "E_4.mp3"], X_ally: ["X_ally_1.mp3"], X_enemy: ["X_enemy_1.mp3"], X_kill: ["X_kill_1.mp3", "X_kill_2.mp3", "X_kill_3.mp3"] },
+  iso: { select: ["select.mp3"], C: ["C_1.mp3", "C_2.mp3", "C_3.mp3"], Q: ["Q_1.mp3", "Q_2.mp3", "Q_3.mp3"], E: ["E_1.mp3", "E_2.mp3", "E_3.mp3"], X_ally: ["X_ally_1.mp3"], X_enemy: ["X_enemy_1.mp3"], X_kill: ["X_kill_1.mp3", "X_kill_2.mp3", "X_kill_3.mp3"] },
+  waylay: { select: ["select.mp3"], C: ["C_1.mp3", "C_2.mp3", "C_3.mp3"], Q: ["Q_1.mp3", "Q_2.mp3", "Q_3.mp3"], E: ["E_1.mp3", "E_2.mp3"], E_tp: ["E_tp_1.mp3", "E_tp_2.mp3"], X_ally: ["X_ally_1.mp3"], X_enemy: ["X_enemy_1.mp3"] },
+  sova: { select: ["select.mp3"], C: ["C_1.mp3", "C_2.mp3", "C_3.mp3"], Q: ["Q_1.mp3"], E: ["E_1.mp3", "E_2.mp3", "E_3.mp3"], E_spotted: ["E_spotted_1.mp3"], X_ally: ["X_ally_1.mp3"], X_enemy: ["X_enemy_1.mp3"] },
+  breach: { select: ["select.mp3"], C: ["C_1.mp3", "C_2.mp3", "C_3.mp3"], Q: ["Q_1.mp3", "Q_2.mp3", "Q_3.mp3"], E: ["E_1.mp3", "E_2.mp3", "E_3.mp3"], X_ally: ["X_ally_1.mp3"], X_enemy: ["X_enemy_1.mp3"] },
+  skye: { select: ["select.mp3"], C: ["C_1.mp3", "C_2.mp3", "C_3.mp3"], Q: ["Q_1.mp3", "Q_2.mp3", "Q_3.mp3"], E: ["E_1.mp3", "E_2.mp3"], E_hit: ["E_hit_1.mp3"], X_ally: ["X_ally_1.mp3"], X_enemy: ["X_enemy_1.mp3"], X_hit: ["X_hit_1.mp3", "X_hit_2.mp3", "X_hit_3.mp3"] },
+  kayo: { select: ["select.mp3"], C: ["C_1.mp3", "C_2.mp3", "C_3.mp3"], Q: ["Q_1.mp3", "Q_2.mp3", "Q_3.mp3"], E: ["E_1.mp3", "E_2.mp3", "E_3.mp3"], E_hit: ["E_hit_1.mp3"], X_ally: ["X_ally_1.mp3"], X_enemy: ["X_enemy_1.mp3"] },
+  fade: { select: ["select.mp3"], C: ["C_1.mp3", "C_2.mp3", "C_3.mp3"], Q: ["Q_1.mp3", "Q_2.mp3", "Q_3.mp3"], E: ["E_1.mp3", "E_2.mp3", "E_3.mp3"], E_spotted: ["E_spotted_1.mp3"], X_ally: ["X_ally_1.mp3"], X_enemy: ["X_enemy_1.mp3"] },
+  gekko: { select: ["select.mp3"], C: ["C_1.mp3", "C_2.mp3", "C_3.mp3"], Q: ["Q_1.mp3"], E: ["E_1.mp3", "E_2.mp3", "E_3.mp3"], X_ally: ["X_ally_1.mp3"], X_enemy: ["X_enemy_1.mp3"], X_hit: ["X_hit_1.mp3"] },
+  tejo: { select: ["select.mp3"], C: ["C_1.mp3", "C_2.mp3", "C_3.mp3"], Q: ["Q_1.mp3", "Q_2.mp3", "Q_3.mp3"], E: ["E_1.mp3", "E_2.mp3", "E_3.mp3"], X_ally: ["X_ally_1.mp3"], X_enemy: ["X_enemy_1.mp3"] },
+  brimstone: { select: ["select.mp3"], C: ["C_1.mp3", "C_2.mp3", "C_3.mp3"], Q: ["Q_1.mp3", "Q_2.mp3", "Q_3.mp3"], E: ["E_1.mp3", "E_2.mp3", "E_3.mp3"], X_ally: ["X_ally_1.mp3"], X_enemy: ["X_enemy_1.mp3"], X_kill: ["X_kill_1.mp3", "X_kill_2.mp3"] },
+  viper: { select: ["select.mp3"], C: ["C_1.mp3", "C_2.mp3", "C_3.mp3"], Q: ["Q_1.mp3", "Q_2.mp3"], E: ["E_1.mp3", "E_2.mp3"], X_ally: ["X_ally_1.mp3"], X_enemy: ["X_enemy_1.mp3"] },
+  omen: { select: ["select.mp3"], C: ["C_1.mp3", "C_2.mp3", "C_3.mp3"], Q: ["Q_1.mp3", "Q_2.mp3", "Q_3.mp3"], E: ["E_1.mp3", "E_2.mp3", "E_3.mp3"], X_ally: ["X_ally_1.mp3"], X_enemy: ["X_enemy_1.mp3"], X_cancel: ["X_cancel_1.mp3", "X_cancel_2.mp3"], X_kill: ["X_kill_1.mp3", "X_kill_2.mp3"] },
+  astra: { select: ["select.mp3"], C: ["C_1.mp3", "C_2.mp3", "C_3.mp3"], Q: ["Q_1.mp3", "Q_2.mp3", "Q_3.mp3"], E: ["E_1.mp3", "E_2.mp3"], X_ally: ["X_ally_1.mp3"], X_enemy: ["X_enemy_1.mp3"] },
+  harbor: { select: ["select.mp3"], C: ["C_1.mp3", "C_2.mp3"], Q: ["Q_1.mp3", "Q_2.mp3", "Q_3.mp3"], E: ["E_1.mp3", "E_2.mp3", "E_3.mp3"], X_ally: ["X_ally_1.mp3"], X_enemy: ["X_enemy_1.mp3"] },
+  clove: { select: ["select.mp3"], C: ["C_1.mp3", "C_2.mp3", "C_3.mp3"], Q: ["Q_1.mp3", "Q_2.mp3", "Q_3.mp3"], E: ["E_1.mp3", "E_2.mp3"], E_dead: ["E_dead_1.mp3"], X_ally: ["X_ally_1.mp3"], X_enemy: ["X_enemy_1.mp3"], X_survived: ["X_survived_1.mp3", "X_survived_2.mp3"] },
+  miks: { select: ["select.mp3"], C: ["C_1.mp3", "C_2.mp3", "C_3.mp3"], Q: ["Q_1.mp3", "Q_2.mp3", "Q_3.mp3"], E: ["E_1.mp3", "E_2.mp3", "E_3.mp3"], X_ally: ["X_ally_1.mp3"], X_enemy: ["X_enemy_1.mp3"] },
+  sage: { select: ["select.mp3"], C: ["C_1.mp3", "C_2.mp3", "C_3.mp3"], Q: ["Q_1.mp3", "Q_2.mp3", "Q_3.mp3"], E: ["E_1.mp3", "E_2.mp3", "E_3.mp3"], X_ally: ["X_ally_1.mp3"], X_enemy: ["X_enemy_1.mp3"] },
+  killjoy: { select: ["select.mp3"], C: ["C_1.mp3", "C_2.mp3", "C_3.mp3"], Q: ["Q_1.mp3"], Q_trigger: ["Q_trigger_1.mp3"], E: ["E_1.mp3", "E_2.mp3"], E_spotted: ["E_spotted_1.mp3"], X_ally: ["X_ally_1.mp3"], X_enemy: ["X_enemy_1.mp3"] },
+  chamber: { select: ["select.mp3"], C: ["C_1.mp3", "C_2.mp3"], C_trigger: ["C_trigger_1.mp3"], Q: ["Q_1.mp3", "Q_2.mp3"], E: ["E_1.mp3", "E_2.mp3"], E_tp: ["E_tp_1.mp3", "E_tp_2.mp3", "E_tp_3.mp3"], X_ally: ["X_ally_1.mp3"], X_enemy: ["X_enemy_1.mp3"], X_kill: ["X_kill_1.mp3", "X_kill_2.mp3", "X_kill_3.mp3"] },
+  deadlock: { select: ["select.mp3"], C: ["C_1.mp3", "C_2.mp3", "C_3.mp3"], Q: ["Q_1.mp3", "Q_2.mp3"], Q_trigger: ["Q_trigger_1.mp3"], E: ["E_1.mp3", "E_2.mp3", "E_3.mp3"], X_ally: ["X_ally_1.mp3"], X_enemy: ["X_enemy_1.mp3"], X_caught: ["X_caught_1.mp3"], X_miss: ["X_miss_1.mp3"], X_enemy_caught: ["X_enemy_caught_1.mp3"] },
+  veto: { select: ["select.mp3"], C: ["C_1.mp3"], C_tp: ["C_tp_1.mp3", "C_tp_2.mp3"], Q: ["Q_1.mp3", "Q_2.mp3", "Q_3.mp3"], E: ["E_1.mp3", "E_2.mp3", "E_3.mp3"], X_ally: ["X_ally_1.mp3"], X_enemy: ["X_enemy_1.mp3"] },
+  steve: { select: ["select.mp3"], C: ["C_1.mp3", "C_2.mp3", "C_3.mp3"], Q: ["Q_1.mp3", "Q_2.mp3", "Q_3.mp3"], E: ["E_1.mp3", "E_2.mp3", "E_3.mp3"], X_ally: ["X_ally_1.mp3"], X_enemy: ["X_enemy_1.mp3"] },
+  mario: { select: ["select.mp3"], C: ["C_1.mp3", "C_2.mp3", "C_3.mp3"], Q: ["Q_1.mp3", "Q_2.mp3", "Q_3.mp3"], E: ["E_1.mp3", "E_2.mp3", "E_3.mp3"], X_ally: ["X_ally_1.mp3"], X_enemy: ["X_enemy_1.mp3"] },
+  freddy: { select: ["select.mp3"], C: ["C_1.mp3", "C_2.mp3", "C_3.mp3"], Q: ["Q_1.mp3", "Q_2.mp3", "Q_3.mp3"], E: ["E_1.mp3", "E_2.mp3", "E_3.mp3"], X_ally: ["X_ally_1.mp3"], X_enemy: ["X_enemy_1.mp3"] },
+  kirby: { select: ["select.mp3"], C: ["C_1.mp3", "C_2.mp3", "C_3.mp3"], Q: ["Q_1.mp3", "Q_2.mp3", "Q_3.mp3"], E: ["E_1.mp3", "E_2.mp3", "E_3.mp3"], X_ally: ["X_ally_1.mp3"], X_enemy: ["X_enemy_1.mp3"] },
+};
+
 const AGENT_VOICE_FX = {
-  kayo: { style: 'robot', rate: 1.0, gain: 1.12 },
-  freddy: { style: 'animatronic', rate: 0.96, gain: 1.18 },
-  omen: { style: 'shadow', rate: 0.97, gain: 1.18 },
-  fade: { style: 'shadow', rate: 0.99, gain: 1.14 },
-  reyna: { style: 'shadow', rate: 1.0, gain: 1.12 },
-  astra: { style: 'cosmic', rate: 1.0, gain: 1.12 },
-  veto: { style: 'cosmic', rate: 0.98, gain: 1.16 },
-  waylay: { style: 'cosmic', rate: 1.02, gain: 1.10 },
-  clove: { style: 'cosmic', rate: 1.0, gain: 1.12 },
-  iso: { style: 'cosmic', rate: 1.0, gain: 1.10 },
-  yoru: { style: 'shadow', rate: 1.01, gain: 1.12 },
-  breach: { style: 'radio', rate: 1.0, gain: 1.14 },
-  brimstone: { style: 'radio', rate: 1.0, gain: 1.16 },
-  tejo: { style: 'radio', rate: 1.0, gain: 1.12 },
-  deadlock: { style: 'radio', rate: 1.0, gain: 1.12 },
-  killjoy: { style: 'radio', rate: 1.01, gain: 1.10 },
-  viper: { style: 'mask', rate: 0.98, gain: 1.14 },
-  harbor: { style: 'clean', rate: 0.99, gain: 1.12 },
-  phoenix: { style: 'clean', rate: 1.02, gain: 1.12 },
-  jett: { style: 'clean', rate: 1.02, gain: 1.12 },
-  raze: { style: 'clean', rate: 1.02, gain: 1.12 },
-  neon: { style: 'clean', rate: 1.03, gain: 1.12 },
-  sova: { style: 'clean', rate: 0.99, gain: 1.12 },
-  chamber: { style: 'clean', rate: 0.99, gain: 1.12 },
-  sage: { style: 'clean', rate: 0.99, gain: 1.12 },
-  skye: { style: 'clean', rate: 1.0, gain: 1.12 },
-  gekko: { style: 'clean', rate: 1.02, gain: 1.12 },
-  miks: { style: 'clean', rate: 1.01, gain: 1.12 },
-  steve: { style: 'clean', rate: 1.0, gain: 1.14 },
-  kirby: { style: 'cute', rate: 1.05, gain: 1.10 },
-  mario: { style: 'cute', rate: 1.02, gain: 1.12 },
+  kayo: { style: 'robot', rate: 1.0, gain: 1.22 },
+  freddy: { style: 'animatronic', rate: 0.96, gain: 1.26 },
+  omen: { style: 'shadow', rate: 0.96, gain: 1.26 },
+  fade: { style: 'shadow', rate: 0.98, gain: 1.22 },
+  reyna: { style: 'shadow', rate: 0.99, gain: 1.20 },
+  astra: { style: 'cosmic', rate: 0.99, gain: 1.20 },
+  veto: { style: 'cosmic', rate: 0.98, gain: 1.24 },
+  waylay: { style: 'cosmic', rate: 1.01, gain: 1.18 },
+  clove: { style: 'cosmic', rate: 1.0, gain: 1.20 },
+  iso: { style: 'cosmic', rate: 1.0, gain: 1.18 },
+  yoru: { style: 'shadow', rate: 1.0, gain: 1.20 },
+  breach: { style: 'radio', rate: 0.99, gain: 1.24 },
+  brimstone: { style: 'radio', rate: 0.98, gain: 1.26 },
+  tejo: { style: 'radio', rate: 0.99, gain: 1.22 },
+  deadlock: { style: 'radio', rate: 1.0, gain: 1.20 },
+  killjoy: { style: 'radio', rate: 1.0, gain: 1.18 },
+  viper: { style: 'mask', rate: 0.97, gain: 1.22 },
+  harbor: { style: 'clean', rate: 0.99, gain: 1.20 },
+  phoenix: { style: 'clean', rate: 1.01, gain: 1.20 },
+  jett: { style: 'clean', rate: 1.02, gain: 1.18 },
+  raze: { style: 'clean', rate: 1.01, gain: 1.20 },
+  neon: { style: 'clean', rate: 1.02, gain: 1.18 },
+  sova: { style: 'clean', rate: 0.98, gain: 1.22 },
+  chamber: { style: 'clean', rate: 0.98, gain: 1.20 },
+  sage: { style: 'clean', rate: 0.98, gain: 1.20 },
+  skye: { style: 'clean', rate: 1.0, gain: 1.20 },
+  gekko: { style: 'clean', rate: 1.01, gain: 1.20 },
+  miks: { style: 'clean', rate: 1.0, gain: 1.20 },
+  steve: { style: 'clean', rate: 0.99, gain: 1.22 },
+  kirby: { style: 'cute', rate: 1.03, gain: 1.16 },
+  mario: { style: 'cute', rate: 1.01, gain: 1.18 },
 };
 
 const ANNOUNCER_PRIORITY = {
@@ -98,8 +132,12 @@ class SoundEngine {
     this._compressor = null;
     this._noiseBuf = null;
     this._driveCurve = null;
+    this._voiceDriveCurve = null;
+    this._chamberIR = null;
+    this._arenaIR = null;
     this._bufCache = new Map();
     this._lastShotVariant = new Map();
+    this._lastChampVariant = new Map();
 
     // Throttles & channel locks
     this._lastWarnAt = 0;
@@ -112,7 +150,6 @@ class SoundEngine {
     this._lastChampVoiceSlot = null;
     this._lastRemoteVoiceAt = 0;
     this._lastDistantShotAt = 0;
-    this._shopBuyIdx = 0;
     this._sfxScale = 1.0;
 
     // Active voice sources & announcer queue
@@ -120,7 +157,6 @@ class SoundEngine {
     this._annBusyUntil = 0;
     this._annQueue = [];
     this._annTimer = null;
-    this._shopSrc = null;
     this._pingSrc = null;
     this._champSrc = null;
     this._remoteSrc = null;
@@ -179,6 +215,22 @@ class SoundEngine {
         curve[i] = Math.tanh(x * 2.4);
       }
       this._driveCurve = curve;
+    }
+    if (this.ctx && !this._voiceDriveCurve) {
+      const n = 512;
+      const curve = new Float32Array(n);
+      const norm = Math.tanh(1.65);
+      for (let i = 0; i < n; i++) {
+        const x = (i * 2) / n - 1;
+        curve[i] = Math.tanh(x * 1.65) / norm;
+      }
+      this._voiceDriveCurve = curve;
+    }
+    if (this.ctx && !this._chamberIR) {
+      this._chamberIR = this._buildImpulseResponse(0.85, 2.35, 0.015, 4500);
+    }
+    if (this.ctx && !this._arenaIR) {
+      this._arenaIR = this._buildImpulseResponse(1.45, 2.15, 0.024, 3800);
     }
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
@@ -244,16 +296,6 @@ class SoundEngine {
       './assets/audio/ping/missing.mp3',
       './assets/audio/ping/omw.mp3',
       './assets/audio/ping/assist.mp3',
-      './assets/audio/shop/shop_open.mp3',
-      './assets/audio/shop/buy_item_1.mp3',
-      './assets/audio/shop/buy_item_2.mp3',
-      './assets/audio/shop/buy_item_3.mp3',
-      './assets/audio/shop/buy_legendary.mp3',
-      './assets/audio/shop/buy_gun.mp3',
-      './assets/audio/shop/sell_item.mp3',
-      './assets/audio/shop/undo_purchase.mp3',
-      './assets/audio/shop/no_gold.mp3',
-      './assets/audio/shop/out_of_fountain.mp3',
       './assets/audio/announcer/match_start.mp3',
       './assets/audio/announcer/minions_spawn.mp3',
       './assets/audio/announcer/first_blood.mp3',
@@ -268,12 +310,54 @@ class SoundEngine {
     for (const u of urls) this._loadBuffer(u);
   }
 
+  _buildImpulseResponse(durationSec = 0.7, decay = 2.6, preDelaySec = 0.016, lpFreq = 4200) {
+    if (!this.ctx) return null;
+    const sr = this.ctx.sampleRate;
+    const len = Math.max(1, Math.floor(sr * durationSec));
+    const buf = this.ctx.createBuffer(2, len, sr);
+    const preSamples = Math.floor(sr * preDelaySec);
+    const alpha = Math.min(0.95, Math.max(0.05, (2 * Math.PI * lpFreq) / (sr + 2 * Math.PI * lpFreq)));
+    const taps = [
+      [preSamples, 0.72, 0.54],
+      [Math.floor(preSamples * 1.48), 0.45, 0.68],
+      [Math.floor(preSamples * 2.15), 0.56, 0.42],
+      [Math.floor(preSamples * 2.9), 0.34, 0.50],
+    ];
+    for (let ch = 0; ch < 2; ch++) {
+      const data = buf.getChannelData(ch);
+      let lp = 0;
+      for (const [idx, gL, gR] of taps) {
+        if (idx > 0 && idx < len) data[idx] += (ch === 0 ? gL : gR) * 0.65;
+      }
+      for (let i = preSamples; i < len; i++) {
+        const t = (i - preSamples) / Math.max(1, len - preSamples);
+        const env = Math.pow(1 - t, decay) * 0.38;
+        const white = (Math.random() * 2 - 1) * env;
+        lp += alpha * (white - lp);
+        data[i] += lp;
+      }
+    }
+    return buf;
+  }
+
+  _getChampionAudioUrls(agentId) {
+    const m = CHAMPION_VOICE_MANIFEST[agentId];
+    if (!m) return [];
+    const urls = [];
+    for (const files of Object.values(m)) {
+      for (const f of files) {
+        urls.push(`./assets/audio/champions/${agentId}/${f}`);
+      }
+    }
+    return urls;
+  }
+
   preloadChampion(agentId) {
     if (!agentId || this._preloadedChamps.has(agentId)) return;
     this._preloadedChamps.add(agentId);
     if (!this.ctx) return;
-    for (const slot of ['select', 'C', 'Q', 'E', 'X']) {
-      this._loadBuffer(`./assets/audio/champions/${agentId}/${slot}.mp3`);
+    for (const u of this._getChampionAudioUrls(agentId)) {
+      this._loadBuffer(u);
     }
   }
 
@@ -348,7 +432,7 @@ class SoundEngine {
     this._tone(freq * 3, freq * 2.99, dur * 0.38, 'sine', gainAmt * 0.14, delaySec);
   }
 
-  _playVoiceBuffer(buf, { gain = 0.95, rate = 1.0, style = 'clean', onNode } = {}) {
+  _playVoiceBuffer(buf, { gain = 1.0, rate = 1.0, style = 'clean', isUlt = false, onNode } = {}) {
     const dest = this._dest();
     if (!this.ctx || !dest || !buf || this.volume <= 0.01) return null;
     const ctx = this.ctx;
@@ -356,104 +440,165 @@ class SoundEngine {
     src.buffer = buf;
     src.playbackRate.value = rate;
 
-    const g = ctx.createGain();
-    g.gain.value = gain;
+    // Punch & articulation mastering chain: Chest low-shelf -> Consonant bite peaking -> Tube warmth -> Tight vocal compressor
+    const chest = ctx.createBiquadFilter();
+    chest.type = 'lowshelf';
+    chest.frequency.value = 165;
+    chest.gain.value = (style === 'shadow' || style === 'animatronic' || style === 'arena' || isUlt) ? 6.0 : 4.5;
+
+    const bite = ctx.createBiquadFilter();
+    bite.type = 'peaking';
+    bite.frequency.value = style === 'radio' ? 1950 : 2850;
+    bite.Q.value = 1.05;
+    bite.gain.value = (style === 'radio' || style === 'arena' || isUlt) ? 5.2 : 4.2;
+
+    const vComp = ctx.createDynamicsCompressor();
+    vComp.threshold.value = -17;
+    vComp.knee.value = 10;
+    vComp.ratio.value = 3.8;
+    vComp.attack.value = 0.002;
+    vComp.release.value = 0.12;
+
+    const outGain = ctx.createGain();
+    outGain.gain.value = gain * (isUlt ? 1.04 : 0.94);
+
+    const dryGain = ctx.createGain();
+    dryGain.gain.value = 0.96;
+
+    // Build style character chain -> charOut
+    let charOut = vComp;
+    src.connect(chest);
+    chest.connect(bite);
+    if (this._voiceDriveCurve) {
+      const sat = ctx.createWaveShaper();
+      sat.curve = this._voiceDriveCurve;
+      bite.connect(sat);
+      sat.connect(vComp);
+    } else {
+      bite.connect(vComp);
+    }
 
     if (style === 'robot') {
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.frequency.value = 1350;
-      bp.Q.value = 0.75;
+      bp.frequency.value = 1420;
+      bp.Q.value = 0.65;
       const delay = ctx.createDelay(0.1);
-      delay.delayTime.value = 0.013;
+      delay.delayTime.value = 0.012;
       const fb = ctx.createGain();
-      fb.gain.value = 0.36;
-      src.connect(bp);
-      bp.connect(g);
+      fb.gain.value = 0.34;
+      const mix = ctx.createGain();
+      mix.gain.value = 1.0;
+      vComp.connect(bp);
+      bp.connect(mix);
       bp.connect(delay);
       delay.connect(fb);
       fb.connect(delay);
-      delay.connect(g);
+      delay.connect(mix);
+      charOut = mix;
     } else if (style === 'animatronic') {
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.value = 2500;
+      lp.frequency.value = 2800;
       const shaper = ctx.createWaveShaper();
       shaper.curve = this._driveCurve;
       const delay = ctx.createDelay(0.2);
-      delay.delayTime.value = 0.035;
-      const wet = ctx.createGain();
-      wet.gain.value = 0.32;
-      src.connect(lp);
+      delay.delayTime.value = 0.032;
+      const wetTap = ctx.createGain();
+      wetTap.gain.value = 0.34;
+      const mix = ctx.createGain();
+      vComp.connect(lp);
       lp.connect(shaper);
-      shaper.connect(g);
+      shaper.connect(mix);
       shaper.connect(delay);
-      delay.connect(wet);
-      wet.connect(g);
+      delay.connect(wetTap);
+      wetTap.connect(mix);
+      charOut = mix;
     } else if (style === 'shadow') {
-      const low = ctx.createBiquadFilter();
-      low.type = 'lowshelf';
-      low.frequency.value = 260;
-      low.gain.value = 5.5;
       const delay = ctx.createDelay(0.25);
-      delay.delayTime.value = 0.095;
+      delay.delayTime.value = 0.088;
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.value = 1750;
+      lp.frequency.value = 1950;
       const fb = ctx.createGain();
-      fb.gain.value = 0.28;
-      src.connect(low);
-      low.connect(g);
-      low.connect(delay);
+      fb.gain.value = 0.30;
+      const mix = ctx.createGain();
+      vComp.connect(mix);
+      vComp.connect(delay);
       delay.connect(lp);
       lp.connect(fb);
       fb.connect(delay);
-      lp.connect(g);
+      lp.connect(mix);
+      charOut = mix;
     } else if (style === 'cosmic') {
       const delay = ctx.createDelay(0.2);
-      delay.delayTime.value = 0.052;
+      delay.delayTime.value = 0.048;
       const hp = ctx.createBiquadFilter();
       hp.type = 'highpass';
-      hp.frequency.value = 850;
-      const wet = ctx.createGain();
-      wet.gain.value = 0.26;
-      src.connect(g);
-      src.connect(delay);
+      hp.frequency.value = 900;
+      const wetTap = ctx.createGain();
+      wetTap.gain.value = 0.30;
+      const mix = ctx.createGain();
+      vComp.connect(mix);
+      vComp.connect(delay);
       delay.connect(hp);
-      hp.connect(wet);
-      wet.connect(g);
+      hp.connect(wetTap);
+      wetTap.connect(mix);
+      charOut = mix;
     } else if (style === 'radio') {
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.value = 1480;
-      bp.Q.value = 0.65;
-      src.connect(bp);
-      bp.connect(g);
-    } else if (style === 'mask') {
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.value = 1280;
-      bp.Q.value = 0.85;
-      src.connect(bp);
-      bp.connect(g);
-    } else if (style === 'arena') {
-      const delay = ctx.createDelay(0.25);
-      delay.delayTime.value = 0.058;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 175;
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.value = 2800;
-      const wet = ctx.createGain();
-      wet.gain.value = 0.22;
-      src.connect(g);
-      src.connect(delay);
-      delay.connect(lp);
-      lp.connect(wet);
-      wet.connect(g);
-    } else {
-      src.connect(g);
+      lp.frequency.value = 4400;
+      vComp.connect(hp);
+      hp.connect(lp);
+      charOut = lp;
+    } else if (style === 'mask') {
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 160;
+      const pk = ctx.createBiquadFilter();
+      pk.type = 'peaking';
+      pk.frequency.value = 1280;
+      pk.Q.value = 1.4;
+      pk.gain.value = 5.0;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 3900;
+      vComp.connect(hp);
+      hp.connect(pk);
+      pk.connect(lp);
+      charOut = lp;
     }
 
-    g.connect(dest);
+    charOut.connect(dryGain);
+    dryGain.connect(outGain);
+
+    // Parallel Acoustic Reverb Send (chamber for C/Q/E & pings; grand arena hall for Announcer & Ultimates)
+    const ir = (style === 'arena' || isUlt) ? (this._arenaIR || this._chamberIR) : this._chamberIR;
+    if (ir) {
+      const wetBase = style === 'arena' ? 0.44
+        : style === 'shadow' ? 0.40
+        : style === 'cosmic' ? 0.36
+        : style === 'animatronic' ? 0.32
+        : style === 'robot' ? 0.30
+        : style === 'mask' ? 0.28
+        : style === 'radio' ? 0.24
+        : style === 'cute' ? 0.24
+        : 0.28;
+      const wetAmt = wetBase + (isUlt && style !== 'arena' ? 0.14 : 0);
+      const conv = ctx.createConvolver();
+      conv.buffer = ir;
+      const wetGain = ctx.createGain();
+      wetGain.gain.value = wetAmt;
+      charOut.connect(conv);
+      conv.connect(wetGain);
+      wetGain.connect(outGain);
+    }
+
+    outGain.connect(dest);
     try {
       src.start();
     } catch (_) {
@@ -649,7 +794,7 @@ class SoundEngine {
       try { this._annSrc?.stop(); } catch (_) {}
       const durMs = Math.max(800, Math.round(buf.duration * 1000));
       this._annBusyUntil = performance.now() + durMs + 120;
-      this._annSrc = this._playVoiceBuffer(buf, { gain: 0.96, rate: 1.0, style: 'arena' });
+      this._annSrc = this._playVoiceBuffer(buf, { gain: 1.08, rate: 0.99, style: 'arena', isUlt: true });
       clearTimeout(this._annTimer);
       this._annTimer = setTimeout(() => {
         if (this._annQueue.length > 0) {
@@ -660,60 +805,60 @@ class SoundEngine {
     });
   }
 
-  // ==================== LOL SHOPKEEPER VOICELINES & SFX ====================
+  // ==================== SHOP MONEY / COIN-SPEND SFX (NO SPOKEN VOICE) ====================
+  _coinClink(freq = 2400, delaySec = 0, gainAmt = 0.16) {
+    this._tone(freq, freq * 0.994, 0.11, 'sine', gainAmt, delaySec);
+    this._tone(freq * 2.756, freq * 2.74, 0.065, 'triangle', gainAmt * 0.42, delaySec);
+    this._noise(0.014, Math.min(6200, freq * 1.9), gainAmt * 0.45, { type: 'highpass', delaySec });
+  }
+
   playShopOpen() {
     this.unlock();
     const now = performance.now();
-    if (now - this._lastShopOpenAt < 25000) return;
+    if (now - this._lastShopOpenAt < 400) return;
     this._lastShopOpenAt = now;
-    this._chime(880, 0.14, 0.10, 0.0);
-    this._playShopVoice('shop_open');
+    this._noise(0.024, 2400, 0.09, { type: 'bandpass', q: 1.8 });
+    this._chime(880, 0.11, 0.08, 0.01);
   }
 
   playShopBuy(kind = 'item', isLegendary = false) {
     this.unlock();
-    this.playGold();
+    // Crisp leather pouch drop + cascading gold-coin spend clinks
+    this._noise(0.032, 480, 0.14, { type: 'lowpass', delaySec: 0.0 });
+    this._coinClink(2180, 0.01, 0.16);
+    this._coinClink(2640, 0.055, 0.15);
+    this._coinClink(3120, 0.098, 0.14);
+    this._coinClink(2860, 0.142, 0.12);
     if (kind === 'gun') {
-      this._noise(0.04, 2800, 0.16, { type: 'bandpass', q: 2.4, delaySec: 0.02 });
-      this._tone(480, 260, 0.05, 'triangle', 0.11, 0.06);
-      this._playShopVoice('buy_gun');
+      this._noise(0.038, 2900, 0.14, { type: 'bandpass', q: 2.2, delaySec: 0.15 });
+      this._tone(480, 260, 0.05, 'triangle', 0.10, 0.18);
     } else if (isLegendary) {
-      this._chime(1046.5, 0.25, 0.16, 0.05);
-      this._playShopVoice('buy_legendary');
-    } else {
-      const variants = ['buy_item_1', 'buy_item_2', 'buy_item_3'];
-      const key = variants[this._shopBuyIdx % variants.length];
-      this._shopBuyIdx++;
-      this._playShopVoice(key);
+      this._coinClink(3520, 0.18, 0.14);
+      this._chime(1046.5, 0.24, 0.14, 0.16);
     }
   }
 
   playShopSell() {
     this.unlock();
-    this.playGold();
-    this._playShopVoice('sell_item');
+    // Bright ascending coin-payout rattle
+    this._coinClink(1960, 0.0, 0.14);
+    this._coinClink(2420, 0.045, 0.15);
+    this._coinClink(2960, 0.09, 0.16);
+    this._coinClink(3520, 0.135, 0.14);
   }
 
   playShopUndo() {
     this.unlock();
-    this._chime(784, 0.12, 0.12, 0.0);
-    this._chime(587, 0.14, 0.10, 0.06);
-    this._playShopVoice('undo_purchase');
+    // Reverse coin-refund clink back into purse
+    this._coinClink(2960, 0.0, 0.14);
+    this._coinClink(2220, 0.05, 0.15);
+    this._chime(784, 0.12, 0.10, 0.07);
   }
 
-  playShopError(reason = 'no_gold') {
+  playShopError() {
     this.unlock();
-    this._tone(240, 160, 0.14, 'sawtooth', 0.12, 0.0);
-    this._playShopVoice(reason === 'out_of_fountain' ? 'out_of_fountain' : 'no_gold');
-  }
-
-  _playShopVoice(key) {
-    if (!this.ctx || this.volume <= 0.01) return;
-    this._loadBuffer(`./assets/audio/shop/${key}.mp3`).then((buf) => {
-      if (!buf || !this.ctx) return;
-      try { this._shopSrc?.stop(); } catch (_) {}
-      this._shopSrc = this._playVoiceBuffer(buf, { gain: 0.90, rate: 1.0, style: 'clean' });
-    });
+    this._tone(210, 145, 0.10, 'sawtooth', 0.11, 0.0);
+    this._tone(165, 115, 0.12, 'sawtooth', 0.10, 0.09);
   }
 
   // ==================== LEAGUE OF LEGENDS PINGS (CHIME + VOICELINE) ====================
@@ -747,12 +892,34 @@ class SoundEngine {
     this._loadBuffer(`./assets/audio/ping/${valid}.mp3`).then((buf) => {
       if (!buf || !this.ctx) return;
       try { this._pingSrc?.stop(); } catch (_) {}
-      this._pingSrc = this._playVoiceBuffer(buf, { gain: 0.88, rate: 1.0, style: 'radio' });
+      this._pingSrc = this._playVoiceBuffer(buf, { gain: 1.02, rate: 0.99, style: 'radio' });
     });
   }
 
-  // ==================== CHAMPION VOICELINES (31 CHAMPIONS × 5 LINES) ====================
-  playChampionVoice(agentId, slot = 'select', { isLocal = true, dist = 0, force = false } = {}) {
+  // ==================== CHAMPION VOICELINES (31 CHAMPIONS × RANDOMIZED C/Q/E + ALLY/ENEMY X) ====================
+  _pickChampionVoiceFile(agentId, slotKey, { isEnemy = false, variantKey = null } = {}) {
+    const manifest = CHAMPION_VOICE_MANIFEST[agentId];
+    if (!manifest) return null;
+    let list = null;
+    let cacheKey = `${agentId}_${variantKey || slotKey}`;
+    if (variantKey && manifest[variantKey]?.length) {
+      list = manifest[variantKey];
+    } else if (slotKey === 'X') {
+      list = isEnemy ? manifest.X_enemy : manifest.X_ally;
+      cacheKey = `${agentId}_X_${isEnemy ? 'enemy' : 'ally'}`;
+    } else {
+      list = manifest[slotKey];
+    }
+    if (!list || !list.length) return null;
+    if (list.length === 1) return list[0];
+    const prevIdx = this._lastChampVariant.get(cacheKey);
+    let idx = Math.floor(Math.random() * list.length);
+    if (idx === prevIdx) idx = (idx + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length;
+    this._lastChampVariant.set(cacheKey, idx);
+    return list[idx];
+  }
+
+  playChampionVoice(agentId, slot = 'select', { isLocal = true, dist = 0, force = false, isEnemy = false, variantKey = null } = {}) {
     this.unlock();
     if (!this.ctx || this.volume <= 0.01 || !agentId) return;
     const s = ['select', 'C', 'Q', 'E', 'X'].includes(slot) ? slot : 'select';
@@ -760,39 +927,46 @@ class SoundEngine {
 
     if (s === 'select') {
       this.preloadChampion(agentId);
-      this._loadBuffer(`./assets/audio/champions/${agentId}/select.mp3`).then((buf) => {
+      const f = this._pickChampionVoiceFile(agentId, 'select') || 'select.mp3';
+      this._loadBuffer(`./assets/audio/champions/${agentId}/${f}`).then((buf) => {
         if (!buf || !this.ctx) return;
         try { this._lobbySrc?.stop(); } catch (_) {}
-        const fx = AGENT_VOICE_FX[agentId] || { style: 'clean', rate: 1.0, gain: 1.1 };
-        this._lobbySrc = this._playVoiceBuffer(buf, { gain: fx.gain * 0.95, rate: fx.rate, style: fx.style });
+        const fx = AGENT_VOICE_FX[agentId] || { style: 'clean', rate: 1.0, gain: 1.18 };
+        this._lobbySrc = this._playVoiceBuffer(buf, { gain: fx.gain * 0.96, rate: fx.rate, style: fx.style });
       });
       return;
     }
 
+    // Per Valorant spec: Enemy C/Q/E skills are SFX only (no spoken line); Enemies DO speak on X (Ultimate)!
+    if (isEnemy && s !== 'X') return;
+
+    const fname = this._pickChampionVoiceFile(agentId, s, { isEnemy, variantKey });
+    if (!fname) return;
+    const url = `./assets/audio/champions/${agentId}/${fname}`;
+    const isUlt = s === 'X';
+
     if (isLocal) {
-      const isUlt = s === 'X';
-      const minGap = this._lastChampVoiceSlot === s ? 1900 : 1050;
+      const minGap = this._lastChampVoiceSlot === s ? 1700 : 950;
       if (!force && !isUlt && now - this._lastChampVoiceAt < minGap) return;
       this._lastChampVoiceAt = now;
       this._lastChampVoiceSlot = s;
-      this._loadBuffer(`./assets/audio/champions/${agentId}/${s}.mp3`).then((buf) => {
+      this._loadBuffer(url).then((buf) => {
         if (!buf || !this.ctx) return;
         try { this._champSrc?.stop(); } catch (_) {}
-        const fx = AGENT_VOICE_FX[agentId] || { style: 'clean', rate: 1.0, gain: 1.12 };
-        this._champSrc = this._playVoiceBuffer(buf, { gain: fx.gain, rate: fx.rate, style: fx.style });
+        const fx = AGENT_VOICE_FX[agentId] || { style: 'clean', rate: 1.0, gain: 1.18 };
+        this._champSrc = this._playVoiceBuffer(buf, { gain: fx.gain, rate: fx.rate, style: fx.style, isUlt });
       });
     } else {
-      if (dist > 55) return;
-      const isUlt = s === 'X';
-      if (!isUlt && dist > 22) return;
-      if (now - this._lastRemoteVoiceAt < (isUlt ? 1800 : 5500)) return;
+      if (dist > 58) return;
+      if (!isUlt && dist > 24) return;
+      if (!force && now - this._lastRemoteVoiceAt < (isUlt ? 1500 : 4800)) return;
       this._lastRemoteVoiceAt = now;
-      const atten = Math.max(0.18, 1 - dist / 58) * 0.72;
-      this._loadBuffer(`./assets/audio/champions/${agentId}/${s}.mp3`).then((buf) => {
+      const atten = Math.max(0.22, 1 - dist / 60) * (isUlt ? 0.92 : 0.76);
+      this._loadBuffer(url).then((buf) => {
         if (!buf || !this.ctx) return;
         try { this._remoteSrc?.stop(); } catch (_) {}
-        const fx = AGENT_VOICE_FX[agentId] || { style: 'clean', rate: 1.0, gain: 1.1 };
-        this._remoteSrc = this._playVoiceBuffer(buf, { gain: fx.gain * atten, rate: fx.rate, style: fx.style });
+        const fx = AGENT_VOICE_FX[agentId] || { style: 'clean', rate: 1.0, gain: 1.18 };
+        this._remoteSrc = this._playVoiceBuffer(buf, { gain: fx.gain * atten, rate: fx.rate, style: fx.style, isUlt });
       });
     }
   }
@@ -998,12 +1172,14 @@ class SoundEngine {
       this._sfxScale = prevScale;
     }
 
-    // 2. Synced Champion Voiceline (skip if explicitly muted or remote non-ult)
+    // 2. Synced Champion Voiceline (skip if explicitly muted or remote enemy C/Q/E)
     if (id && slot && !ctx.skipVoice) {
       this.playChampionVoice(id, slot, {
         isLocal,
         dist,
         force: !!ctx.forceVoice,
+        isEnemy: !!ctx.isEnemy,
+        variantKey: ctx.variantKey || null,
       });
     }
   }
@@ -1183,12 +1359,23 @@ class SoundEngine {
     }
 
     if (id === 'yoru') {
-      if (slot === 'Q') {
+      if (kind === 'blink') {
+        // Gatecrash spatial dimensional rift teleport snap
+        this._tone(165, 42, 0.28, 'sine', 0.24);
+        this._tone(340, 1280, 0.16, 'triangle', 0.17);
+        this._chime(1174.66, 0.24, 0.15, 0.025);
+        this._noise(0.18, 2200, 0.19, { type: 'bandpass', q: 1.5, endFreq: 680 });
+      } else if (slot === 'Q') {
         this._tone(1320, 420, 0.22, 'sine', 0.17);
         this._chime(1568, 0.18, 0.13);
       } else if (slot === 'C') {
-        this._noise(0.08, 900, 0.14, { type: 'bandpass', q: 1.6 });
-        this._tone(240, 380, 0.14, 'triangle', 0.13, 0.05);
+        if (kind === 'deploy') {
+          this._tone(420, 240, 0.09, 'triangle', 0.11);
+          this._noise(0.05, 1600, 0.08, { type: 'bandpass', q: 1.8 });
+        } else {
+          this._noise(0.08, 900, 0.14, { type: 'bandpass', q: 1.6 });
+          this._tone(240, 380, 0.14, 'triangle', 0.13, 0.05);
+        }
       } else if (slot === 'X') {
         this._tone(130, 45, 0.32, 'sine', 0.22);
         this._chime(659.25, 0.30, 0.15);

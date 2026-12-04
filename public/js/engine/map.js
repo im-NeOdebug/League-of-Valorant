@@ -16,8 +16,12 @@ export const raycastMapWalls = raycastNavWalls;
 
 const riftGltfLoader = new GLTFLoader();
 let riftPromiseCache = null;
+let riftResolvedCache = null;
+let _cachedMinimapImg = null;
+let _cachedGroundAndMini = null;
 const RIFT_CACHE_NAME = 'lov-map-cache-v3';
 const RIFT_GLB_URL = './assets/models/summoners_rift.glb?v=3';
+const RIFT_MINIMAP_URL = './assets/models/summoners_rift_minimap.jpg';
 const _foliageTexCache = {};
 
 function mulberry32(seed) {
@@ -196,11 +200,55 @@ function getFoliageTextures() {
   obsidianTex.wrapS = THREE.RepeatWrapping;
   obsidianTex.wrapT = THREE.RepeatWrapping;
 
+  // 6. Dark-Fantasy Weathered Carved Sanctuary Ashlar Stone & Moss Texture (512x512, mid-bright for GLB harmony)
+  const mc = document.createElement('canvas');
+  mc.width = 512;
+  mc.height = 512;
+  const mctx = mc.getContext('2d');
+  mctx.fillStyle = '#5c695d';
+  mctx.fillRect(0, 0, 512, 512);
+  const mrng = mulberry32(93107);
+  const rows = 8;
+  const rowH = 512 / rows;
+  for (let r = 0; r < rows; r++) {
+    const cols = 4;
+    const colW = 512 / cols;
+    const xOff = (r % 2) * (colW * 0.5);
+    for (let c = -1; c <= cols; c++) {
+      const bx = c * colW + xOff;
+      const by = r * rowH;
+      const shade = 92 + Math.floor(mrng() * 36);
+      mctx.fillStyle = `rgb(${shade}, ${shade + 11}, ${shade + 3})`;
+      mctx.fillRect(bx + 3, by + 3, colW - 6, rowH - 6);
+      // Top bevel highlight & bottom shadow mortar groove
+      mctx.fillStyle = 'rgba(176, 196, 174, 0.22)';
+      mctx.fillRect(bx + 4, by + 4, colW - 8, 4);
+      mctx.fillStyle = 'rgba(26, 36, 30, 0.62)';
+      mctx.fillRect(bx + 3, by + rowH - 6, colW - 6, 4);
+      if (mrng() > 0.55) {
+        mctx.fillStyle = 'rgba(68, 114, 62, 0.36)';
+        mctx.fillRect(bx + 6, by + 5, 18 + mrng() * 44, 8 + mrng() * 16);
+      }
+    }
+  }
+  for (let i = 0; i < 120; i++) {
+    mctx.fillStyle = i % 2 === 0 ? 'rgba(32, 42, 36, 0.28)' : 'rgba(148, 168, 144, 0.20)';
+    mctx.beginPath();
+    mctx.arc(mrng() * 512, mrng() * 512, 4 + mrng() * 18, 0, Math.PI * 2);
+    mctx.fill();
+  }
+  const masonryTex = new THREE.CanvasTexture(mc);
+  masonryTex.colorSpace = THREE.SRGBColorSpace;
+  masonryTex.wrapS = THREE.RepeatWrapping;
+  masonryTex.wrapT = THREE.RepeatWrapping;
+  masonryTex.repeat.set(2, 2);
+
   _foliageTexCache.grass = grassTex;
   _foliageTexCache.bark = barkTex;
   _foliageTexCache.canopy = canopyTex;
   _foliageTexCache.river = riverTex;
   _foliageTexCache.obsidian = obsidianTex;
+  _foliageTexCache.masonry = masonryTex;
   return _foliageTexCache;
 }
 
@@ -287,13 +335,48 @@ async function fetchRiftBufferCached(onProgress) {
   return buf;
 }
 
+function _prepareRiftRoot(gltf, graphicsQuality = 'medium') {
+  const riftRoot = gltf.scene.clone();
+  const aniso = graphicsQuality === 'high' ? 8 : 4;
+  riftRoot.traverse((child) => {
+    child.matrixAutoUpdate = false;
+    child.updateMatrix();
+    if (!child.isMesh) return;
+    const mats = Array.isArray(child.material) ? child.material : [child.material];
+    for (const mat of mats) {
+      if (!mat) continue;
+      mat.transparent = false;
+      mat.depthWrite = true;
+      if (mat.alphaMap || mat.alphaTest > 0) {
+        mat.alphaTest = 0.5;
+      }
+      mat.fog = true;
+      mat.side = THREE.DoubleSide;
+      if (mat.color) mat.color.setRGB(0.64, 0.69, 0.67);
+      if ('roughness' in mat) mat.roughness = Math.max(mat.roughness ?? 0.7, 0.82);
+      if (mat.map) {
+        mat.map.anisotropy = aniso;
+        mat.map.needsUpdate = true;
+      }
+      mat.needsUpdate = true;
+    }
+    child.receiveShadow = graphicsQuality !== 'low';
+  });
+  riftRoot.matrixAutoUpdate = false;
+  riftRoot.updateMatrix();
+  return riftRoot;
+}
+
 function loadRiftGLB(onProgress) {
   if (riftPromiseCache) return riftPromiseCache;
   riftPromiseCache = fetchRiftBufferCached(onProgress)
     .then(
       (buf) =>
         new Promise((resolve, reject) => {
-          riftGltfLoader.parse(buf, './assets/models/', resolve, reject);
+          riftGltfLoader.parse(buf, './assets/models/', (gltf) => {
+            riftResolvedCache = gltf;
+            resolve(gltf);
+          }, reject);
         })
     )
     .catch((err) => {
@@ -303,8 +386,17 @@ function loadRiftGLB(onProgress) {
   return riftPromiseCache;
 }
 
+function preloadMinimapImage() {
+  if (_cachedMinimapImg) return _cachedMinimapImg;
+  const img = new Image();
+  img.src = RIFT_MINIMAP_URL;
+  _cachedMinimapImg = img;
+  return img;
+}
+
 // Background preload called immediately on Home/Lobby so entering a match is instant!
 export function preloadRiftGLB(onProgress = null) {
+  preloadMinimapImage();
   return loadRiftGLB(onProgress).catch(() => null);
 }
 
@@ -439,9 +531,40 @@ export const NEXUS_DEFS = [
 ];
 
 export const FOUNTAIN_POS = {
-  blue: { x: -112.0, z: 112.0 },
-  red: { x: 112.0, z: -112.0 },
+  blue: { x: -116.2, z: 116.2 },
+  red: { x: 116.2, z: -116.2 },
 };
+
+// Exact 0.5m (37x37) ground height grids sampled directly from summoners_rift.glb around Blue (-123..-105, 105..123) and Red (105..123, -123..-105) fountains
+const FOUNTAIN_H_GRID_N = 37;
+const BLUE_H_B64 = 'dnFtaGRfWlRLPS8hEwUAAQEBAQEBAQEBAAAAAAAAAAAAAAAAAIB7d3JuaWNVRzksHhEEAAABAQEBAQEBAQEBAAAAAAAAAAAAAAB6dnJvb29lV0k8LyIUCQgHAgABAQEBAQEBAQEAAAAAAAAAAAAAdnZ1dXV1a1xOQDIkFg0MCwoJBgEBAQEBAQEBAQAAAAAAAAAAAHx8fHx7e3JoX1ZNQTMlFQ4NDQwLCwEBAQEBAQEBAAAAAAAAAACCgoKCgoF3bGFWTUQ7ODY1JhQNDAsLAwEBAQEBAQEBAAAAAAAAhoaGhYWEgHxzX1BFPDo4NzU0MiQMCwsGAAEBAQEBAQEAAAAAAIeHhoWFg397eHNva2dWOjk4NjQzLgwLCwgAAQEBAQEBAAAAAACIh4aFhIN/e3dzb2tnZ2ZlUzg3NTMxEQwLCQAAAQEBAQEAAAAAh4aGhYWGhoaBfHdyaGdmZWVkXDc1MzEaDAsKAgABAQEBAQAAAJCQkZGVl5SQjpCRkpGIbWhnZmVkODY0MScMCwoAAQEBAQEBAACcnZ+jp6iloZ6al5iWlJGPeWhnZmVFNzUyLgwKBgABAQEBAQAAqKyws7S1tbe6vL+7p5qXlZKOaGhnZlM4NTIgCwoDAAEBAQEBALi6u72+v7+/v8DDxMXDtaGYlZFzaGdnWzc0MBIKCQABAQEBAQG6vL7A29zd3tza18nIyMfFr5qXlIJoZ2ZLNjMvCgkIAAEBAQEBssvb3Nzc3d7f4OHh4dzRyse9nJmWjWhnZjs0MS4JCAQBAQEBAdvc3Nzc3d7f4OHh4eHh4drLyMSnmpWAZ2ZlNjMwIQgHAAEBAQHc3d3d3d3e3+Dh4eHh4eHh4czJxaeYk3NnZlo0MS4IBwMBAQEB3d3d3d3d3t/g4eHh4eHh4eHh08jCm5aRaGdlSTIvGQgHAAEBAd7e3t7e3t7f4OHh4eHh4eHh4eHMxb+ZlI5oZmQzLywJBwABAQHe3t7e3t7f4OHh4eHh4eHh4eHh4MnDs5eSeGdlNTAsCwgFAAEB39/f39/f3+Dh4eHh4eHh4eHh4eHVx8CjlY9nZksyLQ4JBwABAd/f39/f39/g4eHh4eHh4eHh4eHh4czEtZeRaGZkNC4nCwgCAAHg4ODg4ODg4eHh4eHh4eHh4eHh4eHVx7+Yk21nZTYwKw0KBQAB4ODg4ODg4OHh4eHh4eHh4eHh4eHh28jCmZWHZ2ZGMiwOCwYBAeDg4OHh4eDh4eHh4eHh4eHh4eHh4eHKxKCWkmhnSjMuDwsGAQHg4OHh4eHh4eHh4eHh4eHh4eHh4eHhy8WulpJpaE41LxAMBwEB4OHh4eHh4eHh4eHh4eHh4eHh4eHh4cvGtJeTaWpRNjARDQcBAeHh4eHh4eHh4eHh4eHh4eHh4eHh4eHJx7aXlGlrUzgxEk0+Ulrh4eHh4eHh4eHh4eHh4eHh4eHh4eHhyMe3l5Rpa1VfaXNzeoeP4eHh4eHh4eHh4eHh4eHh4eHh4eHh4cbGuJeVZ2hOWWNueLO8xOHh4eHh4eHh4eHh4eHh4eHh4eHh4eHExLubmGdjQ1JdaHPo20jh4eHh4eHh4eHh4eHh4eHh4eHh4eHhwsC9oJNoXkRDSlJe49VA4eHh4eHh4eHh4eHh4eHh4eHh4eHhxr+8uKSNac5FO5wzTtrP6eHh4eHh4eHh4eHh4eHh4eHh4eHh4b66t7SjiOtURz3nJtDf5erU3uHh4eHh4eHh4eHh4eHh4eHh4eG/urWwnJrpVEc9fdOxydje4dDa4eHh4eHh4eHh4eHh4eHh4eHIw7eqnoic6U9FRcHck7DC0g==';
+const RED_H_B64 = 'VlZaY2djXVu2XV9gALS0tLS1tLS0tLS0tLS0tLS1tbSuoJSGtHJzc3h5dXZ3eHl5ubW0tLS0tLS0tLS0tLS0tLS0tbS0tLSnoqaNjo6Pj5CRkpKTkwC0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tbm6pqampaeoqaqqq6yWtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLW5ur29vby+v8DBwwAAtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS1uLkAAAAAAE5aZnF9ibS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tbi4FiIuOkVRXGhzf4q0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLW3txUhLTlFUV1pdYKktLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS1trbDICw4RFBcaHS3jrS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLW1Ex8rN0NPW2eflY60tLS0tLS0tLS0tLS0tLS1tbW1tbS0tLS0tRIeKqCIfXlxdYGOtLS0tLS0tLS0tLS0tLS0tba2tra2tbW0tLRyXFhUUlBbZ3OBjbS0tLS0tLS0tLS0tLS0tLW2t7e3t7e2tbS0MiolKzZBTV1ofYm0tLS0tLS0tLS0tLS0tLS1tre4uLi3t7a1tA0MFB8rNEBcXnCFqrS0tLS0tLS0tLS0tLS0tba3uLm5uLe3trUIDBEWHykyXF5fgou0tLS0tLS0tLS0tLS0tba3uLm5ubm4t7e2CgwQFRoiK0RdWn2JtLS0tLS0tLS0tLS0tLW2tre4ubm5ubi3tgoMDhMWKC0yW1hUf4u0tLS0tLS0tLS0tLS0tba3uLi5ubm5uLcIDAgRESQxMjxYVGyCjbS0tLS0tLS0tLS0tLW1tre4uLi5ubm4Ag0IDwwJMTExWFZUe4WYtLS0tLS0tLS0tLS0tba3t7e4uLm5twENBwIOCxIyMjFYV1R+h5W0tLS0tLS0tLS0tLS1tra3t7i4uKoBAgoFCQwJMDIyMVhWWH6HjrS0tLS0tLS0tLS0tbW2tra3taeaAQEJCQMOCwc0MjE9WFZTfIOKp7S0tLS0tLS0tLS1tbW2saGQjAEBAQ4IAg0LCDY0MkhXVFJ5f4aKja60tLS0tLS0tKqmqJaFgoEBAQEBDAcBDgwJNzUyOlZUVGN8f4KFiY2MjIyLiYWIiot5d3Z1AQEBAQYMBgEPDQo3NDEwV1dXV1ZueXx/f39/fnp3c3BubGtqaQEBAQEBCAwGAhANCTQyLy9AWVlXVVRSUVVcZVtUV1pdX19fXl0BAQEBAQEKDAYBDwsIMjEwMC88TlhXVVRSUVBPTkxMT1FRUVFRAAEBAQEBAQsNBwIOCgcKMjIyMC4rKTxGSk1QS0M7PUBERERERAAAAQEBAQEBBw0IAg0KCAcQMTIwLiwqKikoKCYoLC8zNjc3NzgAAAABAQEBAQEBDgkDBw0LCggGCx0wLi4tLS0rKSgmJikqKiorAAAAAAEBAQEBAQEOCgcDBQ8NCwkGBAMCAgICBAkOEhccHBweIQAAAAAAAQEBAQEBAQMNCgYDAQUKCwkHBwYGBQUGBwgJDhASFRgAAAAAAAABAQEBAQEBAQMMCAcGBAMBAwMDBAUFBAUGBwgICQwPAAAAAAAAAAABAQEBAQEBAQIGCQgGBAMDAgIBAQEBAgMEBASNBgAAAAAAAAAAAAEBAQEBAQEBAQEBAgQFBAMCAgEBAQEBAQGYlYsAAAAAAAAAAAAAAAEBAQEBAQEBAQEBAQAAAAAAAFhPRjyboJyOAAAAAAAAAAAAAAAAAAEBAQEBAQEBAQAAAAAAaWEAAKybl52ckg==';
+
+const _decodeB64Bytes = (b64) => {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+};
+const BLUE_H_BYTES = _decodeB64Bytes(BLUE_H_B64);
+const RED_H_BYTES = _decodeB64Bytes(RED_H_B64);
+
+function sampleFountainHeightGrid(grid, x0, z0, x, z) {
+  const fx = Math.max(0, Math.min(FOUNTAIN_H_GRID_N - 1.0001, (x - x0) * 2));
+  const fz = Math.max(0, Math.min(FOUNTAIN_H_GRID_N - 1.0001, (z - z0) * 2));
+  const ix = Math.floor(fx);
+  const iz = Math.floor(fz);
+  const tx = fx - ix;
+  const tz = fz - iz;
+  const i00 = iz * FOUNTAIN_H_GRID_N + ix;
+  const h00 = grid[i00];
+  const h10 = grid[i00 + 1];
+  const h01 = grid[i00 + FOUNTAIN_H_GRID_N];
+  const h11 = grid[i00 + FOUNTAIN_H_GRID_N + 1];
+  const hx0 = h00 + (h10 - h00) * tx;
+  const hx1 = h01 + (h11 - h01) * tx;
+  return (hx0 + (hx1 - hx0) * tz) * 0.01;
+}
 
 // Solid structure colliders (Turrets, Inhibs, Nexuses act as impassable solid walls!)
 let _solidStructures = [];
@@ -479,15 +602,53 @@ export function raycastSolidStructures(origin, dir, maxRange, skipTeamForEnemyTa
 }
 
 export function getGroundHeight(x, z) {
-  if (x < -104 && z > 104) {
-    const s = (-x + z) * 0.5;
-    return Math.max(0, Math.min(1, (s - 106.0) / 4.8)) * 1.95;
+  if (x >= -123.0 && x <= -105.0 && z >= 105.0 && z <= 123.0) {
+    return sampleFountainHeightGrid(BLUE_H_BYTES, -123.0, 105.0, x, z);
   }
-  if (x > 104 && z < -104) {
-    const s = (x - z) * 0.5;
-    return Math.max(0, Math.min(1, (s - 106.0) / 4.8)) * 1.82;
+  if (x >= 105.0 && x <= 123.0 && z >= -123.0 && z <= -105.0) {
+    return sampleFountainHeightGrid(RED_H_BYTES, 105.0, -123.0, x, z);
   }
   return 0;
+}
+
+function getFountainAlcoveTeam(x, z) {
+  if (x < -110.5 && z > 110.5) {
+    const d = (-x + z) * 0.5;
+    const p = (x + z) * 0.5;
+    const cx = -116.8;
+    const cz = 116.8;
+    const inFrontCorridor = d >= 113.5 && d <= 116.2 && Math.abs(p) <= 2.60;
+    const inDaisCircle = d >= 114.2 && Math.hypot(x - cx, z - cz) <= 4.8;
+    if (inFrontCorridor || inDaisCircle) return { team: 'blue', d, p, cx, cz };
+  }
+  if (x > 110.5 && z < -110.5) {
+    const d = (x - z) * 0.5;
+    const p = (x + z) * 0.5;
+    const cx = 116.8;
+    const cz = -116.8;
+    const inFrontCorridor = d >= 113.5 && d <= 116.2 && Math.abs(p) <= 2.60;
+    const inDaisCircle = d >= 114.2 && Math.hypot(x - cx, z - cz) <= 4.8;
+    if (inFrontCorridor || inDaisCircle) return { team: 'red', d, p, cx, cz };
+  }
+  return null;
+}
+
+function resolveFountainAlcoveCollision(pos, radius = 0.75) {
+  const alc = getFountainAlcoveTeam(pos.x, pos.z);
+  if (!alc) return false;
+  const maxDaisR = Math.max(0.8, 4.15 - radius);
+  // Open front entry connecting stairs seamlessly onto the upper dais
+  if (alc.d < 115.8 && Math.abs(alc.p) <= 2.60) {
+    return true;
+  }
+  const dx = pos.x - alc.cx;
+  const dz = pos.z - alc.cz;
+  const dist = Math.hypot(dx, dz);
+  if (dist > maxDaisR) {
+    pos.x = alc.cx + (dx / dist) * maxDaisR;
+    pos.z = alc.cz + (dz / dist) * maxDaisR;
+  }
+  return true;
 }
 
 export function getBrushIdAt(x, z) {
@@ -520,7 +681,13 @@ export function wallLocalToWorld(lx, lz, yaw = 0) {
 export function isPointInsideWall(x, z, radius = 0.7, dynamicWalls = [], y = 0) {
   if (Math.abs(x) > MAP_HALF - radius || Math.abs(z) > MAP_HALF - radius) return true;
   if (y < 3.2) {
-    if (
+    const alc = getFountainAlcoveTeam(x, z);
+    if (alc) {
+      const maxDaisR = Math.max(0.8, 4.15 - radius);
+      if (!(alc.d < 115.8 && Math.abs(alc.p) <= 2.60) && Math.hypot(x - alc.cx, z - alc.cz) > maxDaisR) {
+        return true;
+      }
+    } else if (
       isWorldPointSolid(x, z) ||
       isWorldPointSolid(x + radius * 0.7, z) ||
       isWorldPointSolid(x - radius * 0.7, z) ||
@@ -554,13 +721,18 @@ export function isPointInsideWall(x, z, radius = 0.7, dynamicWalls = [], y = 0) 
 }
 
 export function resolveCircleCollisions(pos, radius = 0.75, dynamicWalls = [], prevPos = null) {
-  const mapBound = 117.6 - radius;
-  pos.x = Math.max(-mapBound, Math.min(mapBound, pos.x));
-  pos.z = Math.max(-mapBound, Math.min(mapBound, pos.z));
-
   const py = pos.y || 0;
+  const inFountainAlcove = py < 3.2 && resolveFountainAlcoveCollision(pos, radius);
+  if (!inFountainAlcove) {
+    const mapBound = 117.6 - radius;
+    pos.x = Math.max(-mapBound, Math.min(mapBound, pos.x));
+    pos.z = Math.max(-mapBound, Math.min(mapBound, pos.z));
+  }
+
   if (py < 3.2) {
-    resolveNavGridCollision(pos, radius);
+    if (!inFountainAlcove) {
+      resolveNavGridCollision(pos, radius);
+    }
 
     // Solid cylindrical wall collision for all alive Turrets, Inhibs & Nexuses (impossible to walk through!)
     for (const st of _solidStructures) {
@@ -678,6 +850,7 @@ export function resolveSweptWallCollisions(prevX, prevZ, pos, radius = 0.75, dyn
 }
 
 export function buildGroundTextureAndMinimap() {
+  if (_cachedGroundAndMini) return _cachedGroundAndMini;
   const size = 1024;
   const c = document.createElement('canvas');
   c.width = size;
@@ -766,7 +939,8 @@ export function buildGroundTextureAndMinimap() {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
-  return { groundTex: tex, minimapBase: mini };
+  _cachedGroundAndMini = { groundTex: tex, minimapBase: mini };
+  return _cachedGroundAndMini;
 }
 
 function buildBaseArch(parent, cx, cz, rotY, stoneColor, accentColor) {
@@ -1016,13 +1190,13 @@ function buildHollowWallPatches(scene, fTex, graphicsQuality) {
     scene.add(buttressInst);
   }
 
-  // 3. Dark-fantasy stone border cliffs around |x|, |z| >= 117.8
+  // 3. Dark-fantasy stone border cliffs around |x|, |z| >= 117.8 (carved clear of Blue (-x,+z) & Red (+x,-z) Fountain Alcoves)
   const borderCliffGeos = [];
   for (const [bx, bz, bw, bd] of [
-    [0, -121.0, 248.4, 6.4],
-    [0, 121.0, 248.4, 6.4],
-    [-121.0, 0, 6.4, 235.6],
-    [121.0, 0, 6.4, 235.6],
+    [-9.6, -121.0, 229.2, 6.4],  // North: x = -124.2 .. +105.0 (clears Red Fountain)
+    [9.6, 121.0, 229.2, 6.4],    // South: x = -105.0 .. +124.2 (clears Blue Fountain)
+    [-121.0, -9.6, 6.4, 229.2],  // West:  z = -124.2 .. +105.0 (clears Blue Fountain)
+    [121.0, 9.6, 6.4, 229.2],    // East:  z = -105.0 .. +124.2 (clears Red Fountain)
   ]) {
     const cg = new THREE.BoxGeometry(bw, 4.4, bd);
     cg.translate(bx, 1.0, bz);
@@ -1038,10 +1212,13 @@ function buildHollowWallPatches(scene, fTex, graphicsQuality) {
     scene.add(borderCliffMesh);
   }
 
-  // Sculpted jagged border cliff crags tucked cleanly outside walkable perimeter (|x|, |z| >= 120.2, scale <= 0.85)
+  // Sculpted jagged border cliff crags tucked cleanly outside walkable perimeter (excluding Fountain Alcoves)
   const cragCoords = [];
   for (let d = -114; d <= 114; d += 8) {
-    cragCoords.push([d, -120.2], [d, 120.2], [-120.2, d], [120.2, d]);
+    for (const [cx, cz] of [[d, -120.2], [d, 120.2], [-120.2, d], [120.2, d]]) {
+      if ((cx < -103 && cz > 103) || (cx > 103 && cz < -103)) continue;
+      cragCoords.push([cx, cz]);
+    }
   }
   const cragGeoRaw = new THREE.CylinderGeometry(1.0, 2.2, 5.0, 5, 1);
   const cragGeo = cragGeoRaw.toNonIndexed();
@@ -1238,16 +1415,20 @@ function buildDarkFantasyCliffProps(scene, fTex, graphicsQuality) {
 export function buildSummonersRiftScene(scene, graphicsQuality = 'medium') {
   const { groundTex, minimapBase } = buildGroundTextureAndMinimap();
 
-  // Upgrade minimap canvas in-place once real Summoner's Rift top-down render loads
-  const miniImg = new Image();
-  miniImg.onload = () => {
+  // Upgrade minimap canvas in-place once real Summoner's Rift top-down render loads (cached across sessions)
+  const miniImg = preloadMinimapImage();
+  const applyMiniImg = () => {
     const mctx = minimapBase.getContext('2d');
-    if (mctx) {
+    if (mctx && miniImg.complete && miniImg.naturalWidth > 0) {
       mctx.clearRect(0, 0, minimapBase.width, minimapBase.height);
       mctx.drawImage(miniImg, 0, 0, minimapBase.width, minimapBase.height);
     }
   };
-  miniImg.src = './assets/models/summoners_rift_minimap.jpg';
+  if (miniImg.complete && miniImg.naturalWidth > 0) {
+    applyMiniImg();
+  } else {
+    miniImg.addEventListener('load', applyMiniImg, { once: true });
+  }
 
   // Dark-Fantasy Overcast Twilight Sky Dome & Atmospheric Mist (crisp champion/VFX readability)
   scene.background = new THREE.Color(0x6b8294);
@@ -1513,58 +1694,38 @@ export function buildSummonersRiftScene(scene, graphicsQuality = 'medium') {
     }
   }
 
-  // Load real completed Summoner's Rift 3D GLB and swap out fallback procedural terrain
+  // Load real completed Summoner's Rift 3D GLB (synchronously if already cached!) and swap out fallback procedural terrain
   const loadingPill = document.getElementById('map-loading-pill');
-  if (loadingPill) {
-    loadingPill.textContent = "Đang tải bản đồ Summoner's Rift 3D...";
-    loadingPill.classList.remove('hidden');
-  }
-
-  loadRiftGLB((xhr) => {
-    if (loadingPill && xhr && xhr.total > 0) {
-      const pct = Math.min(99, Math.round((xhr.loaded / xhr.total) * 100));
-      loadingPill.textContent = `Đang tải bản đồ Summoner's Rift 3D... ${pct}%`;
+  if (riftResolvedCache) {
+    const riftRoot = _prepareRiftRoot(riftResolvedCache, graphicsQuality);
+    scene.add(riftRoot);
+    fallbackEnvGroup.visible = false;
+    if (loadingPill) loadingPill.classList.add('hidden');
+  } else {
+    if (loadingPill) {
+      loadingPill.textContent = "Đang tải bản đồ Summoner's Rift 3D...";
+      loadingPill.classList.remove('hidden');
     }
-  })
-    .then((gltf) => {
-      const riftRoot = gltf.scene.clone();
-      const aniso = graphicsQuality === 'high' ? 8 : 4;
-      riftRoot.traverse((child) => {
-        child.matrixAutoUpdate = false;
-        child.updateMatrix();
-        if (!child.isMesh) return;
-        const mats = Array.isArray(child.material) ? child.material : [child.material];
-        for (const mat of mats) {
-          if (!mat) continue;
-          mat.transparent = false;
-          mat.depthWrite = true;
-          if (mat.alphaMap || mat.alphaTest > 0) {
-            mat.alphaTest = 0.5;
-          }
-          mat.fog = true;
-          mat.side = THREE.DoubleSide;
-          if (mat.color) mat.color.setRGB(0.64, 0.69, 0.67);
-          if ('roughness' in mat) mat.roughness = Math.max(mat.roughness ?? 0.7, 0.82);
-          if (mat.map) {
-            mat.map.anisotropy = aniso;
-            mat.map.needsUpdate = true;
-          }
-          mat.needsUpdate = true;
-        }
-        child.receiveShadow = graphicsQuality !== 'low';
-      });
-      riftRoot.matrixAutoUpdate = false;
-      riftRoot.updateMatrix();
-      scene.add(riftRoot);
-      fallbackEnvGroup.visible = false;
-      if (loadingPill) loadingPill.classList.add('hidden');
-      window.dispatchEvent(new CustomEvent('lov-asset-attached'));
+
+    loadRiftGLB((xhr) => {
+      if (loadingPill && xhr && xhr.total > 0) {
+        const pct = Math.min(99, Math.round((xhr.loaded / xhr.total) * 100));
+        loadingPill.textContent = `Đang tải bản đồ Summoner's Rift 3D... ${pct}%`;
+      }
     })
-    .catch((err) => {
-      console.warn('Summoner Rift GLB fallback active:', err);
-      fallbackEnvGroup.visible = true;
-      if (loadingPill) loadingPill.classList.add('hidden');
-    });
+      .then((gltf) => {
+        const riftRoot = _prepareRiftRoot(gltf, graphicsQuality);
+        scene.add(riftRoot);
+        fallbackEnvGroup.visible = false;
+        if (loadingPill) loadingPill.classList.add('hidden');
+        window.dispatchEvent(new CustomEvent('lov-asset-attached'));
+      })
+      .catch((err) => {
+        console.warn('Summoner Rift GLB fallback active:', err);
+        fallbackEnvGroup.visible = true;
+        if (loadingPill) loadingPill.classList.add('hidden');
+      });
+  }
 
   // 1. Tall 1.5x Dark-Fantasy Stealth Grass Bushes (1.86m tall, InstancedMesh batched, exact BRUSH_ZONES)
   const grassMeshes = [];
@@ -1639,152 +1800,355 @@ export function buildSummonersRiftScene(scene, graphicsQuality = 'medium') {
   );
   scene.add(brushFireflies);
 
-  // 2. Restored Grand Ancient Fountain Sanctuaries ("Bệ Đá Cổ") at BOTH Blue & Red Bases!
-  // Solid sculpted stone dais + 5-step grand staircase + 6 rune pillars + towering Ancient Obelisk & healing pool
-  const fountainAnimRefs = [];
+  // 2. Complete the Original GLB Fountains & Rear Guardian Statues / Gothic Arches (Blue & Red)
+  // Note: No procedural fountain platform is spawned over the GLB dais — champions stand directly on the GLB dais!
   const freezeStatic = (obj) => {
     obj.matrixAutoUpdate = false;
     obj.updateMatrix();
   };
-  for (const [team, pos] of Object.entries(FOUNTAIN_POS)) {
+  const sanctuaryAnimRefs = [];
+
+  for (const team of ['blue', 'red']) {
     const isBlue = team === 'blue';
+    const anchor = isBlue ? { x: -116.5, z: 116.5 } : { x: 116.5, z: -116.5 };
+    const deckY = isBlue ? 2.25 : 1.80;
     const accentHex = isBlue ? 0x0ac8b9 : 0xe84057;
     const glowHex = isBlue ? 0x38bdf8 : 0xfb7185;
-    const stoneDark = new THREE.MeshStandardMaterial({ color: isBlue ? 0x26354a : 0x3b2430, roughness: 0.72, metalness: 0.18 });
-    const stoneLight = new THREE.MeshStandardMaterial({ color: isBlue ? 0x3c526e : 0x573444, roughness: 0.65, metalness: 0.22 });
-    const goldTrim = new THREE.MeshStandardMaterial({ color: isBlue ? 0xd4af37 : 0xc98a2c, roughness: 0.32, metalness: 0.78 });
-    const runeGlowMat = new THREE.MeshStandardMaterial({ color: glowHex, emissive: accentHex, emissiveIntensity: 1.4, roughness: 0.2 });
+    const flameHex = isBlue ? 0x38bdf8 : 0xf97316;
 
-    const deckY = getGroundHeight(pos.x, pos.z);
-    const fGrp = new THREE.Group();
-    fGrp.position.set(pos.x, 0, pos.z);
-    // Face diagonally inward toward own Nexus & Mid Lane!
-    fGrp.rotation.y = Math.atan2(-pos.x, -pos.z);
+    // Materials harmonized to summoners_rift.glb weathered stone, slate armor, moss & antique bronze-gold
+    const stoneMat = new THREE.MeshStandardMaterial({
+      map: fTex.masonry,
+      color: isBlue ? 0x7e8e80 : 0x7e817b,
+      roughness: 0.88,
+      metalness: 0.06,
+    });
+    const stoneDarkMat = new THREE.MeshStandardMaterial({
+      map: fTex.obsidian,
+      color: isBlue ? 0x57665c : 0x595354,
+      roughness: 0.90,
+      metalness: 0.08,
+    });
+    const armorMat = new THREE.MeshStandardMaterial({
+      map: fTex.masonry,
+      color: isBlue ? 0x4b5c62 : 0x524c48,
+      roughness: 0.52,
+      metalness: 0.42,
+    });
+    const capeMat = new THREE.MeshStandardMaterial({
+      map: fTex.obsidian,
+      color: isBlue ? 0x2c424d : 0x612d35,
+      roughness: 0.78,
+      metalness: 0.12,
+    });
+    const bronzeMat = new THREE.MeshStandardMaterial({
+      color: isBlue ? 0xa38b4e : 0xab8644,
+      roughness: 0.38,
+      metalness: 0.62,
+    });
+    const glowMat = new THREE.MeshStandardMaterial({
+      color: glowHex,
+      emissive: accentHex,
+      emissiveIntensity: 1.5,
+      roughness: 0.22,
+    });
+    const flameMat = new THREE.MeshBasicMaterial({
+      color: flameHex,
+      transparent: true,
+      opacity: 0.92,
+    });
+    const cliffFoliageMat = new THREE.MeshStandardMaterial({
+      map: fTex.canopy,
+      color: 0x6f8d72,
+      roughness: 0.88,
+      metalness: 0.02,
+    });
 
-    // Deep solid octagonal foundation sealing any terrain gap underneath (y = -6.5 -> deckY)
-    const baseH = deckY + 6.5;
-    const foundation = new THREE.Mesh(new THREE.CylinderGeometry(8.6, 10.2, baseH, 8), stoneDark);
-    foundation.position.y = deckY - baseH * 0.5;
-    foundation.receiveShadow = true;
-    freezeStatic(foundation);
-    fGrp.add(foundation);
+    const sGrp = new THREE.Group();
+    sGrp.position.set(anchor.x, 0, anchor.z);
+    sGrp.rotation.y = Math.atan2(-anchor.x, -anchor.z);
 
-    // Sculpted upper stone deck slab + golden bevel rim
-    const deckSlab = new THREE.Mesh(new THREE.CylinderGeometry(7.8, 8.4, 0.36, 16), stoneLight);
-    deckSlab.position.y = deckY - 0.12;
-    deckSlab.receiveShadow = true;
-    freezeStatic(deckSlab);
-    fGrp.add(deckSlab);
+    const addPart = (geo, mat, px, py, pz, rx = 0, ry = 0, rz = 0, cast = false) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(px, py, pz);
+      if (rx || ry || rz) m.rotation.set(rx, ry, rz);
+      m.receiveShadow = graphicsQuality !== 'low';
+      if (cast && graphicsQuality !== 'low') m.castShadow = true;
+      freezeStatic(m);
+      sGrp.add(m);
+      return m;
+    };
 
-    const rimTorus = new THREE.Mesh(new THREE.TorusGeometry(7.9, 0.24, 8, 32), goldTrim);
-    rimTorus.rotation.x = Math.PI / 2;
-    rimTorus.position.y = deckY + 0.05;
-    freezeStatic(rimTorus);
-    fGrp.add(rimTorus);
+    const addGothicArch = (cx, cz, rotY, halfSpan, springY, apexY, thick, depth) => {
+      const aGrp = new THREE.Group();
+      aGrp.position.set(cx, 0, cz);
+      aGrp.rotation.y = rotY;
+      const addA = (geo, mat, px, py, pz, rx = 0, ry = 0, rz = 0) => {
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(px, py, pz);
+        if (rx || ry || rz) m.rotation.set(rx, ry, rz);
+        m.receiveShadow = graphicsQuality !== 'low';
+        if (graphicsQuality !== 'low') m.castShadow = true;
+        freezeStatic(m);
+        aGrp.add(m);
+        return m;
+      };
 
-    // Wide 5-step Ancient Stone Staircase descending smoothly from deckY -> 0 toward the Nexus (+Z local)
-    for (let s = 0; s < 5; s++) {
-      const frac = (s + 1) / 5;
-      const stepH = Math.max(0.18, deckY * (1 - frac * 0.85));
-      const step = new THREE.Mesh(new THREE.BoxGeometry(7.6 + s * 0.6, stepH, 1.35), s % 2 === 0 ? stoneLight : stoneDark);
-      step.position.set(0, stepH * 0.5, 7.2 + s * 1.15);
-      step.receiveShadow = true;
-      freezeStatic(step);
-      fGrp.add(step);
+      const pierH = springY - 1.2;
+      for (const side of [-1, 1]) {
+        const px = side * halfSpan;
+        addA(new THREE.BoxGeometry(thick * 1.38, 2.0, depth * 1.30), stoneDarkMat, px, 2.0, 0);
+        addA(new THREE.BoxGeometry(thick * 1.15, pierH, depth), stoneMat, px, 1.4 + pierH * 0.5, 0);
+        addA(new THREE.BoxGeometry(thick * 1.32, 0.72, depth * 1.22), stoneDarkMat, px, springY + 0.12, 0);
+        addA(new THREE.BoxGeometry(thick * 1.38, 0.24, depth * 1.26), bronzeMat, px, springY - 0.34, 0);
+        // Vertical gothic pilaster rib on front & back faces of piers
+        addA(new THREE.BoxGeometry(thick * 0.38, pierH * 0.92, depth * 1.14), stoneDarkMat, px, 1.4 + pierH * 0.5, 0);
+
+        const segs = 7;
+        for (let i = 0; i < segs; i++) {
+          const t0 = i / segs;
+          const t1 = (i + 1) / segs;
+          const x0 = side * halfSpan * Math.cos(t0 * Math.PI * 0.5);
+          const y0 = springY + (apexY - springY) * Math.sin(t0 * Math.PI * 0.5);
+          const x1 = side * halfSpan * Math.cos(t1 * Math.PI * 0.5);
+          const y1 = springY + (apexY - springY) * Math.sin(t1 * Math.PI * 0.5);
+          const mx = (x0 + x1) * 0.5;
+          const my = (y0 + y1) * 0.5;
+          const len = Math.hypot(x1 - x0, y1 - y0) + 0.26;
+          const ang = Math.atan2(y1 - y0, x1 - x0);
+          addA(new THREE.BoxGeometry(len, thick * 0.96, depth * 0.96), stoneMat, mx, my, 0, 0, 0, ang);
+          addA(new THREE.BoxGeometry(len * 0.98, thick * 0.26, depth * 1.08), stoneDarkMat, mx, my + thick * 0.36, 0, 0, 0, ang);
+        }
+      }
+      // Carved Gothic Keystone & Bronze Crest on both front & rear apex
+      addA(new THREE.CylinderGeometry(thick * 0.68, thick * 0.48, thick * 1.45, 6), stoneDarkMat, 0, apexY + 0.18, 0);
+      addA(new THREE.BoxGeometry(thick * 0.42, thick * 0.85, depth * 1.12), bronzeMat, 0, apexY + 0.12, 0);
+
+      sGrp.add(aGrp);
+    };
+
+    // --- A. BLUE FOUNTAIN PLATFORM, ARCHES & FULL 360° GUARDIAN STATUE ---
+    if (isBlue) {
+      // 1. Solid Sanctuary Terrace & Foundation sealing rear/side void gaps under/around the dais (below y=2.25)
+      addPart(new THREE.BoxGeometry(33.0, 4.2, 21.5), stoneDarkMat, 0, -0.02, -12.0);
+      addPart(new THREE.BoxGeometry(28.0, 0.32, 16.5), stoneMat, 0, 1.98, -11.4);
+
+      // Flanking angled/beveled stone retaining terraces & coping curbs (framing dais cleanly without stark slabs)
+      addPart(new THREE.BoxGeometry(4.4, 2.25, 16.0), stoneMat, -8.0, 0.98, -5.2);
+      addPart(new THREE.BoxGeometry(4.7, 0.32, 16.4), stoneDarkMat, -8.0, 2.18, -5.2);
+      addPart(new THREE.BoxGeometry(4.4, 2.25, 10.2), stoneMat, 8.0, 0.98, -13.2);
+      addPart(new THREE.BoxGeometry(4.7, 0.32, 10.6), stoneDarkMat, 8.0, 2.18, -13.2);
+      // Stepped stone terrace apron under Blue Shopkeeper barrels (+lx = 6..13.8, lz = +3..-9)
+      addPart(new THREE.BoxGeometry(8.6, 2.18, 13.6), stoneMat, 9.8, 0.95, -2.8);
+      addPart(new THREE.BoxGeometry(8.9, 0.24, 13.9), stoneDarkMat, 9.8, 2.08, -2.8);
+
+      // 2. Complete Pointed Gothic Arches enclosing/completing the GLB broken arches (including the right broken stub)
+      addGothicArch(0, -19.2, 0, 4.15, 10.6, 21.2, 1.35, 3.2);
+      addGothicArch(-7.1, -17.3, 0.28, 3.10, 8.6, 16.6, 1.18, 2.8);
+      addGothicArch(7.6, -16.9, -0.30, 3.30, 8.6, 17.0, 1.22, 3.1);
+
+      // Outer Flanking Buttress Piers with carved Gothic tiered stone pinnacles (enclosing GLB outer ruins cleanly)
+      for (const [ox, oz, rad] of [[-10.7, -15.6, 1.65], [12.5, -17.0, 2.05]]) {
+        addPart(new THREE.CylinderGeometry(rad * 0.85, rad, 14.6, 8), stoneMat, ox, 7.3, oz, 0, 0, 0, true);
+        addPart(new THREE.CylinderGeometry(rad * 1.06, rad * 0.88, 0.90, 8), stoneDarkMat, ox, 14.8, oz);
+        addPart(new THREE.CylinderGeometry(rad * 0.92, rad * 0.92, 0.30, 8), bronzeMat, ox, 14.0, oz);
+        addPart(new THREE.ConeGeometry(rad * 0.82, 2.9, 8), stoneDarkMat, ox, 16.6, oz);
+      }
+
+      // Solid Curved Stone Apse Wall & Exterior Buttress Ribs sealing the central arch back (360° solid, enclosing GLB back shards)
+      for (let i = -4; i <= 4; i++) {
+        const ang = i * 0.17;
+        const ax = Math.sin(ang) * 9.0;
+        const az = -21.8 - (Math.cos(ang) - 1) * 4.5;
+        addPart(new THREE.BoxGeometry(2.65, 19.8, 3.0), stoneDarkMat, ax, 9.9, az, 0, -ang, 0, true);
+        addPart(new THREE.BoxGeometry(0.60, 19.0, 3.35), stoneMat, ax + Math.cos(ang) * 1.15, 9.7, az, 0, -ang, 0);
+      }
+
+      // 3. Full-Scale 360° Sculpted Dark-Fantasy Guardian Statue matching Red's heroic proportions!
+      const stGrp = new THREE.Group();
+      stGrp.position.set(0, deckY, -12.3);
+      const addS = (geo, mat, px, py, pz, rx = 0, ry = 0, rz = 0) => {
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(px, py, pz);
+        if (rx || ry || rz) m.rotation.set(rx, ry, rz);
+        m.receiveShadow = graphicsQuality !== 'low';
+        if (graphicsQuality !== 'low') m.castShadow = true;
+        freezeStatic(m);
+        stGrp.add(m);
+        return m;
+      };
+
+      // Multi-Tiered Octagonal Pedestal Plinth + Carved Shield Cartouches + Rune Collar
+      addS(new THREE.CylinderGeometry(2.35, 2.68, 0.72, 8), stoneDarkMat, 0, 0.34, 0);
+      addS(new THREE.CylinderGeometry(2.02, 2.28, 0.92, 8), stoneMat, 0, 1.12, 0);
+      addS(new THREE.CylinderGeometry(2.06, 2.06, 0.16, 8), bronzeMat, 0, 1.56, 0);
+      addS(new THREE.CylinderGeometry(2.04, 2.04, 0.16, 8), glowMat, 0, 1.12, 0);
+      for (const ang of [0, Math.PI * 0.5, -Math.PI * 0.5, Math.PI]) {
+        const sx = Math.sin(ang) * 2.12;
+        const sz = Math.cos(ang) * 2.12;
+        addS(new THREE.BoxGeometry(0.95, 1.15, 0.34), stoneDarkMat, sx, 0.98, sz, 0, ang, 0);
+        addS(new THREE.BoxGeometry(0.62, 0.84, 0.40), bronzeMat, sx, 0.98, sz, 0, ang, 0);
+      }
+
+      // Sculpted Draped Lower Robe, Vertical Stone Folds & Full 360° Pleated Rear Cloak
+      addS(new THREE.CylinderGeometry(1.38, 1.98, 4.0, 10), stoneMat, 0, 3.62, 0);
+      addS(new THREE.CylinderGeometry(1.18, 1.66, 3.9, 10), armorMat, 0, 3.65, 0.16);
+      addS(new THREE.BoxGeometry(0.46, 3.4, 0.34), bronzeMat, 0, 3.55, 1.48);
+      // Pleated 3D rear cloak panels & shoulder mantle sweeping cleanly onto the pedestal
+      for (let ci = -2; ci <= 2; ci++) {
+        const cx = ci * 0.52;
+        const cAng = ci * 0.16;
+        const cDepth = -1.05 - Math.cos(cAng) * 0.28;
+        addS(new THREE.CylinderGeometry(0.38, 0.58, 5.4, 6), capeMat, cx, 4.15, cDepth, 0.15, cAng, 0);
+      }
+      addS(new THREE.CylinderGeometry(1.65, 2.05, 1.2, 8), capeMat, 0, 6.85, -0.45, 0.12, 0, 0);
+
+      // Sculpted Cuirass, Waist Tassets, Dorsal Spine & Arcane Chest Core
+      addS(new THREE.CylinderGeometry(1.78, 1.32, 3.05, 8), armorMat, 0, 6.95, 0);
+      addS(new THREE.CylinderGeometry(1.42, 1.18, 2.45, 8), stoneMat, 0, 6.95, 0.25);
+      addS(new THREE.BoxGeometry(2.15, 0.36, 1.85), bronzeMat, 0, 5.65, 0.05);
+      addS(new THREE.BoxGeometry(1.85, 0.36, 1.72), bronzeMat, 0, 8.22, 0.12);
+      addS(new THREE.OctahedronGeometry(0.42, 0), glowMat, 0, 7.18, 1.28);
+      addS(new THREE.BoxGeometry(0.44, 1.85, 0.26), bronzeMat, 0, 6.95, 1.18);
+      // Dorsal back armor plate & spine crest
+      addS(new THREE.CylinderGeometry(1.22, 0.96, 2.75, 6), armorMat, 0, 7.05, -0.55);
+      addS(new THREE.BoxGeometry(0.42, 2.6, 0.52), bronzeMat, 0, 7.10, -1.25);
+
+      // Massive Layered Gothic Pauldrons (3 sculpted tiers per side, solid front & back!)
+      for (const side of [-1, 1]) {
+        // Inner shoulder armor dome
+        addS(new THREE.SphereGeometry(1.18, 8, 6), armorMat, side * 1.92, 7.72, 0.02);
+        // Sweeping main upper pauldron plate
+        addS(new THREE.CylinderGeometry(1.18, 1.62, 1.85, 6), stoneMat, side * 2.12, 7.95, 0.06, 0, 0, side * -0.42);
+        addS(new THREE.CylinderGeometry(0.96, 1.36, 1.45, 6), bronzeMat, side * 2.28, 8.52, 0.08, 0, 0, side * -0.52);
+        // Outer sweeping wing-flange + rear pauldron seal plate (no hollow gaps!)
+        addS(new THREE.CylinderGeometry(0.68, 1.05, 2.15, 6), armorMat, side * 2.65, 7.65, 0.0, 0, 0, side * -0.28);
+        addS(new THREE.CylinderGeometry(0.92, 1.28, 1.75, 6), stoneDarkMat, side * 2.05, 7.75, -0.48, -0.18, 0, side * -0.36);
+      }
+
+      // Sculpted Pointed Sentinel Hood/Cowl, Gorget, Crest & Glowing Visor Eyes
+      addS(new THREE.CylinderGeometry(1.12, 1.42, 0.65, 8), armorMat, 0, 8.52, 0.06);
+      addS(new THREE.ConeGeometry(1.38, 2.75, 6), stoneMat, 0, 9.75, -0.08, -0.10, Math.PI / 6, 0);
+      addS(new THREE.ConeGeometry(1.22, 2.45, 6), stoneDarkMat, 0, 9.55, -0.28, -0.20, Math.PI / 6, 0);
+      addS(new THREE.BoxGeometry(1.42, 0.36, 1.12), bronzeMat, 0, 9.55, 0.25, 0.22, 0, 0);
+      addS(new THREE.CylinderGeometry(0.68, 0.85, 1.38, 6), armorMat, 0, 9.10, 0.24);
+      addS(new THREE.BoxGeometry(0.24, 1.08, 0.48), bronzeMat, 0, 9.32, 0.84);
+      for (const side of [-1, 1]) {
+        addS(new THREE.BoxGeometry(0.24, 0.11, 0.14), glowMat, side * 0.25, 9.22, 0.90);
+      }
+
+      // Continuous Articulated Arms (Shoulder -> Upper Arm -> Beveled Elbow Couter -> Forearm -> Cupped Gauntlets + Palm Orbs)
+      for (const side of [-1, 1]) {
+        addS(new THREE.CylinderGeometry(0.50, 0.44, 2.15, 8), armorMat, side * 2.28, 6.28, 0.42, 0.38, 0, side * -0.18);
+        addS(new THREE.CylinderGeometry(0.54, 0.48, 0.62, 6), stoneDarkMat, side * 2.48, 5.25, 0.82, 0.72, 0, side * -0.12);
+        addS(new THREE.CylinderGeometry(0.56, 0.56, 0.14, 6), bronzeMat, side * 2.48, 5.25, 0.82, 0.72, 0, side * -0.12);
+        addS(new THREE.CylinderGeometry(0.46, 0.40, 2.05, 8), stoneMat, side * 2.60, 4.42, 1.62, 1.12, 0, side * -0.06);
+        addS(new THREE.CylinderGeometry(0.52, 0.48, 0.45, 8), bronzeMat, side * 2.66, 3.85, 2.42, 1.12, 0, 0);
+        addS(new THREE.BoxGeometry(0.82, 0.36, 0.96), armorMat, side * 2.68, 3.68, 2.76, 0.12, 0, 0);
+        const palmOrb = new THREE.Mesh(new THREE.OctahedronGeometry(0.38, 1), glowMat);
+        palmOrb.position.set(side * 2.68, 4.35, 2.82);
+        stGrp.add(palmOrb);
+        sanctuaryAnimRefs.push({ orb: palmOrb, baseY: 4.35, phase: side * 1.4 });
+      }
+
+      sGrp.add(stGrp);
+    } else {
+      // --- B. RED GUARDIAN STATUE & ARCHES: FILL HOLES, MISSING BACK FACES & ADD ORNAMENTAL DETAIL ---
+      const rx = -1.3; // Exact local X center of Red Guardian Statue in summoners_rift.glb
+      // 1. Fitted Multi-Tiered Octagonal Stone & Gold Pedestal Plinth grounding Red statue onto deckY
+      addPart(new THREE.CylinderGeometry(1.65, 1.92, 0.46, 8), stoneDarkMat, rx, deckY + 0.20, -13.7);
+      addPart(new THREE.CylinderGeometry(1.42, 1.62, 0.42, 8), stoneMat, rx, deckY + 0.58, -13.8);
+      addPart(new THREE.CylinderGeometry(1.48, 1.48, 0.12, 8), bronzeMat, rx, deckY + 0.78, -13.8);
+
+      // 2. Sculpted 360° Rear Cloak, Dorsal Armor & Rear Hood/Cowl sealing Red statue's hollow back
+      for (let ci = -2; ci <= 2; ci++) {
+        const cx = rx + ci * 0.54;
+        const cAng = ci * 0.15;
+        const cz = -14.4 - Math.cos(cAng) * 0.45;
+        addPart(new THREE.CylinderGeometry(0.42, 0.68, 6.2, 6), capeMat, cx, deckY + 3.6, cz, 0.14, cAng, 0, true);
+      }
+      addPart(new THREE.CylinderGeometry(1.55, 1.95, 2.2, 8), armorMat, rx, deckY + 6.4, -14.2, 0.10, 0, 0, true);
+      addPart(new THREE.BoxGeometry(0.46, 3.0, 0.55), bronzeMat, rx, deckY + 6.8, -15.05);
+      // Rear Hood/Cowl & Neck Mantle closing the back of Red statue's head
+      addPart(new THREE.ConeGeometry(1.36, 2.8, 6), stoneMat, rx, deckY + 9.45, -13.95, -0.18, Math.PI / 6, 0, true);
+      addPart(new THREE.CylinderGeometry(1.22, 1.56, 0.95, 8), stoneDarkMat, rx, deckY + 8.05, -14.05);
+      // Rear Pauldron Back-Plates & Under-Shoulder Seals (closing hollow gaps behind/under Red's shoulders)
+      for (const side of [-1, 1]) {
+        addPart(new THREE.CylinderGeometry(1.05, 1.48, 2.15, 6), stoneMat, rx + side * 2.05, deckY + 7.25, -14.15, -0.16, 0, side * -0.34, true);
+        addPart(new THREE.CylinderGeometry(0.86, 1.18, 1.55, 6), bronzeMat, rx + side * 2.22, deckY + 7.85, -14.08, -0.16, 0, side * -0.44);
+        addPart(new THREE.SphereGeometry(1.08, 8, 6), armorMat, rx + side * 1.85, deckY + 6.75, -13.75);
+      }
+
+      // 3. Hovering Warm Arcane Palm Embers seated directly above Red statue's actual outstretched hands
+      for (const [px, pz] of [[-4.95, -10.15], [2.35, -10.15]]) {
+        const palmOrb = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 1), glowMat);
+        palmOrb.position.set(px, 4.38, pz);
+        sGrp.add(palmOrb);
+        sanctuaryAnimRefs.push({ orb: palmOrb, baseY: 4.38, phase: px * 0.5 });
+      }
+
+      // 4. Solid Rear Masonry Backing & Buttress Ribs sealing hollow backs of Red's central arch (behind GLB arch, clear of side openings)
+      for (let i = -3; i <= 3; i++) {
+        const ang = i * 0.18;
+        const ax = Math.sin(ang) * 7.4;
+        const az = -20.1 - (Math.cos(ang) - 1) * 3.8;
+        addPart(new THREE.BoxGeometry(2.45, 16.2, 2.0), stoneDarkMat, ax, 8.2, az, 0, -ang, 0, true);
+        addPart(new THREE.BoxGeometry(0.52, 15.6, 2.25), stoneMat, ax + Math.cos(ang) * 1.05, 8.0, az, 0, -ang, 0);
+      }
     }
 
-    // Glowing Ancient Healing Pool & Rotating Rune Sigil on top of the Bệ Đá Cổ
-    const healPool = new THREE.Mesh(
-      new THREE.CircleGeometry(5.6, 32),
-      new THREE.MeshBasicMaterial({ color: accentHex, transparent: true, opacity: 0.34, depthWrite: false })
-    );
-    healPool.rotation.x = -Math.PI / 2;
-    healPool.position.y = deckY + 0.08;
-    freezeStatic(healPool);
-    fGrp.add(healPool);
-
-    const innerRuneRing = new THREE.Mesh(
-      new THREE.RingGeometry(4.4, 5.1, 24),
-      new THREE.MeshBasicMaterial({ color: glowHex, side: THREE.DoubleSide, transparent: true, opacity: 0.72, depthWrite: false })
-    );
-    innerRuneRing.rotation.x = -Math.PI / 2;
-    innerRuneRing.position.y = deckY + 0.11;
-    fGrp.add(innerRuneRing);
-
-    // 6 Carved Sanctuary Columns with glowing rune braziers around the rear arc of the Fountain
-    for (let i = 0; i < 6; i++) {
-      const ang = Math.PI * 0.62 + (i / 5) * Math.PI * 0.76; // rear semicircle behind spawn
-      const px = Math.sin(ang) * 7.4;
-      const pz = Math.cos(ang) * 7.4;
-      const colH = i === 2 || i === 3 ? 6.2 : 4.8;
-      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.72, colH, 8), stoneLight);
-      pillar.position.set(px, deckY + colH * 0.5, pz);
-      pillar.castShadow = graphicsQuality !== 'low';
-      pillar.receiveShadow = true;
-      freezeStatic(pillar);
-      fGrp.add(pillar);
-
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.58, 0.45, 8), goldTrim);
-      cap.position.set(px, deckY + colH + 0.2, pz);
-      freezeStatic(cap);
-      fGrp.add(cap);
-
-      const brazier = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), runeGlowMat);
-      brazier.position.set(px, deckY + colH + 0.78, pz);
-      freezeStatic(brazier);
-      fGrp.add(brazier);
+    // --- C. SHARED STEPPED SANCTUARY PARAPET, NATURAL CLIFF/PINE BACKDROP & BRAZIERS (BOTH TEAMS) ---
+    // Grounded Stone Sanctuary Parapet Wall behind the apse + weathered rocky outcrops & dark-fantasy pines
+    addPart(new THREE.BoxGeometry(38.0, 5.2, 2.4), stoneDarkMat, 0, 2.2, -23.4);
+    addPart(new THREE.BoxGeometry(38.4, 0.52, 2.8), stoneMat, 0, 5.0, -23.4);
+    for (let i = -5; i <= 5; i++) {
+      const rx = i * 3.6;
+      const rh = 5.4 + (Math.abs(i) % 3) * 1.5;
+      addPart(new THREE.CylinderGeometry(1.8, 3.3, rh, 6), stoneDarkMat, rx, rh * 0.42, -26.0, 0, i * 0.7, 0);
+      if (Math.abs(i) >= 3) {
+        const px = rx + (i > 0 ? 0.8 : -0.8);
+        const pz = -26.4;
+        addPart(new THREE.ConeGeometry(2.8, 5.2, 7), cliffFoliageMat, px, 6.2, pz, 0, i * 0.5, 0);
+        addPart(new THREE.ConeGeometry(2.1, 4.4, 7), cliffFoliageMat, px, 8.8, pz, 0, i * 0.8, 0);
+      }
     }
 
-    // Towering Ancient Fountain Obelisk ("Trụ Bệ Đá Cổ") guarding the back center of the platform
-    const obX = 0;
-    const obZ = -6.2;
-    const obBase = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.7, 2.2, 8), stoneDark);
-    obBase.position.set(obX, deckY + 1.1, obZ);
-    obBase.castShadow = graphicsQuality !== 'low';
-    freezeStatic(obBase);
-    fGrp.add(obBase);
-
-    const obSpire = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.85, 6.8, 8), stoneLight);
-    obSpire.position.set(obX, deckY + 5.2, obZ);
-    obSpire.castShadow = graphicsQuality !== 'low';
-    freezeStatic(obSpire);
-    fGrp.add(obSpire);
-
+    // 2 Flanking Carved Sanctuary Brazier Pedestals lighting the Guardian Statue & Archway
     for (const side of [-1, 1]) {
-      const wing = new THREE.Mesh(new THREE.BoxGeometry(0.55, 4.4, 1.8), goldTrim);
-      wing.position.set(obX + side * 1.65, deckY + 6.4, obZ);
-      wing.rotation.z = side * -0.22;
-      freezeStatic(wing);
-      fGrp.add(wing);
+      const bx = side * 4.9;
+      const bz = -9.9;
+      addPart(new THREE.CylinderGeometry(0.56, 0.78, 2.8, 8), stoneMat, bx, deckY + 1.40, bz, 0, 0, 0, true);
+      addPart(new THREE.CylinderGeometry(0.68, 0.68, 0.16, 8), bronzeMat, bx, deckY + 2.75, bz);
+      addPart(new THREE.CylinderGeometry(0.88, 0.60, 0.44, 8), bronzeMat, bx, deckY + 3.04, bz);
+      addPart(new THREE.CylinderGeometry(0.76, 0.48, 0.34, 8), armorMat, bx, deckY + 3.40, bz);
+      const flame = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), flameMat);
+      flame.position.set(bx, deckY + 3.95, bz);
+      flame.scale.set(0.95, 1.45, 0.95);
+      sGrp.add(flame);
+      sanctuaryAnimRefs.push({ flame, baseY: deckY + 3.95, phase: side * 1.9 + (isBlue ? 0 : 2.1) });
     }
 
-    const obCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(1.35, 0), runeGlowMat);
-    obCrystal.position.set(obX, deckY + 10.2, obZ);
-    fGrp.add(obCrystal);
+    // Sanctuary Front Light + Soft Rear Twilight Rim Light (makes statues & arches sculptural 360°)
+    const fLight = new THREE.PointLight(glowHex, 4.8, 30);
+    fLight.position.set(0, deckY + 7.2, -8.8);
+    sGrp.add(fLight);
+    const bLight = new THREE.PointLight(0x94a3b8, 2.4, 34);
+    bLight.position.set(0, 11.5, -26.5);
+    sGrp.add(bLight);
 
-    const obHalo = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.14, 8, 28), goldTrim);
-    obHalo.position.set(obX, deckY + 10.2, obZ);
-    obHalo.rotation.x = Math.PI * 0.35;
-    fGrp.add(obHalo);
-
-    const fLight = new THREE.PointLight(glowHex, 4.8, 28);
-    fLight.position.set(0, deckY + 8.5, -2.5);
-    fGrp.add(fLight);
-
-    scene.add(fGrp);
-    fountainAnimRefs.push({ innerRuneRing, obCrystal, obHalo, baseY: deckY + 10.2 });
+    scene.add(sGrp);
   }
 
-  // 3. Dark-Fantasy Stone Map Boundary Pillars & 10m Invisible Perimeter Walls (prevents flying/walking off map)
+  // 3. Dark-Fantasy Stone Map Boundary Pillars & 10m Invisible Perimeter Walls (carved clear of Fountain Alcoves)
   const borderStoneMat = new THREE.MeshStandardMaterial({ map: fTex.obsidian, color: 0x809098, roughness: 0.86, metalness: 0.14 });
   const borderCapMat = new THREE.MeshStandardMaterial({ color: 0x3b4c5e, roughness: 0.65, metalness: 0.25 });
   const invisWallMat = new THREE.MeshBasicMaterial({ visible: false });
   const bBound = 118.2;
   for (const [wx, wz, ww, wd] of [
-    [0, -bBound, bBound * 2, 1.2],
-    [0, bBound, bBound * 2, 1.2],
-    [-bBound, 0, 1.2, bBound * 2],
-    [bBound, 0, 1.2, bBound * 2],
+    [-7.5, -bBound, 221.4, 1.2],
+    [7.5, bBound, 221.4, 1.2],
+    [-bBound, -7.5, 1.2, 221.4],
+    [bBound, 7.5, 1.2, 221.4],
   ]) {
     const wall = new THREE.Mesh(new THREE.BoxGeometry(ww, 10, wd), invisWallMat);
     wall.position.set(wx, 5, wz);
@@ -1795,6 +2159,7 @@ export function buildSummonersRiftScene(scene, graphicsQuality = 'medium') {
   const capGeo = new THREE.CylinderGeometry(1.15, 0.95, 0.55, 6);
   for (let d = -112; d <= 112; d += 16) {
     for (const [px, pz] of [[d, -118.2], [d, 118.2], [-118.2, d], [118.2, d]]) {
+      if ((px < -103 && pz > 103) || (px > 103 && pz < -103)) continue;
       const pMesh = new THREE.Mesh(pillarGeo, borderStoneMat);
       pMesh.position.set(px, 2.3, pz);
       freezeStatic(pMesh);
@@ -1830,7 +2195,7 @@ export function buildSummonersRiftScene(scene, graphicsQuality = 'medium') {
   isoArena.add(arenaWalls);
   scene.add(isoArena);
 
-  return { minimapBase, grassMeshes, fountainAnimRefs, isoArena, riverMat, riverMistMat, riverTex: fTex.river, drakeRune, baronRune, buffRunes, sun, cloudsGroup, skyDome, sunDisc, spores, brushFireflies, brazierAnim };
+  return { minimapBase, grassMeshes, fountainAnimRefs: sanctuaryAnimRefs, isoArena, riverMat, riverMistMat, riverTex: fTex.river, drakeRune, baronRune, buffRunes, sun, cloudsGroup, skyDome, sunDisc, spores, brushFireflies, brazierAnim };
 }
 
 export function updateMapVisuals(mapRefs, time, localPlayer) {
@@ -1880,11 +2245,17 @@ export function updateMapVisuals(mapRefs, time, localPlayer) {
   for (const r of mapRefs.buffRunes || []) {
     r.rotation.z = time * 0.28;
   }
-  for (const f of mapRefs.fountainAnimRefs || []) {
-    f.innerRuneRing.rotation.z = time * 0.38;
-    f.obCrystal.rotation.y = time * 1.1;
-    f.obCrystal.position.y = f.baseY + Math.sin(time * 2.2) * 0.32;
-    f.obHalo.rotation.z = -time * 0.85;
+  for (const ref of mapRefs.fountainAnimRefs || []) {
+    if (ref.orb) {
+      ref.orb.rotation.y = time * 1.3;
+      ref.orb.position.y = ref.baseY + Math.sin(time * 2.4 + (ref.phase || 0)) * 0.14;
+    }
+    if (ref.flame) {
+      const pulse = 0.92 + Math.sin(time * 7.2 + (ref.phase || 0)) * 0.12;
+      ref.flame.rotation.y = time * 1.4 + (ref.phase || 0);
+      ref.flame.scale.set(0.95 * pulse, 1.45 * pulse, 0.95 * pulse);
+      ref.flame.position.y = ref.baseY + Math.sin(time * 5.5 + (ref.phase || 0)) * 0.04;
+    }
   }
 
   const activeBrush = localPlayer?.brushId;

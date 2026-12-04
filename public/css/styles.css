@@ -565,6 +565,11 @@ input, select { user-select: text; font-family: inherit; }
   box-shadow: inset 0 0 95px 30px rgba(250,204,21,0.88), inset 0 0 185px 55px rgba(245,158,11,0.46);
   transition: opacity .10s;
 }
+#fx-yoru-tp {
+  background: radial-gradient(circle at center, rgba(56,189,248,0.16) 0%, rgba(37,99,235,0.42) 68%, rgba(15,23,42,0.82) 100%);
+  box-shadow: inset 0 0 115px 38px rgba(37,99,235,0.92), inset 0 0 220px 72px rgba(56,189,248,0.58), inset 0 0 28px 6px rgba(249,115,22,0.34);
+  transition: opacity .06s;
+}
 #fx-dash-wind {
   box-shadow: inset 0 0 75px 18px rgba(186,230,253,0.48), inset 0 0 150px 38px rgba(56,189,248,0.22);
 }
@@ -709,6 +714,9 @@ input, select { user-select: text; font-family: inherit; }
 .recall-label { font-size: 11px; color: var(--cyan); font-weight: 700; margin-bottom: 4px; }
 .recall-track { height: 7px; background: #0f172a; border-radius: 3px; overflow: hidden; }
 .recall-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #06b6d4, #67e8f9); }
+.skye-channel-wrap { bottom: 184px; border-color: #4ade80; box-shadow: 0 0 16px rgba(74, 222, 128, 0.35); }
+.skye-channel-label { color: #86efac; }
+.skye-channel-fill { background: linear-gradient(90deg, #16a34a, #4ade80, #bbf7d0); }
 
 .death-overlay {
   position: fixed; inset: 0; background: rgba(20,0,5,.45); z-index: 11; pointer-events: none;

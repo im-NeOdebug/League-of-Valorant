@@ -25,6 +25,7 @@ export class HudUI {
     this._lastMinimapDraw = 0;
     this._miniAvatarImgs = new Map();
     this._expandedMapPingType = 'default';
+    this._mapTargeting = null;
     this._bindDomEvents();
   }
 
@@ -78,31 +79,73 @@ export class HudUI {
 
     // Click on minimap or expanded center map to ping location directly (True North-up: -Z=Top, +Z=Bottom!)
     const bindMapCanvasPing = (canvasEl, useSelectedMode = false) => {
+      const canvasToWorld = (ev, el) => {
+        const rect = el.getBoundingClientRect();
+        const nx = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+        const ny = Math.max(0, Math.min(1, (ev.clientY - rect.top) / rect.height));
+        return {
+          wx: nx * (MAP_HALF * 2) - MAP_HALF,
+          wz: ny * (MAP_HALF * 2) - MAP_HALF,
+        };
+      };
+
       canvasEl?.addEventListener('click', (e) => {
         const g = this.game;
-        if (!g?.localPlayer) return;
-        const rect = e.currentTarget.getBoundingClientRect();
-        const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-        const ny = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-        const wx = nx * (MAP_HALF * 2) - MAP_HALF;
-        const wz = ny * (MAP_HALF * 2) - MAP_HALF;
+        const p = g?.localPlayer;
+        if (!p) return;
+        const { wx, wz } = canvasToWorld(e, e.currentTarget);
+        if (useSelectedMode && this._mapTargeting) {
+          const mt = this._mapTargeting;
+          const dist = Math.hypot(wx - p.pos.x, wz - p.pos.z);
+          if (dist > mt.radius) {
+            mt.outOfRangeWarnUntil = performance.now() + 900;
+            this._syncExpandedMapHeader();
+            this._drawMapToCanvas(e.currentTarget);
+            return;
+          }
+          const slotKey = mt.slotKey;
+          this.closeExpandedMap();
+          g.abilities.castAbility(p, slotKey, false, {
+            fromMapTarget: true,
+            targetPos: { x: wx, z: wz },
+          });
+          if (g.running && !g.shop?.isOpen?.() && !this.isChatOpen()) {
+            try {
+              Promise.resolve(g.canvas.requestPointerLock?.()).catch(() => {});
+            } catch (_) {}
+          }
+          return;
+        }
         const fallbackType = useSelectedMode ? (this._expandedMapPingType || 'default') : 'default';
         const pingType = e.altKey ? 'missing' : e.ctrlKey ? 'omw' : e.shiftKey ? 'assist' : fallbackType;
-        g.triggerPingAt(g.localPlayer, wx, wz, pingType);
+        g.triggerPingAt(p, wx, wz, pingType);
         if (useSelectedMode) this._renderMinimap();
       });
       canvasEl?.addEventListener('contextmenu', (e) => {
         e.preventDefault();
         const g = this.game;
         if (!g?.localPlayer) return;
-        const rect = e.currentTarget.getBoundingClientRect();
-        const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-        const ny = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-        const wx = nx * (MAP_HALF * 2) - MAP_HALF;
-        const wz = ny * (MAP_HALF * 2) - MAP_HALF;
+        if (useSelectedMode && this._mapTargeting) {
+          this.closeExpandedMap();
+          return;
+        }
+        const { wx, wz } = canvasToWorld(e, e.currentTarget);
         g.triggerPingAt(g.localPlayer, wx, wz, 'danger');
         if (useSelectedMode) this._renderMinimap();
       });
+      if (useSelectedMode) {
+        canvasEl?.addEventListener('mousemove', (e) => {
+          if (!this._mapTargeting) return;
+          const { wx, wz } = canvasToWorld(e, e.currentTarget);
+          this._mapTargeting.hoverWorld = { x: wx, z: wz };
+          this._drawMapToCanvas(e.currentTarget);
+        });
+        canvasEl?.addEventListener('mouseleave', () => {
+          if (!this._mapTargeting) return;
+          this._mapTargeting.hoverWorld = null;
+          this._drawMapToCanvas(canvasEl);
+        });
+      }
     };
     bindMapCanvasPing(document.getElementById('minimap-canvas'), false);
     bindMapCanvasPing(document.getElementById('expanded-minimap-canvas'), true);
@@ -110,6 +153,10 @@ export class HudUI {
     document.getElementById('btn-close-expanded-map')?.addEventListener('click', () => this.closeExpandedMap());
     document.getElementById('expanded-map-overlay')?.addEventListener('click', (e) => {
       if (e.target?.id === 'expanded-map-overlay') this.closeExpandedMap();
+    });
+    document.getElementById('expanded-map-overlay')?.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      if (this._mapTargeting) this.closeExpandedMap();
     });
     document.querySelectorAll('#expanded-map-ping-bar .expanded-ping-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -126,6 +173,60 @@ export class HudUI {
     return !!ov && !ov.classList.contains('hidden');
   }
 
+  isMapTargeting(slotKey = null) {
+    return !!this._mapTargeting && (!slotKey || this._mapTargeting.slotKey === slotKey);
+  }
+
+  _syncExpandedMapHeader() {
+    const titleEl = document.querySelector('#expanded-map-overlay .expanded-map-title');
+    const pingBar = document.getElementById('expanded-map-ping-bar');
+    const hintEl = document.querySelector('#expanded-map-overlay .expanded-map-hint');
+    const mt = this._mapTargeting;
+    if (mt) {
+      if (pingBar) pingBar.classList.add('hidden');
+      if (titleEl) {
+        const abName = mt.ab?.name || (mt.kind === 'teleport' ? 'Từ Cõi Bóng Tối' : 'Smoke');
+        titleEl.textContent = mt.kind === 'teleport'
+          ? `💀 ${abName.toUpperCase()} · CHỌN VỊ TRÍ DỊCH CHUYỂN (BÁN KÍNH ${mt.radius}M)`
+          : `☁️ ${abName.toUpperCase()} · CHỌN VỊ TRÍ THẢ SMOKE (BÁN KÍNH ${mt.radius}M)`;
+      }
+      if (hintEl) {
+        const warn = mt.outOfRangeWarnUntil && performance.now() < mt.outOfRangeWarnUntil;
+        hintEl.textContent = warn
+          ? `⚠ Ngoài phạm vi ${mt.radius}m! Hãy nhấp bên trong vòng trắng (hoặc Chuột phải / [ESC] để hủy)`
+          : `Chuột trái trong vòng trắng: Xác nhận (${mt.radius}m) · Chuột phải / [ESC]: Hủy không mất tích trữ`;
+        hintEl.style.color = warn ? '#f87171' : '';
+      }
+    } else {
+      if (pingBar) pingBar.classList.remove('hidden');
+      if (titleEl) titleEl.textContent = '🗺️ BẢN ĐỒ CHIẾN THUẬT · NHẤP CHUỘT ĐỂ PING';
+      if (hintEl) {
+        hintEl.textContent = 'Chuột trái: Ping loại đang chọn · Chuột phải: Nguy hiểm · [M] / [ESC]: Đóng bản đồ';
+        hintEl.style.color = '';
+      }
+    }
+  }
+
+  openMapTargeting({ slotKey, ab, kind, radius = 60, color = 0x38bdf8 }) {
+    const g = this.game;
+    if (g?.shop?.isOpen?.()) g.shop.close();
+    if (this.isChatOpen()) this.closeChat();
+    g?._cancelPingWheel?.();
+    if (g && document.pointerLockElement === g.canvas) {
+      try { document.exitPointerLock(); } catch (_) {}
+    }
+    this._mapTargeting = {
+      slotKey,
+      ab,
+      kind,
+      radius,
+      color,
+      hoverWorld: null,
+      outOfRangeWarnUntil: 0,
+    };
+    this.openExpandedMap();
+  }
+
   openExpandedMap() {
     const ov = document.getElementById('expanded-map-overlay');
     if (!ov) return;
@@ -138,11 +239,14 @@ export class HudUI {
       g.mouseDownRight = false;
       g.fireHoldTime = 0;
     }
+    this._syncExpandedMapHeader();
     const expCanvas = document.getElementById('expanded-minimap-canvas');
     if (expCanvas) this._drawMapToCanvas(expCanvas);
   }
 
   closeExpandedMap() {
+    this._mapTargeting = null;
+    this._syncExpandedMapHeader();
     const ov = document.getElementById('expanded-map-overlay');
     if (!ov) return;
     ov.classList.add('hidden');
@@ -367,6 +471,10 @@ export class HudUI {
     if (!p) return;
     const now = g.time;
 
+    if (this._mapTargeting && (!p.alive || (p.stunUntil || 0) > now || (p.suppressUntil || 0) > now)) {
+      this.closeExpandedMap();
+    }
+
     const mins = String(Math.floor(now / 60)).padStart(2, '0');
     const secs = String(Math.floor(now % 60)).padStart(2, '0');
     document.getElementById('hud-match-time').textContent = `${mins}:${secs}`;
@@ -474,6 +582,19 @@ export class HudUI {
       recWrap.classList.add('hidden');
     }
 
+    const skyeWrap = document.getElementById('skye-channel-bar-wrap');
+    if (skyeWrap) {
+      if (p.alive && p.skyeHealChannel?.active) {
+        const sc = p.skyeHealChannel;
+        skyeWrap.classList.remove('hidden');
+        document.getElementById('skye-channel-secs').textContent = sc.remaining.toFixed(1);
+        document.getElementById('skye-channel-pool').textContent = `${Math.round(sc.poolRemaining)}`;
+        document.getElementById('skye-channel-fill').style.width = `${Math.max(0, Math.min(100, (sc.remaining / Math.max(0.1, sc.maxDur)) * 100))}%`;
+      } else {
+        skyeWrap.classList.add('hidden');
+      }
+    }
+
     const deathOv = document.getElementById('death-overlay');
     if (!p.alive) {
       deathOv.classList.remove('hidden');
@@ -529,8 +650,10 @@ export class HudUI {
       const isFreddyQ = p.agent?.id === 'freddy' && key === 'Q' && (p.freddyQUntil || 0) > now;
       const isFreddyX = p.agent?.id === 'freddy' && key === 'X' && (p.freddyXUntil || 0) > now;
       const isLockedActive = isFreddyQ || isFreddyX;
-      const isEquipped = p.equippedAbility?.slotKey === key && !isSovaUltSlot;
-      const isRecast = isChamberUltSlot || isJettUltSlot || isChamberQSlot || isSovaUltSlot || isNeonSprint || isLockedActive || g.abilities.hasActiveAnchor(p.id, key);
+      const isYoruDormantC = p.agent?.id === 'yoru' && key === 'C' && !!g.abilities.hasDormantYoruClone?.(p.id, key);
+      const isSkyeChannelC = p.agent?.id === 'skye' && key === 'C' && !!p.skyeHealChannel?.active;
+      const isEquipped = p.equippedAbility?.slotKey === key && !isSovaUltSlot && !isSkyeChannelC;
+      const isRecast = isChamberUltSlot || isJettUltSlot || isChamberQSlot || isSovaUltSlot || isNeonSprint || isLockedActive || isYoruDormantC || isSkyeChannelC || g.abilities.hasActiveAnchor(p.id, key);
       slot.classList.toggle('recast-active', isRecast);
       slot.classList.toggle('locked-active', isLockedActive);
       slot.classList.toggle('equipped', isEquipped);
@@ -546,11 +669,15 @@ export class HudUI {
               ? `${p.sovaUlt.shots}v`
               : isLockedActive
                 ? 'KHÓA'
-                : isEquipped
-                  ? 'CHUỘT'
-                  : isRecast
-                    ? 'ĐANG'
-                    : (manaCost > 0 ? manaCost : '');
+                : isSkyeChannelC
+                  ? `${p.skyeHealChannel.remaining.toFixed(1)}s`
+                  : isYoruDormantC
+                    ? 'THẢ'
+                    : isEquipped
+                      ? 'CHUỘT'
+                      : isRecast
+                        ? 'ĐANG'
+                        : (manaCost > 0 ? manaCost : '');
 
       const durRing = document.getElementById(`ab-dur-${key}`);
       if (durRing) {
@@ -694,13 +821,27 @@ export class HudUI {
     const gunImg = document.getElementById('hud-gun-img');
     if (isEquippedAb) {
       if (gunImg) gunImg.style.display = 'none';
-      document.getElementById('hud-gun-type').textContent = 'ĐANG TRANG BỊ KỸ NĂNG';
+      const isSkyeChanneling = !!p.equippedAbility.isSkyeHeal && !!p.skyeHealChannel?.active;
+      document.getElementById('hud-gun-type').textContent = isSkyeChanneling ? 'ĐANG VẬN SỨC HỒI MÁU' : 'ĐANG TRANG BỊ KỸ NĂNG';
       document.getElementById('hud-gun-name').textContent = p.equippedAbility.ab?.name?.split('(')[0]?.trim() || 'KỸ NĂNG';
-      document.getElementById('hud-ammo-cur').textContent = p.sovaUlt?.active ? p.sovaUlt.shots : '1';
-      document.getElementById('hud-ammo-max').textContent = p.sovaUlt?.active ? p.sovaUlt.maxShots : '1';
+      if (isSkyeChanneling) {
+        document.getElementById('hud-ammo-cur').textContent = `${p.skyeHealChannel.remaining.toFixed(1)}s`;
+        document.getElementById('hud-ammo-max').textContent = `${p.skyeHealChannel.maxDur.toFixed(1)}s`;
+      } else {
+        document.getElementById('hud-ammo-cur').textContent = p.sovaUlt?.active ? p.sovaUlt.shots : '1';
+        document.getElementById('hud-ammo-max').textContent = p.sovaUlt?.active ? p.sovaUlt.maxShots : '1';
+      }
       document.getElementById('hud-reload-hint').textContent = p.equippedAbility.isSovaBow
         ? (p.sovaUlt?.active ? 'Nhấn Chuột trái bắn Đại Tiễn (3 phát xuyên tường)' : 'Giữ/Nhấn Chuột trái để bắn cung · Phím chiêu để cất')
-        : 'Nhấn Chuột trái để thi triển · Nhấn lại phím chiêu để cất';
+        : isSkyeChanneling
+          ? 'Đang hồi máu đồng minh... Thả Chuột trái để dừng'
+          : p.equippedAbility.isSkyeHeal
+            ? 'Giữ Chuột trái để hồi máu · Nhấn [C] hoặc Đổi súng để cất'
+            : p.equippedAbility.isYoruClone
+              ? 'Chuột trái: Thả chạy ngay · Chuột phải: Đặt tại chỗ ([C] thả)'
+              : (p.agent?.id === 'yoru' && p.equippedAbility.slotKey === 'E')
+                ? 'Chuột trái: Phóng cầu · Chuột phải: Đặt cầu tại chỗ'
+                : 'Nhấn Chuột trái để thi triển · Nhấn lại phím chiêu để cất';
     } else if (isNeonUlt) {
       if (gunImg) gunImg.style.display = 'none';
       document.getElementById('hud-gun-type').textContent = 'CHIÊU CUỐI QUÁ TẢI';
@@ -841,6 +982,64 @@ export class HudUI {
     }
   }
 
+  _getTeleportDotColor(agent, abColor = null) {
+    const byAgent = {
+      omen: '#818cf8',
+      yoru: '#3b82f6',
+      chamber: '#f59e0b',
+      phoenix: '#f97316',
+      veto: '#a855f7',
+      waylay: '#fde047',
+    };
+    if (agent?.id && byAgent[agent.id]) return byAgent[agent.id];
+    const num = abColor ?? agent?.colors?.accent ?? agent?.colors?.primary ?? 0x38bdf8;
+    return '#' + (num & 0xffffff).toString(16).padStart(6, '0');
+  }
+
+  _collectLocalTeleportDots(g, p) {
+    const dots = [];
+    const abSys = g?.abilities;
+    if (!abSys || !p) return dots;
+    const now = g.time;
+
+    for (const anc of abSys.anchors?.values?.() || []) {
+      if (anc && anc.owner === p && anc.until > now) {
+        dots.push({ x: anc.x, z: anc.z, color: this._getTeleportDotColor(p.agent, anc.color) });
+      }
+    }
+    for (const tp of abSys.pendingTeleports || []) {
+      if (tp && tp.unit === p) {
+        dots.push({ x: tp.tx, z: tp.tz, color: this._getTeleportDotColor(p.agent, tp.color) });
+      }
+    }
+    if (p.alive && p.equippedAbility) {
+      const eqKind = p.equippedAbility.ab?.kind;
+      if (eqKind === 'anchor_tp') {
+        let ax, az;
+        if (p.agent?.id === 'waylay') {
+          ax = p.pos.x;
+          az = p.pos.z;
+        } else {
+          const dir = abSys._forwardDir(p);
+          ax = Math.max(-115, Math.min(115, p.pos.x + dir.x * 2.0));
+          az = Math.max(-115, Math.min(115, p.pos.z + dir.z * 2.0));
+        }
+        dots.push({ x: ax, z: az, color: this._getTeleportDotColor(p.agent, p.equippedAbility.color) });
+      } else if (eqKind === 'blink') {
+        const dir = abSys._forwardDir(p);
+        const dest = abSys._computeSafeBlinkPos(p, dir.x, dir.z, p.equippedAbility.p?.range || 18);
+        dots.push({ x: dest.x, z: dest.z, color: this._getTeleportDotColor(p.agent, p.equippedAbility.color) });
+      }
+    }
+    if (this._mapTargeting?.kind === 'teleport' && this._mapTargeting.hoverWorld) {
+      const hw = this._mapTargeting.hoverWorld;
+      if (Math.hypot(hw.x - p.pos.x, hw.z - p.pos.z) <= this._mapTargeting.radius) {
+        dots.push({ x: hw.x, z: hw.z, color: this._getTeleportDotColor(p.agent, this._mapTargeting.color) });
+      }
+    }
+    return dots;
+  }
+
   _drawMapToCanvas(canvas) {
     const g = this.game;
     const p = g.localPlayer;
@@ -947,6 +1146,87 @@ export class HudUI {
         ctx.lineWidth = 1;
         ctx.stroke();
       }
+    }
+
+    // Local player's own teleport destination dots (champion color)
+    const tpDots = this._collectLocalTeleportDots(g, p);
+    for (const d of tpDots) {
+      const dpt = toMini(d.x, d.z);
+      const dotR = 3.2 * Math.min(1.6, sc);
+      ctx.save();
+      ctx.fillStyle = d.color;
+      ctx.beginPath();
+      ctx.arc(dpt.x, dpt.y, dotR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#050c17';
+      ctx.lineWidth = Math.max(1.2, 1.1 * sc);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Minimap targeting overlay (grey out outside radius + white border + hover preview)
+    if (canvas.id === 'expanded-minimap-canvas' && this._mapTargeting) {
+      const mt = this._mapTargeting;
+      const cpt = toMini(p.pos.x, p.pos.z);
+      const radPx = (mt.radius / (MAP_HALF * 2)) * W;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, W, W);
+      ctx.arc(cpt.x, cpt.y, radPx, 0, Math.PI * 2, true);
+      ctx.clip('evenodd');
+      ctx.globalCompositeOperation = 'saturation';
+      ctx.fillStyle = '#808080';
+      ctx.fillRect(0, 0, W, W);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = 'rgba(100, 116, 139, 0.56)';
+      ctx.fillRect(0, 0, W, W);
+      ctx.restore();
+
+      ctx.save();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = Math.max(2.5, 2.5 * sc);
+      ctx.beginPath();
+      ctx.arc(cpt.x, cpt.y, radPx, 0, Math.PI * 2);
+      ctx.stroke();
+
+      if (mt.hoverWorld) {
+        const hw = mt.hoverWorld;
+        const hDist = Math.hypot(hw.x - p.pos.x, hw.z - p.pos.z);
+        const hpt = toMini(hw.x, hw.z);
+        if (hDist <= mt.radius) {
+          const previewWorldR = mt.ab?.params?.radius || 6.5;
+          const previewPx = Math.max(4, (previewWorldR / (MAP_HALF * 2)) * W);
+          const hexCol = '#' + ((mt.color || 0x38bdf8) & 0xffffff).toString(16).padStart(6, '0');
+          ctx.fillStyle = mt.kind === 'teleport' ? 'rgba(129, 140, 248, 0.25)' : 'rgba(255, 255, 255, 0.22)';
+          ctx.strokeStyle = hexCol;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(hpt.x, hpt.y, previewPx, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          if (mt.kind === 'teleport') {
+            ctx.fillStyle = this._getTeleportDotColor(p.agent, mt.color);
+            ctx.beginPath();
+            ctx.arc(hpt.x, hpt.y, 3.2 * Math.min(1.6, sc), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+          }
+        } else {
+          ctx.strokeStyle = '#f87171';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(hpt.x - 5, hpt.y - 5);
+          ctx.lineTo(hpt.x + 5, hpt.y + 5);
+          ctx.moveTo(hpt.x + 5, hpt.y - 5);
+          ctx.lineTo(hpt.x - 5, hpt.y + 5);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
     }
   }
 

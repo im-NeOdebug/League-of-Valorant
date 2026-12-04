@@ -12,7 +12,7 @@ export const AGENTS_CROSSOVER = [
     weaponLabel: 'KIẾM KIM CƯƠNG',
     bio: 'Steve dùng Kiếm Kim Cương cận chiến, Cần câu kéo địch, Khiên Minecraft chặn đòn và Táo Vàng hồi máu.',
     colors: { primary: 0x06b6d4, secondary: 0x4f46e5, accent: 0x22d3ee, skin: 0xc68642, hair: 0x451a03, style: 'steve' },
-    baseStats: { hp: 710, hpLvl: 118, mp: 300, mpLvl: 40, ad: 68, adLvl: 3.8, armor: 43, armorLvl: 4.7, mr: 36, mrLvl: 2.05, ms: 342, as: 0.72, asLvl: 0.024 },
+    baseStats: { hp: 1136, hpLvl: 188.8, mp: 300, mpLvl: 40, ad: 68, adLvl: 3.8, armor: 68.8, armorLvl: 7.52, mr: 57.6, mrLvl: 3.28, ms: 342, as: 0.72, asLvl: 0.024 },
     passive: { name: 'Kho Đồ Sinh Tồn', icon: '⛏️', desc: 'Nhận thêm +10% Giáp và +10% Kháng phép khi đứng gần lính hoặc quái rừng.' },
     abilities: {
       C: {
@@ -49,7 +49,7 @@ export const AGENTS_CROSSOVER = [
     weaponLabel: 'TAY KHÔNG MARIO',
     bio: 'Anh hùng Vương Quốc Nấm đánh tay không, dùng Hoa Lửa, Mai Rùa xanh truy đuổi, Đạp Nấm và Ngôi Sao Bất Tử!',
     colors: { primary: 0xdc2626, secondary: 0x1d4ed8, accent: 0xfacc15, skin: 0xf3d4be, hair: 0x451a03, style: 'mario' },
-    baseStats: { hp: 670, hpLvl: 112, mp: 380, mpLvl: 50, ad: 64, adLvl: 3.5, armor: 38, armorLvl: 4.0, mr: 35, mrLvl: 1.85, ms: 342, as: 0.72, asLvl: 0.024 },
+    baseStats: { hp: 871, hpLvl: 145.6, mp: 380, mpLvl: 50, ad: 64, adLvl: 3.5, armor: 45.6, armorLvl: 4.8, mr: 42, mrLvl: 2.22, ms: 342, as: 0.72, asLvl: 0.024 },
     passive: { name: 'Ăn Xu Vàng', icon: '🪙', desc: 'Mỗi khi hạ gục lính hoặc tướng nhận thêm +5 Vàng.' },
     abilities: {
       C: {
@@ -86,7 +86,7 @@ export const AGENTS_CROSSOVER = [
     weaponLabel: 'MÓNG VUỐT FREDDY',
     bio: 'Gấu animatronic dùng móng vuốt cận chiến, cúp điện làm tối màn hình địch, lao vồ Jumpscare và cắn nát mục tiêu!',
     colors: { primary: 0x78350f, secondary: 0x18181b, accent: 0xfacc15, skin: 0x92400e, hair: 0x111827, style: 'freddy' },
-    baseStats: { hp: 685, hpLvl: 114, mp: 300, mpLvl: 40, ad: 70, adLvl: 4.1, armor: 38, armorLvl: 4.0, mr: 34, mrLvl: 1.85, ms: 350, as: 0.76, asLvl: 0.032 },
+    baseStats: { hp: 890.5, hpLvl: 254, mp: 300, mpLvl: 40, ad: 90, adLvl: 4.1, armor: 49.4, armorLvl: 4.0, mr: 44.2, mrLvl: 1.85, ms: 350, as: 0.76, asLvl: 0.032 },
     passive: { name: 'Ám Ảnh Bóng Đêm', icon: '🐻', desc: 'Tấn công từ bụi cỏ hoặc lúc địch bị thu hẹp tầm nhìn gây thêm +18% sát thương.' },
     abilities: {
       C: {
@@ -106,8 +106,8 @@ export const AGENTS_CROSSOVER = [
       },
       X: {
         name: 'Đêm Kinh Hoàng (Showtime Jumpscare)', icon: '🎩', cd: [80, 68, 56], mana: [100, 100, 100], maxRank: 3,
-        desc: 'Phát sóng đen 40m gây Mù 3.5s, +45% Tốc chạy, +40% Tốc đánh, 220 Lá chắn trong 30s; đòn vồ tiếp theo gây 250–450 (+140% AD) ST Vật lý và Choáng 2.0s.',
-        kind: 'freddy_ult', params: { radius: 40.0, duration: 30.0, blindDur: 3.5, msBoost: 0.45, asBoost: 0.40, shield: 220, dmg: 250, dmgPerRank: 100, adRatio: 1.4, dmgType: 'physical', cc: 'stun', ccDur: 2.0, color: 0x050508 },
+        desc: 'Phát sóng đen 40m gây Mù 3.5s, +45% Tốc chạy, +40% Tốc đánh, 220 Lá chắn trong 30s; đòn vồ tiếp theo gây 250–450 (+130% AD) ST Vật lý và Choáng 2.0s.',
+        kind: 'freddy_ult', params: { radius: 40.0, duration: 30.0, blindDur: 3.5, msBoost: 0.45, asBoost: 0.40, shield: 220, dmg: 250, dmgPerRank: 100, adRatio: 1.3, dmgType: 'physical', cc: 'stun', ccDur: 2.0, color: 0x050508 },
       },
     },
   },

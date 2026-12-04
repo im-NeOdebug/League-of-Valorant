@@ -1546,6 +1546,80 @@ export class EntityManager {
     });
   }
 
+  clearDummies() {
+    for (const dm of this.dummies) {
+      if (dm?.mesh) this.game.scene.remove(dm.mesh);
+    }
+    this.dummies = [];
+  }
+
+  resetToInitial() {
+    this.clearDummies();
+    for (const list of [
+      this.minions,
+      this.wards,
+      this.turretFireballs,
+      this.minionProjectiles,
+      this.monsterProjectiles,
+    ]) {
+      for (const item of list) {
+        if (item?.mesh) this.game.scene.remove(item.mesh);
+      }
+      list.length = 0;
+    }
+    for (const hz of this.monsterHazards) {
+      if (hz?.ring) this.game.scene.remove(hz.ring);
+    }
+    this.monsterHazards.length = 0;
+    this.waveCount = 0;
+    this.nextWaveTime = 15.0;
+    this.localTargetedByTurret = false;
+    if (this.turretFireLight) this.turretFireLight.intensity = 0;
+
+    for (const t of this.turrets) {
+      const initHp = t.tier === 1 ? Math.round((t.baseHp || 2500) * 1.2) : (t.baseHp || 2500);
+      t.alive = true;
+      t.hp = initHp;
+      t.maxHp = initHp;
+      t.earlyBuffExpired = t.tier !== 1;
+      t.currentTarget = null;
+      t.hasEnemyMinionsInRange = false;
+      t.nextShot = 0;
+      t.champRampStacks = 0;
+      t.lastChampShotAt = -99;
+      t.platesTaken = 0;
+      if (t.mesh) t.mesh.visible = true;
+      if (t.rangeMat) t.rangeMat.opacity = 0.0;
+    }
+    for (const inh of this.inhibs) {
+      inh.alive = true;
+      inh.hp = inh.maxHp || 3000;
+      inh.respawnAt = 0;
+      if (inh.mesh) inh.mesh.visible = true;
+    }
+    for (const n of this.nexuses) {
+      n.alive = true;
+      n.hp = n.maxHp || 5500;
+      if (n.mesh) n.mesh.visible = true;
+    }
+    for (const c of this.camps) {
+      c.alive = false;
+      c.pos.set(c.homeX, 0, c.homeZ);
+      c.aggroTarget = null;
+      c.lastAttacker = null;
+      c.lastDamagedAt = -99;
+      c.resetting = false;
+      c.wasAggro = false;
+      c.lungeTimer = 0;
+      c.attackAnimTimer = 0;
+      c.respawnAt = c.type === 'baron' ? 900.0 : c.type === 'drake' ? 180.0 : 15.0;
+      if (c.mesh) {
+        c.mesh.visible = false;
+        c.mesh.rotation.y = c.homeYaw ?? 0;
+      }
+    }
+  }
+
   serializeEntitiesForSync() {
     return {
       turrets: this.turrets.map((t) => ({ id: t.id, hp: Math.round(t.hp), alive: t.alive, hasMinions: !!t.hasEnemyMinionsInRange })),

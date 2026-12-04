@@ -99,6 +99,29 @@ function normText(s) {
     .replace(/đ/g, 'd');
 }
 
+const _preloadedShopImgs = new Map();
+let _shopImagesPreloaded = false;
+
+export function preloadShopImages() {
+  if (_shopImagesPreloaded) return _preloadedShopImgs;
+  _shopImagesPreloaded = true;
+  const urls = new Set();
+  for (const it of ITEMS) {
+    if (it?.img) urls.add(it.img);
+  }
+  for (const gun of WEAPON_LIST) {
+    if (gun?.img) urls.add(gun.img);
+  }
+  for (const url of urls) {
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = url;
+    img.decode?.().catch(() => {});
+    _preloadedShopImgs.set(url, img);
+  }
+  return _preloadedShopImgs;
+}
+
 export class ShopUI {
   constructor() {
     this.game = null;
@@ -109,7 +132,62 @@ export class ShopUI {
     this.sortAsc = true;
     this.selectedOwnedSlot = null;
     this.selectedEntry = { kind: 'item', data: ITEM_MAP.trinity_force || ITEM_MAP.infinity_edge || ITEMS[0] };
+    this._undoTimerId = null;
+    this._railBuilt = false;
+    this._railTileMap = new Map();
+    this._allTileCache = new Map();
+    this._setsTileCache = new Map();
+    this._recCardCache = new Map();
+    this._gunCardCache = new Map();
+    this._prewarmed = false;
+    preloadShopImages();
     this._bindEvents();
+  }
+
+  prewarm() {
+    preloadShopImages();
+    if (this._prewarmed) return;
+    this._prewarmed = true;
+    const recSet = new Set();
+    this._renderLeftRail();
+    for (const it of ITEMS) {
+      if (!it.trinket && !it.elixir) {
+        this._getCachedItemTile(this._allTileCache, it.id, it, recSet, it.tier === 'legendary');
+      }
+      this._getCachedRecCard(it, []);
+    }
+    for (const s of CLASS_SETS) {
+      for (const id of s.items) {
+        const it = ITEM_MAP[id];
+        if (it) this._getCachedItemTile(this._setsTileCache, `${s.role}:${id}`, it, recSet, true);
+      }
+    }
+    for (const gun of WEAPON_LIST) {
+      this._getCachedGunCard(gun);
+    }
+    // Pre-populate #shop-grid with the default 'all' catalog so images are already attached in DOM
+    const grid = document.getElementById('shop-grid');
+    if (grid && grid.childElementCount === 0) {
+      const cmpCost = (a, b) => a.cost - b.cost || a.name.localeCompare(b.name);
+      const legendaries = ITEMS.filter((it) => !it.trinket && !it.elixir && it.tier === 'legendary').sort(cmpCost);
+      const others = ITEMS.filter((it) => !it.trinket && !it.elixir && it.tier !== 'legendary').sort(cmpCost);
+      if (legendaries.length) {
+        const secL = document.createElement('div');
+        secL.className = 'lol-item-grid';
+        for (const it of legendaries) secL.appendChild(this._getCachedItemTile(this._allTileCache, it.id, it, recSet, true));
+        grid.appendChild(secL);
+      }
+      if (others.length) {
+        const hdr = document.createElement('div');
+        hdr.className = 'lol-section-title divider';
+        hdr.textContent = 'TRANG BỊ SỬ THI · THÀNH PHẦN · KHỞI ĐẦU';
+        grid.appendChild(hdr);
+        const secO = document.createElement('div');
+        secO.className = 'lol-item-grid';
+        for (const it of others) secO.appendChild(this._getCachedItemTile(this._allTileCache, it.id, it, recSet, false));
+        grid.appendChild(secO);
+      }
+    }
   }
 
   _bindEvents() {
@@ -213,6 +291,16 @@ export class ShopUI {
     this.selectedOwnedSlot = null;
     this.selectedEntry = { kind: 'item', data: ITEM_MAP.trinity_force || ITEM_MAP.infinity_edge || ITEMS[0] };
     this._syncTabHighlight();
+    document.querySelectorAll('#shop-class-bar .lol-class-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.role === 'all');
+    });
+    document.querySelectorAll('#shop-stat-filters .lol-stat-btn').forEach((b) => {
+      b.classList.remove('active');
+    });
+    if (this._undoTimerId) {
+      clearInterval(this._undoTimerId);
+      this._undoTimerId = null;
+    }
     const sEl = document.getElementById('shop-search');
     if (sEl) sEl.value = '';
   }
@@ -228,14 +316,26 @@ export class ShopUI {
 
   open() {
     if (!this.game) return;
+    this.prewarm();
+    this.game.hud?.closeExpandedMap?.();
     if (document.pointerLockElement === this.game.canvas) document.exitPointerLock();
     document.getElementById('modal-shop')?.classList.remove('hidden');
     soundEngine.playShopOpen();
+    if (!this._undoTimerId) {
+      this._undoTimerId = setInterval(() => {
+        if (!this.isOpen()) return;
+        this._updateUndoButton();
+      }, 100);
+    }
     this.render();
   }
 
   close() {
     document.getElementById('modal-shop')?.classList.add('hidden');
+    if (this._undoTimerId) {
+      clearInterval(this._undoTimerId);
+      this._undoTimerId = null;
+    }
   }
 
   _tryPurchase(fn) {
@@ -284,64 +384,187 @@ export class ShopUI {
   }
 
   _makeItemTile(it, recSet, showStar = true) {
-    const p = this.game?.localPlayer;
-    const { effectiveCost } = getEffectiveItemPurchase(it.id, p?.items || []);
-    const isSelected = this.selectedEntry?.kind === 'item' && this.selectedEntry.data.id === it.id;
-    const isRec = showStar && recSet?.has(it.id);
     const tile = document.createElement('button');
     tile.type = 'button';
-    tile.className = `lol-item-tile ${isSelected ? 'selected' : ''} ${effectiveCost < it.cost && !it.trinket ? 'has-discount' : ''}`;
+    tile.className = 'lol-item-tile';
     tile.dataset.itemId = it.id;
-    tile.title = `${it.name} (${effectiveCost}g)\nChuột trái: Xem · Nhấp đúp / Chuột phải: Mua`;
     tile.innerHTML = `
       <div class="lol-tile-frame">
-        <img src="${it.img}" alt="${it.name}" />
-        ${isRec ? '<span class="lol-rec-star">★</span>' : ''}
-        ${it.trinket && p?.trinket === it.id ? '<span class="lol-owned-dot">✓</span>' : ''}
+        <img src="${it.img}" alt="${it.name}" decoding="async" />
+        <span class="lol-rec-star hidden">★</span>
+        <span class="lol-owned-dot hidden">✓</span>
       </div>
-      <span class="lol-tile-price">${effectiveCost}</span>
+      <span class="lol-tile-price">${it.cost}</span>
     `;
     tile.addEventListener('click', () => this._selectItem(it));
     tile.addEventListener('dblclick', () => {
-      this._tryPurchase(() => this.game?.buyItem(p, it.id));
+      const p = this.game?.localPlayer;
+      if (p) this._tryPurchase(() => this.game?.buyItem(p, it.id));
     });
     tile.addEventListener('contextmenu', (e) => {
       e.preventDefault();
-      this._tryPurchase(() => this.game?.buyItem(p, it.id));
+      const p = this.game?.localPlayer;
+      if (p) this._tryPurchase(() => this.game?.buyItem(p, it.id));
     });
+    this._syncItemTile(tile, it, recSet, showStar);
     return tile;
+  }
+
+  _syncItemTile(tile, it, recSet, showStar = true) {
+    const p = this.game?.localPlayer;
+    const { effectiveCost } = getEffectiveItemPurchase(it.id, p?.items || []);
+    const isSelected = this.selectedEntry?.kind === 'item' && this.selectedEntry.data.id === it.id;
+    const isRec = !!(showStar && recSet?.has(it.id));
+    const isOwnedTrinket = !!(it.trinket && p?.trinket === it.id);
+    tile.classList.toggle('selected', isSelected);
+    tile.classList.toggle('has-discount', effectiveCost < it.cost && !it.trinket);
+    tile.title = `${it.name} (${effectiveCost}g)\nChuột trái: Xem · Nhấp đúp / Chuột phải: Mua`;
+    const starEl = tile.querySelector('.lol-rec-star');
+    if (starEl) starEl.classList.toggle('hidden', !isRec);
+    const dotEl = tile.querySelector('.lol-owned-dot');
+    if (dotEl) dotEl.classList.toggle('hidden', !isOwnedTrinket);
+    const priceEl = tile.querySelector('.lol-tile-price');
+    if (priceEl && priceEl.textContent !== String(effectiveCost)) {
+      priceEl.textContent = String(effectiveCost);
+    }
+    return tile;
+  }
+
+  _getCachedItemTile(cacheMap, cacheKey, it, recSet, showStar = true) {
+    let tile = cacheMap.get(cacheKey);
+    if (!tile) {
+      tile = this._makeItemTile(it, recSet, showStar);
+      cacheMap.set(cacheKey, tile);
+    } else {
+      this._syncItemTile(tile, it, recSet, showStar);
+    }
+    return tile;
+  }
+
+  _getCachedGunCard(gun) {
+    let card = this._gunCardCache.get(gun.id);
+    if (!card) {
+      card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'lol-gun-card';
+      card.dataset.gunId = gun.id;
+      card.innerHTML = `
+        <div class="lol-gun-head">
+          <span class="lol-gun-name">${gun.name}</span>
+          <span class="lol-gun-badge"></span>
+        </div>
+        <div class="lol-gun-art"><img class="lol-gun-png" src="${gun.img}" alt="${gun.name}" decoding="async"/></div>
+        <div class="lol-gun-meta"><b>${gun.type}</b> · Đạn ${gun.mag} · ${gun.fireRate}/s</div>
+        <div class="lol-gun-desc">${gun.desc}</div>
+      `;
+      card.addEventListener('click', () => {
+        this.selectedOwnedSlot = null;
+        this.selectedEntry = { kind: 'gun', data: gun };
+        this._renderRightPanel();
+        this._highlightSelectedTiles();
+      });
+      card.addEventListener('dblclick', () => {
+        const p = this.game?.localPlayer;
+        if (p) this._tryPurchase(() => this.game?.buyWeapon(p, gun.id));
+      });
+      card.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        const p = this.game?.localPlayer;
+        if (p) this._tryPurchase(() => this.game?.buyWeapon(p, gun.id));
+      });
+      this._gunCardCache.set(gun.id, card);
+    }
+    const p = this.game?.localPlayer;
+    const owned = !!p?.ownedGuns?.has(gun.id);
+    const equipped = p?.gunId === gun.id;
+    card.classList.toggle('equipped', equipped);
+    const badge = card.querySelector('.lol-gun-badge');
+    if (badge) {
+      badge.className = `lol-gun-badge ${equipped ? 'active' : owned ? 'owned' : ''}`;
+      badge.textContent = equipped ? 'ĐANG DÙNG' : owned ? 'ĐÃ SỞ HỮU' : `${gun.cost} 🪙`;
+    }
+    return card;
+  }
+
+  _getCachedRecCard(it, ownedItems = []) {
+    let card = this._recCardCache.get(it.id);
+    if (!card) {
+      card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'lol-rec-card';
+      card.dataset.itemId = it.id;
+      card.innerHTML = `
+        <img src="${it.img}" alt="${it.name}" decoding="async"/>
+        <div class="lol-rec-info">
+          <div class="lol-rec-name">${it.name}</div>
+          <div class="lol-rec-desc">${it.desc}</div>
+        </div>
+        <div class="lol-rec-cost">🪙 ${it.cost}</div>
+      `;
+      card.addEventListener('click', () => this._selectItem(it));
+      card.addEventListener('dblclick', () => {
+        const p = this.game?.localPlayer;
+        if (p) this._tryPurchase(() => this.game?.buyItem(p, it.id));
+      });
+      card.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        const p = this.game?.localPlayer;
+        if (p) this._tryPurchase(() => this.game?.buyItem(p, it.id));
+      });
+      this._recCardCache.set(it.id, card);
+    }
+    const { effectiveCost } = getEffectiveItemPurchase(it.id, ownedItems);
+    const costEl = card.querySelector('.lol-rec-cost');
+    if (costEl) costEl.textContent = `🪙 ${effectiveCost}`;
+    return card;
   }
 
   _renderLeftRail() {
     const p = this.game?.localPlayer;
     const recSet = ROLE_RECOMMENDED[p?.agent?.role] || new Set();
-
     const cWrap = document.getElementById('shop-rail-consumables');
-    if (cWrap) {
-      cWrap.innerHTML = '';
-      for (const id of LEFT_RAIL_CONSUMABLES) {
-        if (!id || !ITEM_MAP[id]) {
-          const sp = document.createElement('div');
-          sp.className = 'lol-rail-spacer';
-          cWrap.appendChild(sp);
-        } else {
-          cWrap.appendChild(this._makeItemTile(ITEM_MAP[id], recSet, false));
+    const bWrap = document.getElementById('shop-rail-boots');
+
+    if (!this._railBuilt) {
+      this._railBuilt = true;
+      if (cWrap) {
+        cWrap.innerHTML = '';
+        for (const id of LEFT_RAIL_CONSUMABLES) {
+          if (!id || !ITEM_MAP[id]) {
+            const sp = document.createElement('div');
+            sp.className = 'lol-rail-spacer';
+            cWrap.appendChild(sp);
+          } else {
+            const tile = this._getCachedItemTile(this._railTileMap, `c:${id}`, ITEM_MAP[id], recSet, false);
+            cWrap.appendChild(tile);
+          }
         }
       }
+      if (bWrap) {
+        bWrap.innerHTML = '';
+        for (const id of LEFT_RAIL_BOOTS) {
+          if (!id || !ITEM_MAP[id]) {
+            const sp = document.createElement('div');
+            sp.className = 'lol-rail-spacer';
+            bWrap.appendChild(sp);
+          } else {
+            const tile = this._getCachedItemTile(this._railTileMap, `b:${id}`, ITEM_MAP[id], recSet, true);
+            bWrap.appendChild(tile);
+          }
+        }
+      }
+      return;
     }
 
-    const bWrap = document.getElementById('shop-rail-boots');
-    if (bWrap) {
-      bWrap.innerHTML = '';
-      for (const id of LEFT_RAIL_BOOTS) {
-        if (!id || !ITEM_MAP[id]) {
-          const sp = document.createElement('div');
-          sp.className = 'lol-rail-spacer';
-          bWrap.appendChild(sp);
-        } else {
-          bWrap.appendChild(this._makeItemTile(ITEM_MAP[id], recSet, true));
-        }
-      }
+    for (const id of LEFT_RAIL_CONSUMABLES) {
+      if (!id || !ITEM_MAP[id]) continue;
+      const tile = this._railTileMap.get(`c:${id}`);
+      if (tile) this._syncItemTile(tile, ITEM_MAP[id], recSet, false);
+    }
+    for (const id of LEFT_RAIL_BOOTS) {
+      if (!id || !ITEM_MAP[id]) continue;
+      const tile = this._railTileMap.get(`b:${id}`);
+      if (tile) this._syncItemTile(tile, ITEM_MAP[id], recSet, true);
     }
   }
 
@@ -428,10 +651,7 @@ export class ShopUI {
       statusEl.style.color = canBuyHere ? '#4ade80' : '#f87171';
     }
 
-    const undoBtn = document.getElementById('btn-shop-undo');
-    if (undoBtn) {
-      undoBtn.disabled = !canBuyHere || !p.shopUndoStack?.length;
-    }
+    this._updateUndoButton();
 
     const goldEl = document.getElementById('shop-gold-val');
     if (goldEl) goldEl.textContent = Math.floor(p.gold);
@@ -441,6 +661,18 @@ export class ShopUI {
     this._renderOwnedSlots();
     this._renderRightPanel();
     this._highlightSelectedTiles();
+  }
+
+  _updateUndoButton() {
+    const undoBtn = document.getElementById('btn-shop-undo');
+    if (!undoBtn) return;
+    const g = this.game;
+    const p = g?.localPlayer;
+    const canBuyHere = !!(g && p && g.canShop(p));
+    const remMs = g && p ? g.getShopUndoRemainingMs(p) : 0;
+    const active = canBuyHere && remMs > 0;
+    undoBtn.disabled = !active;
+    undoBtn.textContent = active ? `HOÀN TÁC (${(remMs / 1000).toFixed(1)}s)` : 'HOÀN TÁC';
   }
 
   _filterCatalogItems() {
@@ -482,35 +714,7 @@ export class ShopUI {
       const gunGrid = document.createElement('div');
       gunGrid.className = 'lol-gun-grid';
       for (const gun of WEAPON_LIST) {
-        const owned = p.ownedGuns.has(gun.id);
-        const equipped = p.gunId === gun.id;
-        const card = document.createElement('button');
-        card.type = 'button';
-        card.className = `lol-gun-card ${equipped ? 'equipped' : ''}`;
-        card.dataset.gunId = gun.id;
-        card.innerHTML = `
-          <div class="lol-gun-head">
-            <span class="lol-gun-name">${gun.name}</span>
-            <span class="lol-gun-badge ${equipped ? 'active' : owned ? 'owned' : ''}">${equipped ? 'ĐANG DÙNG' : owned ? 'ĐÃ SỞ HỮU' : `${gun.cost} 🪙`}</span>
-          </div>
-          <div class="lol-gun-art"><img class="lol-gun-png" src="${gun.img}" alt="${gun.name}"/></div>
-          <div class="lol-gun-meta"><b>${gun.type}</b> · Đạn ${gun.mag} · ${gun.fireRate}/s</div>
-          <div class="lol-gun-desc">${gun.desc}</div>
-        `;
-        card.addEventListener('click', () => {
-          this.selectedOwnedSlot = null;
-          this.selectedEntry = { kind: 'gun', data: gun };
-          this._renderRightPanel();
-          this._highlightSelectedTiles();
-        });
-        card.addEventListener('dblclick', () => {
-          this._tryPurchase(() => this.game.buyWeapon(p, gun.id));
-        });
-        card.addEventListener('contextmenu', (e) => {
-          e.preventDefault();
-          this._tryPurchase(() => this.game.buyWeapon(p, gun.id));
-        });
-        gunGrid.appendChild(card);
+        gunGrid.appendChild(this._getCachedGunCard(gun));
       }
       grid.appendChild(gunGrid);
       if (!this.selectedEntry || this.selectedEntry.kind !== 'gun') {
@@ -535,23 +739,7 @@ export class ShopUI {
         const row = document.createElement('div');
         row.className = 'lol-rec-cards';
         for (const it of grp.list) {
-          const { effectiveCost } = getEffectiveItemPurchase(it.id, p.items);
-          const card = document.createElement('button');
-          card.type = 'button';
-          card.className = 'lol-rec-card';
-          card.dataset.itemId = it.id;
-          card.innerHTML = `
-            <img src="${it.img}" alt="${it.name}"/>
-            <div class="lol-rec-info">
-              <div class="lol-rec-name">${it.name}</div>
-              <div class="lol-rec-desc">${it.desc}</div>
-            </div>
-            <div class="lol-rec-cost">🪙 ${effectiveCost}</div>
-          `;
-          card.addEventListener('click', () => this._selectItem(it));
-          card.addEventListener('dblclick', () => { this._tryPurchase(() => this.game.buyItem(p, it.id)); });
-          card.addEventListener('contextmenu', (e) => { e.preventDefault(); this._tryPurchase(() => this.game.buyItem(p, it.id)); });
-          row.appendChild(card);
+          row.appendChild(this._getCachedRecCard(it, p.items));
         }
         sec.appendChild(row);
         wrap.appendChild(sec);
@@ -571,7 +759,7 @@ export class ShopUI {
         row.className = 'lol-item-grid';
         for (const id of s.items) {
           const it = ITEM_MAP[id];
-          if (it) row.appendChild(this._makeItemTile(it, recSet, true));
+          if (it) row.appendChild(this._getCachedItemTile(this._setsTileCache, `${s.role}:${id}`, it, recSet, true));
         }
         block.appendChild(row);
         wrap.appendChild(block);
@@ -590,7 +778,7 @@ export class ShopUI {
     if (legendaries.length) {
       const secL = document.createElement('div');
       secL.className = 'lol-item-grid';
-      for (const it of legendaries) secL.appendChild(this._makeItemTile(it, recSet, true));
+      for (const it of legendaries) secL.appendChild(this._getCachedItemTile(this._allTileCache, it.id, it, recSet, true));
       grid.appendChild(secL);
     }
 
@@ -601,7 +789,7 @@ export class ShopUI {
       grid.appendChild(hdr);
       const secO = document.createElement('div');
       secO.className = 'lol-item-grid';
-      for (const it of others) secO.appendChild(this._makeItemTile(it, recSet, false));
+      for (const it of others) secO.appendChild(this._getCachedItemTile(this._allTileCache, it.id, it, recSet, false));
       grid.appendChild(secO);
     }
 
@@ -702,7 +890,7 @@ export class ShopUI {
     // Selected Item
     const it = this.selectedEntry.data;
     const { effectiveCost, consumedIndices } = getEffectiveItemPurchase(it.id, p.items);
-    const canBuy = canShopNow && (it.trinket || (p.gold >= effectiveCost && (it.elixir || p.items.length - consumedIndices.length < 6)));
+    const canBuy = canShopNow && (it.trinket ? p.trinket !== it.id : (p.gold >= effectiveCost && (it.elixir || p.items.filter(Boolean).length - consumedIndices.length < 6)));
 
     if (buildsIntoEl) {
       const targets = getBuildsInto(it.id).slice(0, 6);
