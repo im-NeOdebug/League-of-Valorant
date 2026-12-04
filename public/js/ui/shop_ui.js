@@ -371,9 +371,12 @@ export class ShopUI {
       });
       btn.addEventListener('contextmenu', (e) => {
         e.preventDefault();
-        if (p.items[idx] && g.sellItem(p, idx)) {
-          this.selectedOwnedSlot = null;
-          this.render();
+        if (p.items[idx]) {
+          this._tryPurchase(() => {
+            if (!g.sellItem(p, idx)) return false;
+            this.selectedOwnedSlot = null;
+            return true;
+          });
         }
       });
       btn.addEventListener('dragstart', (e) => {

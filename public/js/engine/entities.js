@@ -1142,7 +1142,10 @@ export class EntityManager {
     if (hasAggro && !c.wasAggro) {
       c.roarTimer = 0.55;
       if (c.type === 'baron' || c.type === 'drake' || c.type === 'blue' || c.type === 'red') {
-        soundEngine.playMonsterRoar();
+        const lp = this.game?.localPlayer;
+        if (!lp || Math.hypot(c.pos.x - lp.pos.x, c.pos.z - lp.pos.z) <= 30) {
+          soundEngine.playMonsterRoar();
+        }
       }
     }
     c.wasAggro = hasAggro;

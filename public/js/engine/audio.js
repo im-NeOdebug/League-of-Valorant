@@ -4,10 +4,7 @@ const WEAPON_VARIANTS = {
   spectre: 3,
   phantom: 3,
   chamber_q: 2,
-  vandal: 2,
-  sheriff: 2,
   chamber_ult: 2,
-  operator: 2,
   bucky: 2,
   judge: 2,
   ares: 3,
@@ -35,22 +32,37 @@ const RELOAD_FILE_MAP = {
 };
 
 const AGENT_VOICE_FX = {
-  kayo: { style: 'robot', rate: 1.0, gain: 0.95 },
-  freddy: { style: 'animatronic', rate: 0.96, gain: 1.05 },
-  omen: { style: 'shadow', rate: 0.97, gain: 1.05 },
-  fade: { style: 'shadow', rate: 0.99, gain: 1.0 },
-  reyna: { style: 'shadow', rate: 1.0, gain: 0.98 },
-  astra: { style: 'cosmic', rate: 1.0, gain: 0.98 },
-  veto: { style: 'cosmic', rate: 0.98, gain: 1.02 },
-  waylay: { style: 'cosmic', rate: 1.02, gain: 0.95 },
-  clove: { style: 'cosmic', rate: 1.0, gain: 0.95 },
-  breach: { style: 'radio', rate: 1.0, gain: 1.0 },
-  brimstone: { style: 'radio', rate: 1.0, gain: 1.02 },
-  tejo: { style: 'radio', rate: 1.0, gain: 0.98 },
-  deadlock: { style: 'radio', rate: 1.0, gain: 0.96 },
-  viper: { style: 'mask', rate: 0.98, gain: 0.98 },
-  kirby: { style: 'cute', rate: 1.05, gain: 0.92 },
-  mario: { style: 'cute', rate: 1.02, gain: 0.95 },
+  kayo: { style: 'robot', rate: 1.0, gain: 1.12 },
+  freddy: { style: 'animatronic', rate: 0.96, gain: 1.18 },
+  omen: { style: 'shadow', rate: 0.97, gain: 1.18 },
+  fade: { style: 'shadow', rate: 0.99, gain: 1.14 },
+  reyna: { style: 'shadow', rate: 1.0, gain: 1.12 },
+  astra: { style: 'cosmic', rate: 1.0, gain: 1.12 },
+  veto: { style: 'cosmic', rate: 0.98, gain: 1.16 },
+  waylay: { style: 'cosmic', rate: 1.02, gain: 1.10 },
+  clove: { style: 'cosmic', rate: 1.0, gain: 1.12 },
+  iso: { style: 'cosmic', rate: 1.0, gain: 1.10 },
+  yoru: { style: 'shadow', rate: 1.01, gain: 1.12 },
+  breach: { style: 'radio', rate: 1.0, gain: 1.14 },
+  brimstone: { style: 'radio', rate: 1.0, gain: 1.16 },
+  tejo: { style: 'radio', rate: 1.0, gain: 1.12 },
+  deadlock: { style: 'radio', rate: 1.0, gain: 1.12 },
+  killjoy: { style: 'radio', rate: 1.01, gain: 1.10 },
+  viper: { style: 'mask', rate: 0.98, gain: 1.14 },
+  harbor: { style: 'clean', rate: 0.99, gain: 1.12 },
+  phoenix: { style: 'clean', rate: 1.02, gain: 1.12 },
+  jett: { style: 'clean', rate: 1.02, gain: 1.12 },
+  raze: { style: 'clean', rate: 1.02, gain: 1.12 },
+  neon: { style: 'clean', rate: 1.03, gain: 1.12 },
+  sova: { style: 'clean', rate: 0.99, gain: 1.12 },
+  chamber: { style: 'clean', rate: 0.99, gain: 1.12 },
+  sage: { style: 'clean', rate: 0.99, gain: 1.12 },
+  skye: { style: 'clean', rate: 1.0, gain: 1.12 },
+  gekko: { style: 'clean', rate: 1.02, gain: 1.12 },
+  miks: { style: 'clean', rate: 1.01, gain: 1.12 },
+  steve: { style: 'clean', rate: 1.0, gain: 1.14 },
+  kirby: { style: 'cute', rate: 1.05, gain: 1.10 },
+  mario: { style: 'cute', rate: 1.02, gain: 1.12 },
 };
 
 const ANNOUNCER_PRIORITY = {
@@ -97,9 +109,11 @@ class SoundEngine {
     this._lastShopOpenAt = 0;
     this._lastPingVoiceAt = 0;
     this._lastChampVoiceAt = 0;
+    this._lastChampVoiceSlot = null;
     this._lastRemoteVoiceAt = 0;
     this._lastDistantShotAt = 0;
     this._shopBuyIdx = 0;
+    this._sfxScale = 1.0;
 
     // Active voice sources & announcer queue
     this._annSrc = null;
@@ -111,6 +125,7 @@ class SoundEngine {
     this._champSrc = null;
     this._remoteSrc = null;
     this._lobbySrc = null;
+    this._reloadSrc = null;
 
     this._monsterAttackBuf = null;
     this._monsterAttackLoading = false;
@@ -213,19 +228,13 @@ class SoundEngine {
   }
 
   _preloadBaseAssets() {
-    const urls = [
-      './assets/audio/weapons/spectre_1.wav',
-      './assets/audio/weapons/spectre_2.wav',
-      './assets/audio/weapons/spectre_3.wav',
-      './assets/audio/weapons/phantom_1.wav',
-      './assets/audio/weapons/phantom_2.wav',
-      './assets/audio/weapons/chamber_q_1.wav',
-      './assets/audio/weapons/chamber_ult_1.wav',
-      './assets/audio/weapons/bucky_1.wav',
-      './assets/audio/weapons/judge_1.wav',
-      './assets/audio/weapons/ares_1.wav',
-      './assets/audio/weapons/odin_1.wav',
-      './assets/audio/weapons/neon_ult_1.wav',
+    const urls = [];
+    for (const [wId, count] of Object.entries(WEAPON_VARIANTS)) {
+      for (let i = 1; i <= count; i++) {
+        urls.push(`./assets/audio/weapons/${wId}_${i}.wav`);
+      }
+    }
+    urls.push(
       './assets/audio/weapons/reload_smg.wav',
       './assets/audio/weapons/reload_rifle.wav',
       './assets/audio/weapons/reload_lmg.wav',
@@ -254,8 +263,8 @@ class SoundEngine {
       './assets/audio/announcer/double_kill.mp3',
       './assets/audio/announcer/turret_warn.mp3',
       './assets/audio/announcer/victory.mp3',
-      './assets/audio/announcer/defeat.mp3',
-    ];
+      './assets/audio/announcer/defeat.mp3'
+    );
     for (const u of urls) this._loadBuffer(u);
   }
 
@@ -272,12 +281,13 @@ class SoundEngine {
     const dest = this._dest();
     if (!this.ctx || !dest || this.volume <= 0.01) return null;
     const g = this.ctx.createGain();
-    g.gain.value = mult;
+    g.gain.value = mult * (this._sfxScale ?? 1.0);
     g.connect(dest);
     return g;
   }
 
   _noise(duration = 0.08, filterFreq = 1200, gainAmt = 0.25, opts = {}) {
+    const scaledAmt = gainAmt * (this._sfxScale ?? 1.0);
     const out = this._gain(gainAmt);
     if (!out || !this._noiseBuf) return;
     const ctx = this.ctx;
@@ -295,7 +305,7 @@ class SoundEngine {
     filt.Q.value = opts.q ?? 1.0;
 
     out.gain.setValueAtTime(0.0001, ctx.currentTime);
-    out.gain.setValueAtTime(gainAmt, now);
+    out.gain.setValueAtTime(Math.max(0.0008, scaledAmt), now);
     out.gain.exponentialRampToValueAtTime(0.0008, now + duration);
 
     if (opts.saturate && this._driveCurve) {
@@ -313,6 +323,7 @@ class SoundEngine {
   }
 
   _tone(freq, endFreq, dur, type = 'sine', gainAmt = 0.2, delaySec = 0) {
+    const scaledAmt = gainAmt * (this._sfxScale ?? 1.0);
     const out = this._gain(gainAmt);
     if (!out) return;
     const ctx = this.ctx;
@@ -324,7 +335,7 @@ class SoundEngine {
       osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
     }
     out.gain.setValueAtTime(0.0001, ctx.currentTime);
-    out.gain.setValueAtTime(gainAmt, now);
+    out.gain.setValueAtTime(Math.max(0.0008, scaledAmt), now);
     out.gain.exponentialRampToValueAtTime(0.0008, now + dur);
     osc.connect(out);
     osc.start(now);
@@ -489,6 +500,13 @@ class SoundEngine {
             lp.connect(g);
           } else {
             src.connect(g);
+            // Subtle crisp mechanical bolt/casing layer for non-silenced tactile firearms
+            if (id === 'ares' || id === 'odin' || id === 'bucky' || id === 'judge' || id === 'chamber_q' || id === 'chamber_ult') {
+              const prevScale = this._sfxScale;
+              this._sfxScale = volMult;
+              this._noise(0.018, 5200, id === 'chamber_ult' ? 0.08 : 0.045, { type: 'highpass', delaySec: 0.035 });
+              this._sfxScale = prevScale;
+            }
           }
           src.start();
           if (!isDistant && typeof opts.ammoRemaining === 'number' && opts.ammoRemaining <= 4 && id !== 'bucky' && id !== 'chamber_ult' && id !== 'neon_ult') {
@@ -502,6 +520,22 @@ class SoundEngine {
 
     // Fallback WebAudio synthesis while WAV decodes
     this._playSynthShotFallback(id, volMult);
+  }
+
+  playWeaponEquip(gunId = 'spectre') {
+    this.unlock();
+    if (!this.ctx || this.volume <= 0.01) return;
+    const id = String(gunId || 'spectre').toLowerCase();
+    if (id === 'bucky' || id === 'judge') {
+      this._noise(0.045, 2200, 0.14, { type: 'bandpass', q: 1.8 });
+      this._tone(210, 140, 0.05, 'triangle', 0.12, 0.03);
+    } else if (id === 'ares' || id === 'odin') {
+      this._noise(0.05, 1900, 0.15, { type: 'bandpass', q: 1.6 });
+      this._tone(180, 120, 0.06, 'sawtooth', 0.10, 0.04);
+    } else {
+      this._noise(0.032, 3200, 0.12, { type: 'highpass' });
+      this._tone(420, 620, 0.035, 'triangle', 0.09, 0.025);
+    }
   }
 
   _playSynthShotFallback(id, volMult = 1.0) {
@@ -552,19 +586,28 @@ class SoundEngine {
     this._noise(0.038, 1950, 0.21 * m, { type: 'bandpass', q: 1.8, endFreq: 1100, saturate: true });
   }
 
-  playReload(gunId = 'spectre') {
+  playReload(gunId = 'spectre', opts = {}) {
     this.unlock();
     if (!this.ctx || this.volume <= 0.01) return;
     const id = String(gunId || 'spectre').toLowerCase();
     const rk = RELOAD_FILE_MAP[id] || 'reload_smg';
     const buf = this._getDecodedBufferSync(`./assets/audio/weapons/${rk}.wav`);
+    const reloadDur = opts.reloadDur || (id === 'odin' ? 3.1 : id === 'ares' ? 2.6 : id === 'judge' ? 2.1 : id === 'bucky' ? 2.0 : id === 'phantom' ? 1.85 : 1.6);
     if (buf) {
       const g = this._gain(0.76);
       if (g) {
+        try { this._reloadSrc?.stop(); } catch (_) {}
         const src = this.ctx.createBufferSource();
         src.buffer = buf;
+        const rate = Math.max(0.72, Math.min(1.05, buf.duration / Math.max(1.1, reloadDur * 0.82)));
+        src.playbackRate.value = rate;
         src.connect(g);
         src.start();
+        this._reloadSrc = src;
+        // Crisp final bolt-lock clack timed near completion of longer reloads
+        const lockDelay = Math.max(0.45, reloadDur - 0.16);
+        this._noise(0.032, 3100, 0.14, { type: 'bandpass', q: 2.2, delaySec: lockDelay });
+        this._tone(240, 140, 0.04, 'triangle', 0.11, lockDelay);
         return;
       }
     }
@@ -720,20 +763,22 @@ class SoundEngine {
       this._loadBuffer(`./assets/audio/champions/${agentId}/select.mp3`).then((buf) => {
         if (!buf || !this.ctx) return;
         try { this._lobbySrc?.stop(); } catch (_) {}
-        const fx = AGENT_VOICE_FX[agentId] || { style: 'clean', rate: 1.0, gain: 0.92 };
-        this._lobbySrc = this._playVoiceBuffer(buf, { gain: fx.gain * 0.9, rate: fx.rate, style: fx.style });
+        const fx = AGENT_VOICE_FX[agentId] || { style: 'clean', rate: 1.0, gain: 1.1 };
+        this._lobbySrc = this._playVoiceBuffer(buf, { gain: fx.gain * 0.95, rate: fx.rate, style: fx.style });
       });
       return;
     }
 
     if (isLocal) {
       const isUlt = s === 'X';
-      if (!force && !isUlt && now - this._lastChampVoiceAt < 2200) return;
+      const minGap = this._lastChampVoiceSlot === s ? 1900 : 1050;
+      if (!force && !isUlt && now - this._lastChampVoiceAt < minGap) return;
       this._lastChampVoiceAt = now;
+      this._lastChampVoiceSlot = s;
       this._loadBuffer(`./assets/audio/champions/${agentId}/${s}.mp3`).then((buf) => {
         if (!buf || !this.ctx) return;
         try { this._champSrc?.stop(); } catch (_) {}
-        const fx = AGENT_VOICE_FX[agentId] || { style: 'clean', rate: 1.0, gain: 0.95 };
+        const fx = AGENT_VOICE_FX[agentId] || { style: 'clean', rate: 1.0, gain: 1.12 };
         this._champSrc = this._playVoiceBuffer(buf, { gain: fx.gain, rate: fx.rate, style: fx.style });
       });
     } else {
@@ -742,11 +787,11 @@ class SoundEngine {
       if (!isUlt && dist > 22) return;
       if (now - this._lastRemoteVoiceAt < (isUlt ? 1800 : 5500)) return;
       this._lastRemoteVoiceAt = now;
-      const atten = Math.max(0.18, 1 - dist / 58) * 0.68;
+      const atten = Math.max(0.18, 1 - dist / 58) * 0.72;
       this._loadBuffer(`./assets/audio/champions/${agentId}/${s}.mp3`).then((buf) => {
         if (!buf || !this.ctx) return;
         try { this._remoteSrc?.stop(); } catch (_) {}
-        const fx = AGENT_VOICE_FX[agentId] || { style: 'clean', rate: 1.0, gain: 0.92 };
+        const fx = AGENT_VOICE_FX[agentId] || { style: 'clean', rate: 1.0, gain: 1.1 };
         this._remoteSrc = this._playVoiceBuffer(buf, { gain: fx.gain * atten, rate: fx.rate, style: fx.style });
       });
     }
@@ -895,25 +940,37 @@ class SoundEngine {
     this.unlock();
     const id = String(ctx.agentId || '').toLowerCase();
     if (id === 'sova') {
-      // Compound bow draw click
-      this._tone(420, 680, 0.06, 'triangle', 0.12);
-      this._noise(0.035, 2200, 0.10, { type: 'bandpass', q: 2.0 });
+      this._tone(420, 680, 0.06, 'triangle', 0.11);
+      this._noise(0.035, 2200, 0.09, { type: 'bandpass', q: 2.0 });
     } else if (id === 'chamber') {
-      // Golden slide/card chime
-      this._chime(1318, 0.12, 0.12);
-      this._noise(0.025, 3400, 0.12, { type: 'highpass' });
+      this._chime(1318, 0.12, 0.11);
+      this._noise(0.025, 3400, 0.10, { type: 'highpass' });
     } else if (id === 'kayo' || id === 'killjoy' || id === 'tejo' || id === 'deadlock') {
-      // Tech gadget ready chirp
-      this._tone(960, 1440, 0.055, 'sine', 0.11);
+      this._tone(960, 1440, 0.055, 'sine', 0.10);
       this._tone(1440, 1920, 0.045, 'triangle', 0.08, 0.035);
-    } else if (id === 'omen' || id === 'fade' || id === 'reyna' || id === 'yoru') {
-      // Dark rift whisper ready
-      this._noise(0.09, 850, 0.12, { type: 'bandpass', q: 1.5 });
-      this._tone(220, 160, 0.10, 'sine', 0.10);
+    } else if (id === 'breach' || id === 'brimstone') {
+      this._noise(0.045, 1100, 0.12, { type: 'bandpass', q: 1.4 });
+      this._tone(190, 290, 0.06, 'sawtooth', 0.09);
+    } else if (id === 'omen' || id === 'fade' || id === 'reyna' || id === 'yoru' || id === 'veto') {
+      this._noise(0.09, 850, 0.11, { type: 'bandpass', q: 1.5 });
+      this._tone(220, 160, 0.10, 'sine', 0.09);
+    } else if (id === 'astra' || id === 'waylay' || id === 'iso') {
+      this._chime(1046.5, 0.12, 0.10);
+      this._tone(620, 920, 0.07, 'sine', 0.08);
+    } else if (id === 'viper' || id === 'phoenix' || id === 'harbor') {
+      this._noise(0.07, 2600, 0.10, { type: 'bandpass', q: 1.8 });
+      this._tone(340, 520, 0.06, 'sine', 0.08);
+    } else if (id === 'sage' || id === 'skye' || id === 'clove' || id === 'gekko' || id === 'miks') {
+      this._chime(784, 0.11, 0.10);
+      this._noise(0.035, 1900, 0.08);
+    } else if (id === 'freddy') {
+      this._tone(180, 120, 0.07, 'square', 0.09);
+      this._noise(0.04, 1500, 0.09);
+    } else if (id === 'mario' || id === 'kirby') {
+      this._tone(587, 880, 0.06, 'sine', 0.10);
     } else {
-      // Crisp Valorant equip pulse
-      this._tone(520, 780, 0.055, 'sine', 0.11);
-      this._noise(0.03, 2400, 0.09, { type: 'bandpass', q: 1.8 });
+      this._tone(520, 780, 0.055, 'sine', 0.10);
+      this._noise(0.03, 2400, 0.08, { type: 'bandpass', q: 1.8 });
     }
   }
 
@@ -922,280 +979,621 @@ class SoundEngine {
     const id = String(ctx.agentId || '').toLowerCase();
     const slot = ctx.slotKey || null;
     const abKind = ctx.abKind || '';
+    const isLocal = ctx.isLocal !== false;
+    const dist = Number(ctx.dist) || 0;
 
-    // 1. Champion-matched bespoke Ability SFX
-    this._playChampionAbilitySfx(kind, id, slot, abKind);
+    let sfxMult = 1.0;
+    if (!isLocal) {
+      const maxDist = slot === 'X' ? 65 : 48;
+      if (dist > maxDist) return;
+      sfxMult = Math.max(0.10, 1 - dist / maxDist) * 0.72;
+    }
+
+    // 1. Champion-matched bespoke Ability SFX (spatially attenuated for remote units)
+    const prevScale = this._sfxScale;
+    this._sfxScale = sfxMult;
+    try {
+      this._playChampionAbilitySfx(kind, id, slot, abKind);
+    } finally {
+      this._sfxScale = prevScale;
+    }
 
     // 2. Synced Champion Voiceline (skip if explicitly muted or remote non-ult)
     if (id && slot && !ctx.skipVoice) {
       this.playChampionVoice(id, slot, {
-        isLocal: ctx.isLocal !== false,
-        dist: ctx.dist || 0,
+        isLocal,
+        dist,
         force: !!ctx.forceVoice,
       });
     }
   }
 
   _playChampionAbilitySfx(kind, id, slot, abKind) {
-    // Signature per-champion / per-ability soundscapes!
+    // Dedicated per-champion, per-slot (C/Q/E/X) soundscapes synced to voicelines across all 31 champions!
     if (id === 'sova') {
       if (slot === 'C') {
-        // Owl Drone propeller startup + electronic beep
-        this._tone(280, 620, 0.22, 'sawtooth', 0.12);
-        this._noise(0.24, 1800, 0.16, { type: 'bandpass', q: 1.6, endFreq: 2600 });
+        this._tone(280, 620, 0.22, 'sawtooth', 0.11);
+        this._noise(0.24, 1800, 0.14, { type: 'bandpass', q: 1.6, endFreq: 2600 });
         this._chime(1320, 0.14, 0.10, 0.05);
       } else if (slot === 'Q') {
-        // Shock Bolt bow twang + electric arc whistle
-        this._tone(540, 180, 0.14, 'triangle', 0.20);
-        this._noise(0.10, 3200, 0.18, { type: 'bandpass', q: 2.0 });
-        this._tone(1180, 1640, 0.12, 'sawtooth', 0.10, 0.03);
+        this._tone(540, 180, 0.14, 'triangle', 0.18);
+        this._noise(0.10, 3200, 0.15, { type: 'bandpass', q: 2.0 });
+        this._tone(1180, 1640, 0.12, 'sawtooth', 0.09, 0.03);
       } else if (slot === 'E') {
-        // Recon Bolt bow snap + sonar radar ping
-        this._tone(480, 190, 0.12, 'triangle', 0.18);
-        this._chime(1046.5, 0.28, 0.18, 0.08);
-        this._chime(1567.98, 0.36, 0.14, 0.18);
-      } else if (slot === 'X') {
-        // Hunter's Fury deep rail-bow charge + thunderous beam
-        this._tone(180, 640, 0.28, 'sawtooth', 0.22);
-        this._noise(0.26, 2600, 0.26, { type: 'bandpass', q: 1.2, saturate: true });
-        this._tone(95, 38, 0.32, 'sine', 0.30, 0.06);
+        this._tone(480, 190, 0.12, 'triangle', 0.16);
+        this._chime(1046.5, 0.26, 0.16, 0.08);
+        this._chime(1567.98, 0.34, 0.13, 0.18);
+      } else {
+        this._tone(180, 640, 0.26, 'sawtooth', 0.20);
+        this._noise(0.24, 2600, 0.22, { type: 'bandpass', q: 1.2, saturate: true });
+        this._tone(95, 38, 0.30, 'sine', 0.26, 0.06);
       }
       return;
     }
 
     if (id === 'breach') {
-      // Heavy hydraulic piston + seismic earth-shatter rumble
-      this._tone(135, 34, 0.32, 'sine', 0.34);
-      this._tone(210, 58, 0.26, 'sawtooth', 0.20);
-      this._noise(0.28, 420, 0.36, { type: 'lowpass', endFreq: 120, saturate: true });
-      this._noise(0.08, 2200, 0.18, { type: 'bandpass', q: 2.2 });
+      if (slot === 'Q') {
+        // Flashpoint: wall punch + sharp blinding crack
+        this._noise(0.06, 2600, 0.20, { type: 'bandpass', q: 1.8 });
+        this._tone(1480, 420, 0.22, 'sine', 0.20, 0.05);
+        this._tone(210, 90, 0.12, 'triangle', 0.16);
+      } else if (slot === 'C') {
+        // Aftershock: hydraulic drill + triple-charge blast
+        this._tone(160, 52, 0.24, 'sawtooth', 0.18);
+        this._noise(0.22, 620, 0.24, { type: 'lowpass', endFreq: 180, saturate: true });
+      } else if (slot === 'X') {
+        // Rolling Thunder: colossal seismic tremor wave
+        this._tone(115, 28, 0.42, 'sine', 0.34);
+        this._tone(190, 48, 0.34, 'sawtooth', 0.20);
+        this._noise(0.36, 380, 0.32, { type: 'lowpass', endFreq: 100, saturate: true });
+      } else {
+        // Fault Line: piston slam + ground crack
+        this._tone(140, 38, 0.28, 'sine', 0.28);
+        this._noise(0.22, 480, 0.26, { type: 'lowpass', endFreq: 140, saturate: true });
+        this._noise(0.06, 2200, 0.14, { type: 'bandpass', q: 2.2 });
+      }
       return;
     }
 
     if (id === 'chamber') {
       if (slot === 'Q' || slot === 'X') {
-        // Golden gun materialize chime + precision lock
-        this._chime(1174.66, 0.18, 0.18);
-        this._chime(1760.0, 0.24, 0.14, 0.06);
-        this._noise(0.04, 3400, 0.16, { type: 'highpass', delaySec: 0.05 });
+        this._chime(1174.66, 0.18, 0.16);
+        this._chime(1760.0, 0.24, 0.13, 0.06);
+        this._noise(0.04, 3400, 0.14, { type: 'highpass', delaySec: 0.05 });
       } else if (slot === 'E') {
-        // Golden teleport shimmer
-        this._chime(880, 0.22, 0.16);
-        this._tone(340, 920, 0.20, 'sine', 0.14, 0.02);
+        this._chime(880, 0.22, 0.15);
+        this._tone(340, 920, 0.20, 'sine', 0.13, 0.02);
       } else {
-        this._chime(784, 0.14, 0.14);
-        this._noise(0.06, 2100, 0.14, { type: 'bandpass', q: 2.0 });
+        this._chime(784, 0.14, 0.13);
+        this._noise(0.06, 2100, 0.13, { type: 'bandpass', q: 2.0 });
       }
       return;
     }
 
     if (id === 'neon') {
       if (slot === 'X') {
-        // Overdrive high-voltage discharge
-        this._tone(280, 1180, 0.28, 'sawtooth', 0.20);
-        this._noise(0.24, 3800, 0.24, { type: 'bandpass', q: 1.5, saturate: true });
-        this._chime(1318.5, 0.28, 0.18, 0.05);
+        this._tone(280, 1180, 0.26, 'sawtooth', 0.18);
+        this._noise(0.22, 3800, 0.20, { type: 'bandpass', q: 1.5, saturate: true });
+        this._chime(1318.5, 0.26, 0.16, 0.05);
       } else if (slot === 'E') {
-        this._noise(0.14, 2800, 0.20, { type: 'bandpass', q: 1.4, endFreq: 4200 });
-        this._tone(420, 880, 0.14, 'triangle', 0.16);
+        this._noise(0.14, 2800, 0.18, { type: 'bandpass', q: 1.4, endFreq: 4200 });
+        this._tone(420, 880, 0.14, 'triangle', 0.15);
+      } else if (slot === 'C') {
+        // Fast Lane twin electric curtain zip
+        this._noise(0.22, 3200, 0.18, { type: 'bandpass', q: 1.3, endFreq: 1800 });
+        this._tone(640, 1280, 0.18, 'sine', 0.13);
       } else {
-        // Electric snap + bounce zap
-        this._tone(880, 320, 0.14, 'sawtooth', 0.16);
-        this._noise(0.12, 3400, 0.20, { type: 'bandpass', q: 2.0 });
+        this._tone(880, 320, 0.14, 'sawtooth', 0.15);
+        this._noise(0.12, 3400, 0.18, { type: 'bandpass', q: 2.0 });
       }
       return;
     }
 
     if (id === 'jett') {
       if (slot === 'X') {
-        // Blade Storm 5-knife metallic fan shing!
-        this._noise(0.16, 4200, 0.22, { type: 'highpass' });
-        this._tone(1680, 2640, 0.18, 'triangle', 0.18);
-        this._tone(2420, 3480, 0.14, 'sine', 0.14, 0.04);
+        this._noise(0.16, 4200, 0.18, { type: 'highpass' });
+        this._tone(1680, 2640, 0.18, 'triangle', 0.16);
+        this._tone(2420, 3480, 0.14, 'sine', 0.12, 0.04);
       } else if (slot === 'Q' || slot === 'E') {
-        // Crisp wind gust sweep
-        this._noise(0.18, 1200, 0.26, { type: 'bandpass', q: 1.1, endFreq: 3200 });
-        this._tone(310, 740, 0.16, 'sine', 0.16);
+        this._noise(0.18, 1200, 0.22, { type: 'bandpass', q: 1.1, endFreq: 3200 });
+        this._tone(310, 740, 0.16, 'sine', 0.15);
       } else {
-        this._noise(0.22, 950, 0.22, { type: 'bandpass', q: 0.9, endFreq: 420 });
+        this._noise(0.22, 950, 0.19, { type: 'bandpass', q: 0.9, endFreq: 420 });
       }
       return;
     }
 
     if (id === 'raze') {
       if (slot === 'X') {
-        // Showstopper bazooka ready + heavy launch thump
-        this._tone(140, 44, 0.28, 'sine', 0.34);
-        this._noise(0.22, 900, 0.30, { type: 'lowpass', saturate: true });
-        this._tone(680, 420, 0.12, 'square', 0.10, 0.05);
+        this._tone(140, 44, 0.28, 'sine', 0.30);
+        this._noise(0.22, 900, 0.26, { type: 'lowpass', saturate: true });
+        this._tone(680, 420, 0.12, 'square', 0.09, 0.05);
       } else if (slot === 'C') {
-        // Boom Bot mechanical chirps + wheels
-        this._tone(720, 1080, 0.08, 'square', 0.11);
-        this._tone(1080, 840, 0.08, 'square', 0.11, 0.09);
-        this._noise(0.12, 1600, 0.14, { type: 'bandpass', q: 1.5 });
+        this._tone(720, 1080, 0.08, 'square', 0.10);
+        this._tone(1080, 840, 0.08, 'square', 0.10, 0.09);
+        this._noise(0.12, 1600, 0.13, { type: 'bandpass', q: 1.5 });
       } else {
-        // Satchel / Paint Shells explosive pop
-        this._noise(0.22, 460, 0.34, { type: 'lowpass', saturate: true });
-        this._tone(150, 36, 0.22, 'sawtooth', 0.24);
+        this._noise(0.22, 460, 0.28, { type: 'lowpass', saturate: true });
+        this._tone(150, 36, 0.20, 'sawtooth', 0.20);
       }
       return;
     }
 
-    if (id === 'omen' || id === 'fade' || id === 'reyna') {
-      if (kind === 'flash' || slot === 'C' && id === 'reyna' || slot === 'Q' && id === 'omen') {
-        // Eerie shadow shriek + nearsight pulse
-        this._tone(580, 210, 0.28, 'sawtooth', 0.16);
-        this._tone(185, 92, 0.34, 'sine', 0.22);
-        this._noise(0.26, 950, 0.22, { type: 'bandpass', q: 1.4, endFreq: 380 });
+    if (id === 'omen') {
+      if (slot === 'Q') {
+        this._tone(580, 210, 0.28, 'sawtooth', 0.15);
+        this._tone(185, 92, 0.32, 'sine', 0.20);
+        this._noise(0.24, 950, 0.19, { type: 'bandpass', q: 1.4, endFreq: 360 });
       } else if (slot === 'X') {
-        // Dark ultimate dread gong
-        this._tone(110, 48, 0.45, 'sawtooth', 0.24);
-        this._tone(165, 82, 0.40, 'triangle', 0.20, 0.05);
-        this._noise(0.36, 480, 0.26, { type: 'lowpass' });
+        this._tone(98, 42, 0.45, 'sawtooth', 0.22);
+        this._tone(148, 72, 0.40, 'triangle', 0.18, 0.05);
+        this._noise(0.34, 440, 0.22, { type: 'lowpass' });
+      } else if (slot === 'C') {
+        // Shrouded Step shadow warp
+        this._noise(0.22, 680, 0.18, { type: 'bandpass', q: 1.5, endFreq: 220 });
+        this._tone(240, 110, 0.24, 'sine', 0.16);
       } else {
-        this._noise(0.24, 720, 0.20, { type: 'bandpass', q: 1.3, endFreq: 260 });
-        this._tone(240, 130, 0.24, 'sine', 0.16);
+        // Dark Cover hollow orb
+        this._tone(260, 140, 0.24, 'sine', 0.14);
+        this._noise(0.22, 720, 0.16, { type: 'bandpass', q: 1.2, endFreq: 320 });
       }
       return;
     }
 
-    if (id === 'yoru' || id === 'waylay' || id === 'astra' || id === 'iso') {
+    if (id === 'fade') {
+      if (slot === 'C') {
+        // Prowler shadow beast snarl
+        this._tone(260, 120, 0.24, 'sawtooth', 0.15);
+        this._noise(0.22, 1150, 0.18, { type: 'bandpass', q: 1.8, endFreq: 420 });
+      } else if (slot === 'Q') {
+        // Seize ink tether snap
+        this._chime(440, 0.18, 0.13);
+        this._noise(0.18, 920, 0.18, { type: 'bandpass', q: 1.4, endFreq: 300 });
+      } else if (slot === 'E') {
+        // Haunt watcher shriek
+        this._tone(640, 320, 0.22, 'triangle', 0.14);
+        this._noise(0.20, 1400, 0.16, { type: 'bandpass', q: 1.5 });
+      } else {
+        // Nightfall dread roar
+        this._tone(110, 44, 0.42, 'sawtooth', 0.22);
+        this._noise(0.36, 520, 0.24, { type: 'lowpass', saturate: true });
+      }
+      return;
+    }
+
+    if (id === 'reyna') {
+      if (slot === 'C') {
+        this._tone(580, 220, 0.26, 'sawtooth', 0.15);
+        this._noise(0.24, 980, 0.18, { type: 'bandpass', q: 1.4, endFreq: 380 });
+      } else if (slot === 'Q') {
+        // Devour soul siphon heal
+        this._tone(280, 620, 0.22, 'sine', 0.15);
+        this._chime(880, 0.22, 0.14, 0.05);
+      } else if (slot === 'E') {
+        // Dismiss intangible phase shift
+        this._noise(0.22, 1600, 0.18, { type: 'bandpass', q: 1.6, endFreq: 480 });
+        this._tone(360, 180, 0.20, 'sine', 0.14);
+      } else {
+        // Empress sinister surge
+        this._tone(160, 72, 0.36, 'sawtooth', 0.20);
+        this._chime(740, 0.28, 0.14, 0.04);
+        this._noise(0.28, 1200, 0.20, { type: 'bandpass', q: 1.2 });
+      }
+      return;
+    }
+
+    if (id === 'yoru') {
+      if (slot === 'Q') {
+        this._tone(1320, 420, 0.22, 'sine', 0.17);
+        this._chime(1568, 0.18, 0.13);
+      } else if (slot === 'C') {
+        this._noise(0.08, 900, 0.14, { type: 'bandpass', q: 1.6 });
+        this._tone(240, 380, 0.14, 'triangle', 0.13, 0.05);
+      } else if (slot === 'X') {
+        this._tone(130, 45, 0.32, 'sine', 0.22);
+        this._chime(659.25, 0.30, 0.15);
+        this._noise(0.22, 1900, 0.16, { type: 'bandpass', q: 1.4 });
+      } else {
+        this._chime(880, 0.18, 0.14);
+        this._tone(320, 640, 0.16, 'sine', 0.13);
+      }
+      return;
+    }
+
+    if (id === 'waylay') {
+      if (slot === 'Q') {
+        // Lightspeed photon dash
+        this._noise(0.14, 2800, 0.18, { type: 'bandpass', q: 1.5, endFreq: 4200 });
+        this._tone(520, 1180, 0.14, 'sine', 0.15);
+      } else if (slot === 'X') {
+        // Convergent Paths prismatic surge
+        this._chime(784, 0.26, 0.16);
+        this._chime(1174.66, 0.32, 0.16, 0.06);
+        this._tone(150, 52, 0.30, 'sine', 0.22);
+      } else {
+        this._chime(987.77, 0.20, 0.14);
+        this._tone(420, 760, 0.16, 'triangle', 0.12);
+      }
+      return;
+    }
+
+    if (id === 'astra') {
       if (slot === 'X') {
-        // Cosmic / dimensional tear chime + sub-boom
-        this._tone(130, 45, 0.32, 'sine', 0.28);
-        this._chime(659.25, 0.30, 0.18);
-        this._chime(987.77, 0.42, 0.18, 0.08);
-        this._noise(0.22, 2400, 0.18, { type: 'bandpass', q: 1.4 });
+        this._tone(110, 42, 0.40, 'sine', 0.26);
+        this._chime(587.33, 0.32, 0.16);
+        this._chime(880, 0.42, 0.15, 0.08);
+      } else if (slot === 'C') {
+        // Gravity Well inward pull
+        this._tone(380, 120, 0.28, 'sine', 0.18);
+        this._chime(659.25, 0.22, 0.13);
       } else {
-        this._chime(880, 0.18, 0.15);
-        this._tone(320, 640, 0.16, 'sine', 0.14);
-        this._noise(0.14, 1800, 0.15, { type: 'bandpass', q: 1.5 });
+        this._chime(784, 0.22, 0.15);
+        this._chime(1174.66, 0.26, 0.12, 0.05);
       }
       return;
     }
 
-    if (id === 'sage' || id === 'clove' || id === 'skye' || id === 'miks') {
-      if (id === 'miks') {
-        // Groovy bass synth drop + harmonic chord
-        this._tone(110, 55, 0.26, 'sawtooth', 0.22);
-        this._chime(523.25, 0.22, 0.16);
-        this._chime(659.25, 0.26, 0.15, 0.04);
-        this._chime(783.99, 0.30, 0.14, 0.08);
-      } else if (kind === 'wall' || (id === 'sage' && slot === 'C')) {
-        // Crystalline ice wall shatter/formation
-        this._chime(1480, 0.24, 0.16);
-        this._chime(2093, 0.28, 0.14, 0.05);
-        this._noise(0.18, 2200, 0.20, { type: 'bandpass', q: 1.6 });
-      } else if (kind === 'heal' || slot === 'E' || slot === 'X') {
-        this._chime(523.25, 0.24, 0.16);
-        this._chime(783.99, 0.32, 0.18, 0.08);
-        this._chime(1046.5, 0.38, 0.14, 0.16);
+    if (id === 'iso') {
+      if (slot === 'X') {
+        // Kill Contract digital domain drop
+        this._tone(140, 48, 0.34, 'sine', 0.26);
+        this._chime(659.25, 0.26, 0.16);
+        this._chime(987.77, 0.36, 0.16, 0.08);
+        this._noise(0.18, 2800, 0.16, { type: 'bandpass', q: 1.6 });
+      } else if (slot === 'E') {
+        // Double Tap shield chime
+        this._chime(1046.5, 0.18, 0.15);
+        this._chime(1567.98, 0.22, 0.12, 0.06);
       } else {
-        this._chime(698.46, 0.20, 0.15);
-        this._noise(0.14, 1500, 0.15);
+        this._tone(460, 820, 0.14, 'triangle', 0.15);
+        this._noise(0.12, 2200, 0.14, { type: 'bandpass', q: 1.6 });
       }
       return;
     }
 
-    if (id === 'viper' || id === 'phoenix' || id === 'harbor' || id === 'brimstone') {
-      if (id === 'viper') {
-        // Pressurized venom hiss
-        this._noise(0.32, 3400, 0.24, { type: 'highpass', endFreq: 1800 });
-        this._tone(210, 120, 0.24, 'sine', 0.14);
-      } else if (id === 'harbor') {
-        // Crashing water wave
-        this._noise(0.34, 820, 0.28, { type: 'lowpass', endFreq: 280 });
-        this._tone(180, 95, 0.26, 'sine', 0.18);
+    if (id === 'sage') {
+      if (slot === 'C') {
+        this._chime(1480, 0.24, 0.15);
+        this._chime(2093, 0.28, 0.13, 0.05);
+        this._noise(0.16, 2200, 0.17, { type: 'bandpass', q: 1.6 });
+      } else if (slot === 'Q') {
+        // Slow Orb frost shatter
+        this._chime(1318.5, 0.20, 0.14);
+        this._noise(0.16, 3200, 0.16, { type: 'highpass', endFreq: 1400 });
+      } else if (slot === 'X') {
+        // Resurrection sacred chord
+        this._chime(523.25, 0.34, 0.18);
+        this._chime(783.99, 0.38, 0.18, 0.07);
+        this._chime(1046.5, 0.46, 0.18, 0.14);
       } else {
-        // Fire / Orbital blast
-        this._noise(0.28, 520, 0.32, { type: 'lowpass', saturate: true });
-        this._tone(145, 42, 0.26, 'sawtooth', 0.22);
+        this._chime(523.25, 0.24, 0.15);
+        this._chime(783.99, 0.30, 0.16, 0.08);
       }
       return;
     }
 
-    if (id === 'killjoy' || id === 'deadlock' || id === 'tejo' || id === 'gekko' || id === 'veto') {
-      if (id === 'gekko') {
-        // Playful creature chirp + pop
-        this._tone(520, 940, 0.10, 'sine', 0.16);
-        this._tone(940, 680, 0.10, 'triangle', 0.14, 0.08);
-        this._noise(0.12, 1600, 0.14);
+    if (id === 'clove') {
+      if (slot === 'Q') {
+        // Meddle decay orb pop
+        this._tone(440, 190, 0.18, 'triangle', 0.16);
+        this._noise(0.16, 1500, 0.16, { type: 'bandpass', q: 1.5 });
+      } else if (slot === 'E') {
+        // Ruse smoke cloud whisper
+        this._noise(0.24, 1100, 0.18, { type: 'bandpass', q: 1.2, endFreq: 420 });
+        this._tone(310, 170, 0.20, 'sine', 0.12);
+      } else if (slot === 'X') {
+        // Not Dead Yet butterfly rebirth
+        this._chime(659.25, 0.26, 0.16);
+        this._chime(987.77, 0.34, 0.16, 0.06);
+        this._tone(160, 75, 0.28, 'sine', 0.18);
       } else {
-        // High-tech lock / ordnance beep + burst
-        this._tone(880, 1320, 0.08, 'sine', 0.14);
-        this._tone(1320, 660, 0.10, 'triangle', 0.12, 0.06);
-        this._noise(0.16, 1800, 0.20, { type: 'bandpass', q: 1.4 });
+        // Pick-me-up speed/heal surge
+        this._tone(360, 720, 0.18, 'sine', 0.15);
+        this._chime(880, 0.20, 0.13, 0.04);
+      }
+      return;
+    }
+
+    if (id === 'skye') {
+      if (slot === 'C') {
+        // Regrowth forest heal
+        this._chime(587.33, 0.24, 0.15);
+        this._chime(880.0, 0.30, 0.15, 0.08);
+      } else if (slot === 'Q') {
+        // Trailblazer wolf hound
+        this._tone(240, 115, 0.22, 'sawtooth', 0.15);
+        this._noise(0.16, 1200, 0.15, { type: 'bandpass', q: 1.5 });
+      } else if (slot === 'E') {
+        // Guiding Light hawk flash
+        this._tone(1420, 720, 0.22, 'triangle', 0.17);
+        this._chime(1760, 0.18, 0.13, 0.05);
+      } else {
+        // Seekers tracker bloom
+        this._chime(784, 0.22, 0.15);
+        this._noise(0.20, 1800, 0.16, { type: 'bandpass', q: 1.4 });
+      }
+      return;
+    }
+
+    if (id === 'miks') {
+      if (slot === 'E') {
+        // Groovy smoke vinyl mist
+        this._noise(0.22, 1350, 0.18, { type: 'bandpass', q: 1.3, endFreq: 520 });
+        this._tone(260, 140, 0.18, 'sawtooth', 0.12);
+      } else {
+        // Bass synth drop + harmonic chord
+        this._tone(110, 55, 0.24, 'sawtooth', 0.19);
+        this._chime(523.25, 0.20, 0.14);
+        this._chime(659.25, 0.24, 0.13, 0.04);
+        this._chime(783.99, 0.28, 0.12, 0.08);
+      }
+      return;
+    }
+
+    if (id === 'viper') {
+      if (slot === 'X') {
+        this._noise(0.36, 3000, 0.22, { type: 'highpass', endFreq: 1400 });
+        this._tone(180, 82, 0.30, 'sine', 0.18);
+      } else if (slot === 'C') {
+        // Acid vial shatter + fizz
+        this._noise(0.20, 3600, 0.18, { type: 'highpass', endFreq: 2100 });
+        this._tone(340, 160, 0.14, 'triangle', 0.12);
+      } else {
+        this._noise(0.28, 3200, 0.20, { type: 'highpass', endFreq: 1700 });
+        this._tone(210, 120, 0.20, 'sine', 0.12);
+      }
+      return;
+    }
+
+    if (id === 'phoenix') {
+      if (slot === 'E') {
+        // Curveball solar snap flash
+        this._tone(1320, 440, 0.22, 'sine', 0.18);
+        this._noise(0.10, 2600, 0.15, { type: 'bandpass', q: 1.8 });
+      } else if (slot === 'X') {
+        // Run It Back blazing rebirth
+        this._chime(587.33, 0.24, 0.16);
+        this._noise(0.24, 900, 0.20, { type: 'lowpass', saturate: true });
+        this._tone(180, 62, 0.24, 'sawtooth', 0.16);
+      } else {
+        this._noise(0.22, 720, 0.22, { type: 'lowpass', saturate: true });
+        this._tone(180, 58, 0.20, 'sawtooth', 0.16);
+      }
+      return;
+    }
+
+    if (id === 'harbor') {
+      if (slot === 'Q') {
+        // Cove water bubble shield
+        this._chime(659.25, 0.22, 0.15);
+        this._noise(0.22, 1100, 0.18, { type: 'bandpass', q: 1.2, endFreq: 420 });
+      } else {
+        this._noise(0.30, 820, 0.23, { type: 'lowpass', endFreq: 260 });
+        this._tone(180, 95, 0.24, 'sine', 0.16);
+      }
+      return;
+    }
+
+    if (id === 'brimstone') {
+      if (slot === 'C') {
+        // Stim Beacon tactical drop + stim chord
+        this._tone(660, 990, 0.10, 'sine', 0.13);
+        this._chime(880, 0.20, 0.14, 0.05);
+      } else if (slot === 'E') {
+        // Sky Smoke bracer tap + orbital smoke thud
+        this._tone(880, 1320, 0.06, 'sine', 0.12);
+        this._noise(0.22, 780, 0.18, { type: 'bandpass', q: 1.2, delaySec: 0.08 });
+      } else if (slot === 'X') {
+        // Orbital Strike huge laser roar
+        this._tone(110, 34, 0.42, 'sawtooth', 0.26);
+        this._noise(0.38, 620, 0.28, { type: 'lowpass', endFreq: 150, saturate: true });
+      } else {
+        this._tone(190, 65, 0.18, 'triangle', 0.18);
+        this._noise(0.22, 560, 0.22, { type: 'lowpass', saturate: true });
+      }
+      return;
+    }
+
+    if (id === 'kayo') {
+      if (slot === 'Q') {
+        // FLASH/drive digital flashbang
+        this._tone(1180, 1760, 0.07, 'square', 0.11);
+        this._tone(1480, 420, 0.22, 'sine', 0.18, 0.05);
+      } else if (slot === 'E') {
+        // ZERO/point suppression knife + EMP sonar
+        this._noise(0.08, 2800, 0.15, { type: 'bandpass', q: 1.8 });
+        this._chime(1046.5, 0.24, 0.15, 0.04);
+        this._tone(420, 180, 0.18, 'sawtooth', 0.13, 0.06);
+      } else if (slot === 'X') {
+        // NULL/cmd EMP overdrive pulse
+        this._tone(140, 52, 0.34, 'sawtooth', 0.22);
+        this._tone(880, 1320, 0.14, 'square', 0.11, 0.04);
+        this._noise(0.26, 1900, 0.20, { type: 'bandpass', q: 1.2, saturate: true });
+      } else {
+        // FRAG/ment explosive pulse
+        this._noise(0.20, 740, 0.22, { type: 'lowpass', saturate: true });
+        this._tone(520, 160, 0.16, 'square', 0.11);
+      }
+      return;
+    }
+
+    if (id === 'killjoy') {
+      if (slot === 'X') {
+        // Lockdown dome hum + capacitor charge
+        this._tone(220, 440, 0.32, 'sawtooth', 0.16);
+        this._chime(1046.5, 0.28, 0.15, 0.05);
+      } else if (slot === 'E') {
+        // Turret deploy servo + lock beep
+        this._tone(780, 1180, 0.07, 'sine', 0.13);
+        this._noise(0.08, 2200, 0.12, { type: 'bandpass', q: 1.8, delaySec: 0.04 });
+      } else {
+        this._tone(880, 1320, 0.07, 'sine', 0.12);
+        this._noise(0.14, 1900, 0.15, { type: 'bandpass', q: 1.5 });
+      }
+      return;
+    }
+
+    if (id === 'deadlock') {
+      if (slot === 'E') {
+        // Barrier Mesh crystal hardlight lock
+        this._chime(1174.66, 0.22, 0.15);
+        this._noise(0.16, 2600, 0.16, { type: 'bandpass', q: 1.8 });
+      } else if (slot === 'X') {
+        // Annihilation nanowire cocoon hook
+        this._noise(0.12, 3200, 0.18, { type: 'bandpass', q: 2.0 });
+        this._tone(540, 220, 0.22, 'sawtooth', 0.16);
+      } else {
+        this._tone(620, 980, 0.09, 'triangle', 0.13);
+        this._noise(0.14, 1800, 0.15, { type: 'bandpass', q: 1.6 });
+      }
+      return;
+    }
+
+    if (id === 'tejo') {
+      if (slot === 'X') {
+        // Armageddon airstrike siren + salvo boom
+        this._tone(680, 920, 0.20, 'sawtooth', 0.14);
+        this._noise(0.28, 560, 0.26, { type: 'lowpass', saturate: true, delaySec: 0.05 });
+        this._tone(130, 38, 0.28, 'sine', 0.24, 0.05);
+      } else if (slot === 'E') {
+        // Guided Salvo twin missile whistle
+        this._tone(960, 420, 0.18, 'triangle', 0.14);
+        this._noise(0.16, 1400, 0.16, { type: 'bandpass', q: 1.4 });
+      } else {
+        this._tone(820, 1240, 0.08, 'sine', 0.12);
+        this._noise(0.14, 1700, 0.15, { type: 'bandpass', q: 1.5 });
+      }
+      return;
+    }
+
+    if (id === 'gekko') {
+      if (slot === 'C') {
+        this._noise(0.18, 1200, 0.18, { type: 'bandpass', q: 1.4, endFreq: 480 });
+        this._tone(380, 180, 0.16, 'sine', 0.14);
+      } else {
+        this._tone(520, 940, 0.10, 'sine', 0.15);
+        this._tone(940, 680, 0.10, 'triangle', 0.13, 0.08);
+        this._noise(0.12, 1600, 0.13);
+      }
+      return;
+    }
+
+    if (id === 'veto') {
+      if (slot === 'X') {
+        // Evolution bio-mutation monster roar
+        this._tone(125, 44, 0.38, 'sawtooth', 0.24);
+        this._noise(0.30, 720, 0.24, { type: 'lowpass', saturate: true });
+      } else {
+        // Void/mutation gadget snap
+        this._tone(340, 680, 0.14, 'triangle', 0.14);
+        this._noise(0.14, 1450, 0.15, { type: 'bandpass', q: 1.5 });
       }
       return;
     }
 
     if (id === 'steve') {
       if (slot === 'C') {
-        this._noise(0.10, 2600, 0.18, { type: 'bandpass', q: 1.8 });
-        this._tone(620, 940, 0.09, 'triangle', 0.14);
+        this._noise(0.10, 2600, 0.16, { type: 'bandpass', q: 1.8 });
+        this._tone(620, 940, 0.09, 'triangle', 0.13);
       } else if (slot === 'Q') {
-        this._tone(240, 120, 0.12, 'square', 0.14);
-        this._noise(0.06, 1800, 0.18);
+        this._tone(240, 120, 0.12, 'square', 0.12);
+        this._noise(0.06, 1800, 0.16);
+      } else if (slot === 'X') {
+        // Netherite anvil + enchantment powerup
+        this._chime(523.25, 0.20, 0.16);
+        this._chime(1046.5, 0.28, 0.16, 0.08);
+        this._tone(180, 90, 0.18, 'triangle', 0.16);
       } else {
-        this._chime(523.25, 0.16, 0.15);
-        this._chime(783.99, 0.22, 0.16, 0.07);
+        this._chime(523.25, 0.16, 0.14);
+        this._chime(783.99, 0.22, 0.15, 0.07);
       }
       return;
     }
 
     if (id === 'mario') {
       if (slot === 'X') {
-        // Cheerful star power arpeggio
-        [523, 659, 784, 1046].forEach((f, idx) => this._tone(f, f * 1.02, 0.11, 'square', 0.11, idx * 0.06));
+        [523, 659, 784, 1046].forEach((f, idx) => this._tone(f, f * 1.02, 0.11, 'square', 0.10, idx * 0.06));
+      } else if (slot === 'Q') {
+        // Koopa shell kick
+        this._tone(280, 560, 0.10, 'triangle', 0.16);
+        this._noise(0.08, 1800, 0.14);
+      } else if (slot === 'E') {
+        // Super Stomp spring jump
+        this._tone(320, 980, 0.15, 'sine', 0.17);
       } else {
-        this._tone(360, 920, 0.14, 'sine', 0.18);
-        this._tone(540, 320, 0.10, 'triangle', 0.12, 0.06);
+        this._tone(420, 880, 0.12, 'sine', 0.15);
+        this._tone(540, 320, 0.10, 'triangle', 0.11, 0.06);
       }
       return;
     }
 
     if (id === 'freddy') {
-      // Animatronic power-outage buzz + heavy jumpscare slam
-      this._tone(110, 42, 0.34, 'sawtooth', 0.26);
-      this._tone(780, 240, 0.24, 'square', 0.14, 0.02);
-      this._noise(0.28, 1200, 0.28, { type: 'bandpass', q: 1.1, saturate: true });
+      if (slot === 'C') {
+        // Power Outage descending music-box notes + blackout hum
+        this._chime(587.33, 0.18, 0.13);
+        this._chime(440.0, 0.24, 0.13, 0.11);
+        this._tone(95, 42, 0.30, 'sawtooth', 0.18, 0.08);
+      } else if (slot === 'Q') {
+        // Animatronic triple claw swipe
+        this._noise(0.10, 2600, 0.20, { type: 'bandpass', q: 1.5, endFreq: 900, saturate: true });
+        this._tone(260, 95, 0.14, 'sawtooth', 0.15);
+      } else if (slot === 'E') {
+        // Jumpscare lunge shriek
+        this._tone(720, 260, 0.22, 'square', 0.13);
+        this._noise(0.18, 1500, 0.20, { type: 'bandpass', q: 1.2, saturate: true });
+      } else {
+        // Showtime Jumpscare massive blackout slam
+        this._tone(105, 38, 0.36, 'sawtooth', 0.24);
+        this._tone(780, 240, 0.24, 'square', 0.13, 0.02);
+        this._noise(0.28, 1200, 0.24, { type: 'bandpass', q: 1.1, saturate: true });
+      }
       return;
     }
 
     if (id === 'kirby') {
-      // Bouncy pink puffball inhale / star chime
-      this._tone(540, 1180, 0.14, 'sine', 0.18);
-      this._chime(1046.5, 0.20, 0.14, 0.05);
+      if (slot === 'E') {
+        // Inhale vacuum suction swoosh
+        this._noise(0.26, 1800, 0.18, { type: 'bandpass', q: 1.4, endFreq: 420 });
+        this._tone(680, 280, 0.22, 'sine', 0.14);
+      } else if (slot === 'X') {
+        // Warp Star cosmic whistle + crash
+        this._tone(540, 1480, 0.20, 'sine', 0.17);
+        this._chime(1046.5, 0.26, 0.15, 0.08);
+        this._chime(1567.98, 0.30, 0.13, 0.14);
+      } else {
+        this._tone(540, 1180, 0.14, 'sine', 0.16);
+        this._chime(1046.5, 0.20, 0.13, 0.05);
+      }
       return;
     }
 
     // Generic fallback by kind
     if (kind === 'flash') {
-      this._tone(1400, 380, 0.25, 'sine', 0.22);
+      this._tone(1400, 380, 0.25, 'sine', 0.20);
     } else if (kind === 'heal') {
-      this._chime(523.25, 0.20, 0.16);
-      this._chime(783.99, 0.28, 0.16, 0.08);
+      this._chime(523.25, 0.20, 0.15);
+      this._chime(783.99, 0.28, 0.15, 0.08);
     } else if (kind === 'dash' || kind === 'blink') {
-      this._noise(0.14, 1600, 0.22);
-      this._tone(280, 560, 0.14, 'sine', 0.15);
+      this._noise(0.14, 1600, 0.20);
+      this._tone(280, 560, 0.14, 'sine', 0.14);
     } else if (kind === 'explosion') {
-      this._noise(0.32, 320, 0.4, { type: 'lowpass', saturate: true });
-      this._tone(120, 32, 0.3, 'sawtooth', 0.3);
+      this._noise(0.32, 320, 0.34, { type: 'lowpass', saturate: true });
+      this._tone(120, 32, 0.3, 'sawtooth', 0.24);
     } else if (kind === 'smoke') {
-      this._noise(0.28, 900, 0.24);
-      this._tone(220, 120, 0.24, 'sine', 0.14);
+      this._noise(0.28, 900, 0.21);
+      this._tone(220, 120, 0.24, 'sine', 0.13);
     } else if (kind === 'wall') {
-      this._noise(0.22, 1450, 0.26);
-      this._tone(190, 440, 0.24, 'triangle', 0.2);
+      this._noise(0.22, 1450, 0.22);
+      this._tone(190, 440, 0.24, 'triangle', 0.18);
     } else if (kind === 'recall') {
-      this._tone(392, 523, 0.16, 'sine', 0.14);
-      this._tone(523, 784, 0.22, 'sine', 0.15, 0.12);
+      this._tone(392, 523, 0.16, 'sine', 0.13);
+      this._tone(523, 784, 0.22, 'sine', 0.14, 0.12);
     } else if (kind === 'slash') {
       this.playMelee('sword');
     } else if (kind === 'claw' || kind === 'fist' || kind === 'kirby_orb') {
       this.playMelee(kind);
     } else {
-      this._tone(340, 660, 0.18, 'triangle', 0.18);
+      this._tone(340, 660, 0.18, 'triangle', 0.16);
     }
   }
 

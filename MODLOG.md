@@ -12,8 +12,12 @@ Journal maintained under the `universal-modder` workflow (`mod-any-game` / `asse
 3. **31-Champion Voicelines & Skill-Synced Ability SFX (`public/assets/audio/champions/<id>/*.mp3`, `audio.js`, `abilities.js`, `lobby_ui.js`, `game.js`):**
    - Generated 155 original character voicelines (5 per champion: `select`, `C`, `Q`, `E`, `X`) across all 31 champions with per-agent WebAudio voice DSP (`robot`, `animatronic`, `shadow`, `cosmic`, `radio`, `mask`, `cute`, `clean`), Lobby selection voice preview, and Practice Mode swap voice.
    - Upgraded `SoundEngine.playAbility` & `playAbilityEquip` with champion-tailored layered SFX synced to every skill & voiceline (`abilities.js` passing full `{ agentId, slotKey, abKind, isLocal, dist }` context without repeating voicelines on DoT ticks).
-4. **Verification:**
-   - Verified 219/219 audio files on disk (`0` empty/missing) and live headless Edge CDP E2E Practice Mode test on `http://127.0.0.1:8080/` (`0` console errors, `0` page errors, `0` HTTP errors across `74` audio requests, dummy spawn, shop, ping wheel, gunshots/reloads, and multi-champion skill casts).
+4. **Phase 8 Audit & Refinement Fixes (`audio.js`, `abilities.js`, `game.js`, `entities.js`, `shop_ui.js`):**
+   - Fixed remote ability SFX & `playMonsterRoar` spatial distance culling/attenuation (`<= 48m` skills, `<= 65m` ultimates, `<= 30m` monster roars) so distant bots/camps never play at full local volume.
+   - Preloaded all 22 weapon WAV variants cleanly (removing stale alias keys from `WEAPON_VARIANTS` to eliminate 6× 404 preload misses), added tactile shell/bolt foley, `playWeaponEquip` when swapping owned guns, reload playback-rate/lock sync to weapon reload duration, and spatial remote gunfire on `shoot_event` & special weapons.
+   - Expanded `_playChampionAbilitySfx`, `playAbilityEquip`, and `AGENT_VOICE_FX` to cover all 31 champions × `C/Q/E/X` individually (including `kayo`, `clove`, `skye`, `breach`, `brimstone`, `viper`, `harbor`, `phoenix`, `deadlock`, `tejo`, `killjoy`, `veto`, `omen`, `fade`, `reyna`, `yoru`, `waylay`, `astra`, `iso`, `freddy`, `kirby`, `steve`, `mario`), boosted voiceline clarity & combo cadence (`1050ms` cross-slot), fixed missing `_audioCtx` / `dist` sites in `abilities.js`, cancelled `#ping-wheel` cleanly on `Esc`/`Shop`/`Chat`, and added Shopkeeper error voice on right-click sell outside Fountain.
+5. **Verification:**
+   - Verified 219/219 audio files decode cleanly in Edge `AudioContext` (`0` errors, `0` silent tracks) and live Practice Mode Edge CDP E2E across all 31 champions + 6 guns + shop + ping wheel + dummy spawn (`191/191` audio HTTP requests `200`, `0` console errors, `0` page errors, `0` HTTP >=400 errors).
 
 ---
 

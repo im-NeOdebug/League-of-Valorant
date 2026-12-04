@@ -437,7 +437,13 @@ export class GameEngine {
     unit.dashingUntil = now + dur;
     unit.dashWindFxUntil = now + 0.55;
     recalcStats(unit);
-    soundEngine.playAbility('dash', { agentId: 'neon', slotKey: 'E', isLocal: !!unit.isLocalPlayer, skipVoice: true });
+    soundEngine.playAbility('dash', {
+      agentId: 'neon',
+      slotKey: 'E',
+      isLocal: !!unit.isLocalPlayer,
+      dist: (!unit.isLocalPlayer && this.localPlayer) ? Math.hypot(unit.pos.x - this.localPlayer.pos.x, unit.pos.z - this.localPlayer.pos.z) : 0,
+      skipVoice: true,
+    });
     this.abilities.activeDashes.push({
       unit,
       dirX: ux,
@@ -647,6 +653,7 @@ export class GameEngine {
 
       if (e.code === kb.chat) {
         e.preventDefault();
+        this._cancelPingWheel();
         if (document.pointerLockElement === this.canvas) document.exitPointerLock();
         this.hud.openChat(e.shiftKey);
         return;
@@ -659,10 +666,12 @@ export class GameEngine {
       }
       if (e.code === kb.shop) {
         e.preventDefault();
+        this._cancelPingWheel();
         this.shop.toggle();
         return;
       }
       if (e.code === 'Escape') {
+        if (this._pingWheelOpen || this._pingHolding) { this._cancelPingWheel(); return; }
         if (this.shop.isOpen()) { this.shop.close(); return; }
         if (document.pointerLockElement !== this.canvas) this.onOpenSettings();
         return;
@@ -802,7 +811,7 @@ export class GameEngine {
           }
           if (kind === 'kj_turret') {
             p.equippedAbility.turretFlip = !p.equippedAbility.turretFlip;
-            soundEngine.playAbility('generic');
+            soundEngine.playAbility('generic', { agentId: 'killjoy', slotKey: 'E', isLocal: true, skipVoice: true });
             return;
           }
         }
@@ -935,6 +944,12 @@ export class GameEngine {
         new THREE.Vector3(msg.ex, msg.ey, msg.ez),
         false
       );
+      if (this.localPlayer) {
+        const dShot = Math.hypot(u.pos.x - this.localPlayer.pos.x, u.pos.z - this.localPlayer.pos.z);
+        if (dShot <= 22) {
+          soundEngine.playShot(msg.gunId || u.gunId || 'spectre', { volumeMult: Math.max(0.08, (1 - dShot / 22) * 0.30) });
+        }
+      }
     });
 
     this.network.on('damage_event', (msg) => {
@@ -1161,6 +1176,13 @@ export class GameEngine {
     return true;
   }
 
+  _cancelPingWheel() {
+    this._pingHolding = false;
+    this._pingWheelOpen = false;
+    clearTimeout(this._pingHoldTimer);
+    document.getElementById('ping-wheel')?.classList.add('hidden');
+  }
+
   _updatePingWheelUI() {
     const wheel = document.getElementById('ping-wheel');
     if (!wheel) return;
@@ -1228,8 +1250,9 @@ export class GameEngine {
     if (!unit.alive || unit.agent?.noGun || unit.reloadingUntil > this.time || unit.ammo >= unit.maxAmmo) return;
     const gun = WEAPONS[unit.gunId || 'spectre'];
     const reloadMult = unit.agent.id === 'waylay' ? 0.8 : 1.0;
-    unit.reloadingUntil = this.time + gun.reload * reloadMult;
-    if (unit.isLocalPlayer) soundEngine.playReload(unit.gunId || 'spectre');
+    const reloadDur = gun.reload * reloadMult;
+    unit.reloadingUntil = this.time + reloadDur;
+    if (unit.isLocalPlayer) soundEngine.playReload(unit.gunId || 'spectre', { reloadDur });
   }
 
   _damageBulletBlocker(blocker, dmg = 30) {
@@ -1345,7 +1368,13 @@ export class GameEngine {
         color: 0xf97316,
         mesh: rocketMesh,
       });
-      soundEngine.playAbility('explosion', { agentId: 'raze', slotKey: 'X', isLocal: !!unit.isLocalPlayer, skipVoice: true });
+      soundEngine.playAbility('explosion', {
+        agentId: 'raze',
+        slotKey: 'X',
+        isLocal: !!unit.isLocalPlayer,
+        dist: (!unit.isLocalPlayer && this.localPlayer) ? Math.hypot(unit.pos.x - this.localPlayer.pos.x, unit.pos.z - this.localPlayer.pos.z) : 0,
+        skipVoice: true,
+      });
       if (unit.isLocalPlayer) this._equipFirstPersonGun(unit.gunId || 'spectre');
       return;
     }
@@ -1361,7 +1390,7 @@ export class GameEngine {
       if ((unit.neonUltAmmo ?? 40) <= 0) {
         unit.neonUltReloadUntil = this.time + 1.2;
         unit.neonUltAmmo = unit.neonUltMaxAmmo || 40;
-        if (unit.isLocalPlayer) soundEngine.playReload('spectre');
+        if (unit.isLocalPlayer) soundEngine.playReload('spectre', { reloadDur: 1.2 });
         return;
       }
       const rate = 4 / 0.6;
@@ -1371,7 +1400,7 @@ export class GameEngine {
       if (unit.neonUltAmmo <= 0) {
         unit.neonUltReloadUntil = this.time + 1.2;
         unit.neonUltAmmo = unit.neonUltMaxAmmo || 40;
-        if (unit.isLocalPlayer) soundEngine.playReload('spectre');
+        if (unit.isLocalPlayer) soundEngine.playReload('spectre', { reloadDur: 1.2 });
       }
       unit.shotCount = (unit.shotCount || 0) + 1;
       unit.recallTimer = 0;
@@ -1385,6 +1414,9 @@ export class GameEngine {
         if (this.fpWeapon?.userData) {
           this.fpWeapon.userData.recoilKick = 0.22;
         }
+      } else if (this.localPlayer) {
+        const dShot = Math.hypot(unit.pos.x - this.localPlayer.pos.x, unit.pos.z - this.localPlayer.pos.z);
+        if (dShot <= 22) soundEngine.playShot('neon_ult', { volumeMult: Math.max(0.08, (1 - dShot / 22) * 0.28) });
       }
       if (hit && hit.target) {
         const tgt = hit.target;
@@ -1467,6 +1499,9 @@ export class GameEngine {
         }
         this._crosshairEl?.style.setProperty('--spread', '5px');
         this._crosshairSpreadTimer = 0.11;
+      } else if (this.localPlayer) {
+        const dShot = Math.hypot(unit.pos.x - this.localPlayer.pos.x, unit.pos.z - this.localPlayer.pos.z);
+        if (dShot <= 22) soundEngine.playShot('chamber_q', { volumeMult: Math.max(0.08, (1 - dShot / 22) * 0.28) });
       }
 
       if (hit && hit.target) {
@@ -1545,6 +1580,9 @@ export class GameEngine {
         }
         this._crosshairEl?.style.setProperty('--spread', '8px');
         this._crosshairSpreadTimer = 0.14;
+      } else if (this.localPlayer) {
+        const dShot = Math.hypot(unit.pos.x - this.localPlayer.pos.x, unit.pos.z - this.localPlayer.pos.z);
+        if (dShot <= 28) soundEngine.playShot('chamber_ult', { volumeMult: Math.max(0.10, (1 - dShot / 28) * 0.35) });
       }
 
       if (hit && hit.target) {
@@ -1773,6 +1811,7 @@ export class GameEngine {
         if (i === 0 && unit.isLocalPlayer && this.network?.roomId) {
           this.network.send({
             type: 'shoot_event',
+            gunId: unit.gunId,
             sx: muzzleOrigin.x, sy: muzzleOrigin.y, sz: muzzleOrigin.z,
             ex: endPt.x, ey: endPt.y, ez: endPt.z,
           });
@@ -2296,7 +2335,10 @@ export class GameEngine {
       champ.maxAmmo = gun.mag;
       champ.ammo = gun.mag;
       recalcStats(champ);
-      if (champ.isLocalPlayer) this._equipFirstPersonGun(gunId);
+      if (champ.isLocalPlayer) {
+        this._equipFirstPersonGun(gunId);
+        soundEngine.playWeaponEquip(gunId);
+      }
       return true;
     }
     if (champ.gold < gun.cost) return false;
@@ -2427,30 +2469,34 @@ export class GameEngine {
     const cdKey = `item_${itemId}`;
     if ((champ.cooldowns[cdKey] || 0) > now) return;
 
+    const itCtx = {
+      isLocal: !!champ.isLocalPlayer,
+      dist: (!champ.isLocalPlayer && this.localPlayer) ? Math.hypot(champ.pos.x - this.localPlayer.pos.x, champ.pos.z - this.localPlayer.pos.z) : 0,
+    };
     if (it.active === 'heal_pot') {
       champ.items.splice(slotIdx, 1);
       champ.hp = Math.min(champ.maxHp, champ.hp + 150);
-      soundEngine.playAbility('heal');
+      soundEngine.playAbility('heal', itCtx);
     } else if (it.active === 'refillable_pot') {
       champ.cooldowns[cdKey] = now + (it.cd || 12);
       champ.hp = Math.min(champ.maxHp, champ.hp + 125);
-      soundEngine.playAbility('heal');
+      soundEngine.playAbility('heal', itCtx);
     } else if (it.active === 'control_ward') {
       champ.items.splice(slotIdx, 1);
       const dirX = -Math.sin(champ.yaw);
       const dirZ = -Math.cos(champ.yaw);
       this.entities.placeWard(champ, champ.pos.x + dirX * 4, champ.pos.z + dirZ * 4);
-      soundEngine.playAbility('generic');
+      soundEngine.playAbility('generic', itCtx);
     } else if (it.active === 'zhonya') {
       champ.cooldowns[cdKey] = now + (it.cd || 90);
       champ.stasisUntil = now + 2.5;
-      soundEngine.playAbility('flash');
+      soundEngine.playAbility('flash', itCtx);
     } else if (it.active === 'redemption') {
       champ.cooldowns[cdKey] = now + (it.cd || 75);
       for (const a of this.getAllies(champ.team)) {
         if (Math.hypot(a.pos.x - champ.pos.x, a.pos.z - champ.pos.z) <= 14) a.hp = Math.min(a.maxHp, a.hp + 320);
       }
-      soundEngine.playAbility('heal');
+      soundEngine.playAbility('heal', itCtx);
     } else if (it.active === 'locket') {
       champ.cooldowns[cdKey] = now + (it.cd || 60);
       for (const a of this.getAllies(champ.team)) {
@@ -2459,7 +2505,7 @@ export class GameEngine {
           a.shieldUntil = now + 3.0;
         }
       }
-      soundEngine.playAbility('heal');
+      soundEngine.playAbility('heal', itCtx);
     }
   }
 
@@ -2476,7 +2522,10 @@ export class GameEngine {
     const dirX = -Math.sin(champ.yaw);
     const dirZ = -Math.cos(champ.yaw);
     this.entities.placeWard(champ, champ.pos.x + dirX * 4, champ.pos.z + dirZ * 4);
-    soundEngine.playAbility('generic');
+    soundEngine.playAbility('generic', {
+      isLocal: !!champ.isLocalPlayer,
+      dist: (!champ.isLocalPlayer && this.localPlayer) ? Math.hypot(champ.pos.x - this.localPlayer.pos.x, champ.pos.z - this.localPlayer.pos.z) : 0,
+    });
   }
 
   practiceAction(action) {
@@ -2735,7 +2784,7 @@ export class GameEngine {
           c.mp = c.maxMp;
           c.burnUntil = 0;
           c.redBurnUntil = 0;
-          soundEngine.playAbility('blink');
+          if (c.isLocalPlayer) soundEngine.playAbility('blink');
         }
       }
 
@@ -3047,7 +3096,7 @@ export class GameEngine {
         p.steveShieldBlocking = false;
         this.attachSteveShield(p, false);
         p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * (p.steveShieldEndHealPct || 0.10)));
-        soundEngine.playAbility('heal');
+        soundEngine.playAbility('heal', { agentId: 'steve', slotKey: 'Q', isLocal: true, skipVoice: true });
       }
       if (p.steveAppleActive) {
         if (this.mouseDownRight) {
@@ -3058,7 +3107,7 @@ export class GameEngine {
             p.shieldUntil = now + 5.0;
             p.steveAppleRegenUntil = now + (sp.regenDur || 5.0);
             p.steveAppleRegenPct = sp.regenPctPerSec || 0.02;
-            soundEngine.playAbility('heal');
+            soundEngine.playAbility('heal', { agentId: 'steve', slotKey: 'E', isLocal: true, skipVoice: true });
             this.unequipSteveSpecial(p);
           }
         } else {
