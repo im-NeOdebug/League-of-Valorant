@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { AGENTS, AGENT_MAP, ROLE_INFO, ROLE_ORDER, getAgentPortraitDataURL } from '../config/agents.js';
+import { AGENTS, AGENT_MAP, ROLE_INFO, ROLE_ORDER, getAgentPortraitDataURL, renderAbilityIconHTML, preloadAbilityIcons } from '../config/agents.js';
 import { SPELL_LIST } from '../config/items.js';
 import { createChampionMesh, animateChampionMesh } from '../engine/models.js';
 import { soundEngine } from '../engine/audio.js';
@@ -30,6 +30,7 @@ export class LobbyUI {
 
     this._bindEvents();
     this._initPreview3D();
+    preloadAbilityIcons();
     this.renderRoster();
     this.renderAgentDetails();
     this.renderSpellsPicker();
@@ -323,7 +324,7 @@ export class LobbyUI {
     const list = document.getElementById('detail-skills-list');
     list.innerHTML = `
       <div class="skill-card">
-        <div class="skill-card-icon">${ag.passive.icon}<small>P</small></div>
+        <div class="skill-card-icon">${renderAbilityIconHTML(ag.passive.icon, ag.passive.name, 'skill-icon-img')}<small>P</small></div>
         <div>
           <div class="skill-card-head"><span>${ag.passive.name}</span><span class="skill-card-meta">NỘI TẠI</span></div>
           <div class="skill-card-desc">${ag.passive.desc}</div>
@@ -335,7 +336,7 @@ export class LobbyUI {
       const card = document.createElement('div');
       card.className = 'skill-card';
       card.innerHTML = `
-        <div class="skill-card-icon">${ab.icon}<small>${key}</small></div>
+        <div class="skill-card-icon">${renderAbilityIconHTML(ab.icon, ab.name, 'skill-icon-img')}<small>${key}</small></div>
         <div>
           <div class="skill-card-head"><span>${ab.name}</span><span class="skill-card-meta">Hồi: ${ab.cd[0]}s · Mana: ${ab.mana[0]}</span></div>
           <div class="skill-card-desc">${ab.desc}</div>

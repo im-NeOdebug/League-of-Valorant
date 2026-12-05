@@ -14,7 +14,7 @@ import { ShopUI } from './ui/shop_ui.js';
 import { soundEngine } from './engine/audio.js';
 import { preloadRiftGLB } from './engine/map.js';
 import { preloadCommonModels, preloadAgentGLB } from './engine/models.js';
-import { AGENT_MAP, getAgentPortraitDataURL } from './config/agents.js';
+import { AGENT_MAP, getAgentPortraitDataURL, preloadAbilityIcons } from './config/agents.js';
 import { SUMMONER_SPELLS } from './config/items.js';
 
 // Remove any stale saved player name (including old default Duong404 / Dương404) so name starts empty
@@ -75,6 +75,7 @@ let lastLaunchParams = null;
 const hudUI = new HudUI(settings);
 const shopUI = new ShopUI();
 shopUI.prewarm();
+preloadAbilityIcons();
 
 function showToast(msg) {
   const el = document.getElementById('toast-banner');

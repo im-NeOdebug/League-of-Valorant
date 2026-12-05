@@ -221,6 +221,7 @@
     <div id="fx-tp-darkness" class="screen-fx"></div>
     <div id="fx-chamber-tp" class="screen-fx"></div>
     <div id="fx-yoru-tp" class="screen-fx"></div>
+    <div id="fx-phoenix-tp" class="screen-fx"></div>
     <div id="fx-dash-wind" class="screen-fx"></div>
     <div id="fx-chamber-scope" class="screen-fx hidden">
       <div class="scope-ring">
@@ -238,25 +239,58 @@
     <!-- Floating 3D->2D Overhead Bars & Damage Popups -->
     <div id="world-ui-layer"></div>
 
-    <!-- Pointer Lock Prompt -->
-    <div id="pointer-lock-banner" class="pointer-lock-banner">
-      <div>NHẤP CHUỘT VÀO MÀN HÌNH ĐỂ KHÓA TÂM BẮN · NHẤN <b>[ESC]</b> ĐỂ MỞ MENU</div>
-    </div>
-    <div id="map-loading-pill" class="map-loading-pill hidden">Đang tải bản đồ Summoner's Rift 3D...</div>
-
     <!-- Top-Left Compact Objective Timers (Clean HUD) -->
     <div class="hud-top-left">
       <div id="hud-obj-timers" class="hud-obj-timers"></div>
     </div>
 
-    <!-- Top-Center Scoreboard & Announcements -->
+    <!-- Top-Center Valorant Ally/Enemy Bar, Kill-Count Frame & Announcements -->
     <div class="hud-top-center">
-      <div class="match-score-pill">
-        <span class="score-blue" id="hud-blue-kills">0</span>
-        <span class="score-vs">vs</span>
-        <span class="score-red" id="hud-red-kills">0</span>
-        <div class="match-clock" id="hud-match-time">00:00</div>
+      <div id="val-topbar" class="val-topbar">
+        <div class="val-wing val-wing-ally">
+          <div class="val-wing-emblem" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="12" cy="12" r="7" />
+              <line x1="12" y1="2" x2="12" y2="6" />
+              <line x1="12" y1="18" x2="12" y2="22" />
+              <line x1="2" y1="12" x2="6" y2="12" />
+              <line x1="18" y1="12" x2="22" y2="12" />
+              <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" />
+            </svg>
+          </div>
+          <div id="hud-ally-portraits" class="val-portraits val-portraits-ally"></div>
+        </div>
+
+        <div class="val-center-core">
+          <div class="val-header-accent val-accent-left" aria-hidden="true"></div>
+          <div id="val-score-frame" class="val-score-frame">
+            <span class="val-kill-num val-kill-blue" id="hud-blue-kills">0</span>
+            <span class="val-kill-sep" aria-hidden="true"></span>
+            <span class="val-kill-num val-kill-red" id="hud-red-kills">0</span>
+          </div>
+          <div class="val-header-accent val-accent-right" aria-hidden="true"></div>
+          <div class="val-timer-badge">
+            <span class="match-clock" id="hud-match-time">00:00</span>
+          </div>
+        </div>
+
+        <div class="val-wing val-wing-enemy">
+          <div id="hud-enemy-portraits" class="val-portraits val-portraits-enemy"></div>
+          <div class="val-wing-emblem" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="12" cy="12" r="7" />
+              <circle cx="12" cy="12" r="3" />
+              <line x1="12" y1="2" x2="12" y2="22" opacity="0.65" />
+              <line x1="2" y1="12" x2="22" y2="12" opacity="0.65" />
+            </svg>
+          </div>
+        </div>
       </div>
+      <!-- Pointer Lock & Map Loading Pills stacked cleanly below #val-topbar and above #hud-announcement -->
+      <div id="pointer-lock-banner" class="pointer-lock-banner">
+        <div>NHẤP CHUỘT VÀO MÀN HÌNH ĐỂ KHÓA TÂM BẮN · NHẤN <b>[ESC]</b> ĐỂ MỞ MENU</div>
+      </div>
+      <div id="map-loading-pill" class="map-loading-pill hidden">Đang tải bản đồ Summoner's Rift 3D...</div>
       <div id="hud-announcement" class="hud-announcement hidden">
         <div class="ann-row">
           <img id="ann-killer-img" class="ann-avatar hidden" alt="" />
@@ -268,6 +302,7 @@
         </div>
       </div>
       <div id="hud-iso-duel" class="hud-iso-duel hidden"></div>
+      <div id="turret-aggro-warn" class="turret-aggro-warn hidden">⚠ TRỤ ĐANG NHẮM BẠN!</div>
     </div>
 
     <!-- Top-Right Room/FPS/Ping & Kill Feed -->
@@ -306,8 +341,6 @@
         <span id="hit-target-hp-text" class="hit-target-hp-text"></span>
       </div>
     </div>
-
-    <div id="turret-aggro-warn" class="turret-aggro-warn hidden">⚠ TRỤ ĐANG NHẮM BẠN!</div>
 
     <div id="brush-status-pill" class="brush-status-pill hidden">
       <span id="brush-status-text">TÀNG HÌNH TRONG BỤI CỎ</span>
@@ -377,30 +410,170 @@
 
     <!-- Bottom-Center Authentic LoL HUD -->
     <div class="hud-bottom-center">
-      <!-- Combat Stats -->
+      <!-- Combat Stats (2x4 LoL Grid) -->
       <div class="hud-stats-panel">
-        <div class="stats-title">CHỈ SỐ CHIẾN ĐẤU</div>
         <div class="stats-grid">
-          <div><span class="st-lbl">AD</span><span id="st-ad">60</span></div>
-          <div><span class="st-lbl">AP</span><span id="st-ap">0</span></div>
-          <div><span class="st-lbl">Tốc đánh</span><span id="st-as">0.70</span></div>
-          <div><span class="st-lbl">Chí mạng</span><span id="st-crit">0%</span></div>
-          <div><span class="st-lbl">Giáp</span><span id="st-arm">34</span></div>
-          <div><span class="st-lbl">Kháng phép</span><span id="st-mr">32</span></div>
-          <div><span class="st-lbl">Tốc chạy</span><span id="st-ms">340</span></div>
-          <div><span class="st-lbl">Điểm hồi</span><span id="st-ah">0</span></div>
+          <div class="stat-cell" title="Sức mạnh Công kích (AD)">
+            <span class="st-ico st-ad" aria-hidden="true">
+              <svg viewBox="0 0 16 16" width="12" height="12"><path d="M13.5 2.5L9.5 3.5L4 9L2.5 8.5L3.5 10L2 11.5L4.5 14L6 12.5L7.5 13.5L7 12L12.5 6.5L13.5 2.5Z" fill="#ea8c3b"/></svg>
+            </span>
+            <span class="st-val" id="st-ad">60</span>
+          </div>
+          <div class="stat-cell" title="Sức mạnh Phép thuật (AP)">
+            <span class="st-ico st-ap" aria-hidden="true">
+              <svg viewBox="0 0 16 16" width="12" height="12"><path d="M12.5 2L9.8 4.7L11.3 6.2L14 3.5L12.5 2ZM8.8 5.7L2.2 12.3L3.7 13.8L10.3 7.2L8.8 5.7Z" fill="#6366f1"/><circle cx="12" cy="4" r="1.5" fill="#93c5fd"/></svg>
+            </span>
+            <span class="st-val" id="st-ap">0</span>
+          </div>
+          <div class="stat-cell" title="Giáp (Armor)">
+            <span class="st-ico st-arm" aria-hidden="true">
+              <svg viewBox="0 0 16 16" width="12" height="12"><path d="M8 1.5L2.5 3.8V7.6C2.5 11.1 4.9 13.9 8 14.8C11.1 13.9 13.5 11.1 13.5 7.6V3.8L8 1.5Z" fill="#d99b43" stroke="#f5deb3" stroke-width="0.9"/></svg>
+            </span>
+            <span class="st-val" id="st-arm">34</span>
+          </div>
+          <div class="stat-cell" title="Kháng phép (MR)">
+            <span class="st-ico st-mr" aria-hidden="true">
+              <svg viewBox="0 0 16 16" width="12" height="12"><circle cx="8" cy="8" r="5.5" fill="#0e7490" stroke="#67e8f9" stroke-width="1.4"/><circle cx="8" cy="8" r="2.2" fill="#a5f3fc"/></svg>
+            </span>
+            <span class="st-val" id="st-mr">32</span>
+          </div>
+          <div class="stat-cell" title="Tốc độ Đánh (AS)">
+            <span class="st-ico st-as" aria-hidden="true">
+              <svg viewBox="0 0 16 16" width="12" height="12"><path d="M2 12.5L6.5 8L4.5 6L13 3L10 11.5L8 9.5L3.5 14L2 12.5Z" fill="#facc15"/><path d="M3 4.5C5.5 2.5 9.5 2.5 12 4.5" fill="none" stroke="#e2e8f0" stroke-width="1.3"/></svg>
+            </span>
+            <span class="st-val" id="st-as">0.70</span>
+          </div>
+          <div class="stat-cell" title="Điểm hồi Kỹ năng (Ability Haste)">
+            <span class="st-ico st-ah" aria-hidden="true">
+              <svg viewBox="0 0 16 16" width="12" height="12"><path d="M4 2H12V4.5L9.2 7.8L12 11.2V14H4V11.2L6.8 7.8L4 4.5V2Z" fill="#eab308" stroke="#fef08a" stroke-width="0.8"/></svg>
+            </span>
+            <span class="st-val" id="st-ah">0</span>
+          </div>
+          <div class="stat-cell" title="Tỉ lệ Chí mạng (Crit)">
+            <span class="st-ico st-crit" aria-hidden="true">
+              <svg viewBox="0 0 16 16" width="12" height="12"><path d="M3 13L5.5 7.5L2.5 6L8.5 2L7.5 6.5L13 5L9 10L12.5 13L7.5 11.2L3 13Z" fill="#ef4444"/></svg>
+            </span>
+            <span class="st-val" id="st-crit">0%</span>
+          </div>
+          <div class="stat-cell" title="Tốc độ Di chuyển (MS)">
+            <span class="st-ico st-ms" aria-hidden="true">
+              <svg viewBox="0 0 16 16" width="12" height="12"><path d="M3 11.5C3 9.5 4.8 8 7 8H9.5L11 4.5L13.5 5.5L12 10.5C12 12 10.8 13 9 13H4C3.4 13 3 12.4 3 11.5Z" fill="#e2e8f0"/><path d="M2 6L6 5.5M2.5 8L5.5 7.5" stroke="#94a3b8" stroke-width="1.2"/></svg>
+            </span>
+            <span class="st-val" id="st-ms">340</span>
+          </div>
         </div>
       </div>
 
-      <!-- Portrait + Skills + Bars -->
+      <!-- Portrait + XP Arc + Skills + Summoners + HP/MP Bars -->
       <div class="hud-center-core">
         <div class="portrait-wrap">
-          <img id="hud-portrait" alt="Champion" />
-          <div class="level-badge" id="hud-level">1</div>
+          <div class="portrait-ring-box">
+            <img id="hud-portrait" alt="Champion" />
+            <svg class="xp-ring-svg" viewBox="0 0 80 80" aria-hidden="true">
+              <circle class="xp-ring-bg" cx="40" cy="40" r="36" />
+              <circle id="hud-xp-arc" class="xp-ring-fill" cx="40" cy="40" r="36" />
+            </svg>
+            <div class="level-badge" id="hud-level">1</div>
+          </div>
           <div class="champ-name-tag" id="hud-champ-name">JETT</div>
         </div>
 
         <div class="center-controls-stack">
+          <!-- R2: Valorant Kill Skull Banner anchored directly above ability slots -->
+          <div id="hud-kill-skull" class="hud-kill-skull hidden" aria-hidden="true">
+            <svg class="kill-skull-svg" viewBox="0 0 160 160" width="108" height="108">
+              <defs>
+                <filter id="valCyanGlow" x="-40%" y="-40%" width="180%" height="180%">
+                  <feGaussianBlur stdDeviation="2.4" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+                <filter id="valWhiteGlow" x="-25%" y="-25%" width="150%" height="150%">
+                  <feGaussianBlur stdDeviation="1.4" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+              </defs>
+
+              <!-- 4 Diagonal hairline rays & corner micro-dots -->
+              <g stroke="#e2e8f0" stroke-width="1.15" stroke-linecap="round" opacity="0.88">
+                <line x1="54" y1="54" x2="31" y2="33" />
+                <line x1="31" y1="33" x2="23" y2="33" />
+                <line x1="106" y1="54" x2="129" y2="33" />
+                <line x1="129" y1="33" x2="137" y2="33" />
+                <line x1="54" y1="106" x2="31" y2="127" />
+                <line x1="31" y1="127" x2="23" y2="127" />
+                <line x1="106" y1="106" x2="129" y2="127" />
+                <line x1="129" y1="127" x2="137" y2="127" />
+              </g>
+              <g fill="#f8fafc" opacity="0.95">
+                <circle cx="22" cy="18" r="1.4" />
+                <circle cx="138" cy="18" r="1.4" />
+                <circle cx="22" cy="142" r="1.4" />
+                <circle cx="138" cy="142" r="1.4" />
+              </g>
+
+              <!-- Outer segmented arcs & double circular reticle -->
+              <g fill="none" stroke-linecap="round">
+                <path d="M 46 28 A 60 60 0 0 1 114 28" stroke="#f8fafc" stroke-width="1.4" opacity="0.82" />
+                <path d="M 46 132 A 60 60 0 0 0 114 132" stroke="#f8fafc" stroke-width="1.4" opacity="0.82" />
+                <circle cx="80" cy="80" r="46" stroke="#cbd5e1" stroke-width="1.15" opacity="0.78" />
+                <circle cx="80" cy="80" r="39" stroke="#f8fafc" stroke-width="2.6" filter="url(#valWhiteGlow)" />
+              </g>
+
+              <!-- Top crosshair cap + glowing cyan pill arc -->
+              <g stroke="#f8fafc" stroke-width="1.6" stroke-linecap="round">
+                <line x1="80" y1="9" x2="80" y2="21" />
+                <path d="M 67 16 Q 80 13 93 16" fill="none" />
+              </g>
+              <path d="M 68 27 Q 80 22 92 27" fill="none" stroke="#2dd4bf" stroke-width="5" stroke-linecap="round" filter="url(#valCyanGlow)" />
+              <path d="M 76 34 L 80 37 L 84 34 M 76 38 L 80 41 L 84 38" fill="none" stroke="#e2e8f0" stroke-width="1.3" stroke-linecap="round" />
+
+              <!-- Left & Right triple chevron feather ticks -->
+              <g fill="none" stroke="#f1f5f9" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M 18 75 L 22 80 L 18 85 M 23 75 L 27 80 L 23 85 M 28 75 L 32 80 L 28 85" />
+                <path d="M 142 75 L 138 80 L 142 85 M 137 75 L 133 80 L 137 85 M 132 75 L 128 80 L 132 85" />
+                <circle cx="13" cy="80" r="1.2" fill="#f8fafc" stroke="none" />
+                <circle cx="147" cy="80" r="1.2" fill="#f8fafc" stroke="none" />
+              </g>
+
+              <!-- Bottom crossed geometric prongs -->
+              <g fill="none" stroke="#f1f5f9" stroke-width="1.6" stroke-linecap="round">
+                <path d="M 74 123 C 74 134, 86 138, 86 149" />
+                <path d="M 86 123 C 86 134, 74 138, 74 149" />
+                <line x1="80" y1="126" x2="80" y2="152" stroke-width="1.1" opacity="0.7" />
+              </g>
+
+              <!-- Stylized Valorant Skull -->
+              <g>
+                <!-- Left bright half -->
+                <path d="M 80 49 L 68 51 C 62 54, 60 61, 61 68 L 58 72 L 58 84 L 63 89 L 69 91 L 71 98 L 80 107 Z" fill="#f1f5f9" />
+                <!-- Right shaded half -->
+                <path d="M 80 49 L 92 51 C 98 54, 100 61, 99 68 L 102 72 L 102 84 L 97 89 L 91 91 L 89 98 L 80 107 Z" fill="#cbd5e1" />
+                <!-- Subtle rim outline -->
+                <path d="M 80 49 L 68 51 C 62 54, 60 61, 61 68 L 58 72 L 58 84 L 63 89 L 69 91 L 71 98 L 80 107 L 89 98 L 91 91 L 97 89 L 102 84 L 102 72 L 99 68 C 100 61, 98 54, 92 51 Z" fill="none" stroke="#1e293b" stroke-width="1.2" stroke-linejoin="round" />
+
+                <!-- Cyan eye glow + angular dark sockets -->
+                <path d="M 62 76 L 74 80 L 72 86 L 63 83 Z" fill="#0f172a" stroke="#2dd4bf" stroke-width="1.35" stroke-linejoin="round" filter="url(#valCyanGlow)" />
+                <path d="M 98 76 L 86 80 L 88 86 L 97 83 Z" fill="#0f172a" stroke="#2dd4bf" stroke-width="1.35" stroke-linejoin="round" filter="url(#valCyanGlow)" />
+                <!-- Nasal cavity -->
+                <path d="M 80 85 L 77 92 L 83 92 Z" fill="#1e293b" />
+
+                <!-- Red forehead diamond-lattice / X-mark -->
+                <g stroke="#ef4444" stroke-width="1.8" stroke-linecap="round">
+                  <line x1="72" y1="56" x2="86" y2="70" />
+                  <line x1="74" y1="53" x2="88" y2="67" />
+                  <line x1="88" y1="56" x2="74" y2="70" />
+                  <line x1="86" y1="53" x2="72" y2="67" />
+                </g>
+              </g>
+            </svg>
+          </div>
+
           <div id="skill-points-banner" class="skill-points-banner hidden">
             CÒN <span id="sp-count">1</span> ĐIỂM KỸ NĂNG · NHẤN [+] HOẶC CTRL+PHÍM
           </div>
@@ -414,10 +587,6 @@
               <div class="spell-slot" id="hud-spell-f"><span class="sp-icon">✨</span><span class="sp-key" id="key-spell-f">F</span><div class="cd-mask"></div></div>
               <div class="spell-slot" id="hud-spell-g"><span class="sp-icon">🔥</span><span class="sp-key" id="key-spell-g">G</span><div class="cd-mask"></div></div>
             </div>
-            <div class="utility-col">
-              <div class="util-slot" id="hud-ward-slot" title="Phụ kiện Mắt Kiểm Soát [T]"><img id="hud-trinket-img" class="item-icon-img hud-trinket" src="./assets/items/stealth_ward.png" alt="Phụ kiện" /><small id="key-ward">T</small><div class="cd-mask"></div></div>
-              <div class="util-slot" id="hud-recall-slot" title="Biến về [B]"><span>🌀</span><small id="key-recall">B</small></div>
-            </div>
           </div>
 
           <div class="resource-bars">
@@ -425,22 +594,30 @@
               <div id="hud-hp-fill" class="hp-fill"></div>
               <div id="hud-shield-fill" class="shield-fill"></div>
               <span id="hud-hp-text" class="bar-text">600 / 600</span>
+              <span id="hud-hp-regen" class="bar-regen">+2.0</span>
             </div>
             <div class="bar-track mp-track">
               <div id="hud-mp-fill" class="mp-fill"></div>
               <span id="hud-mp-text" class="bar-text">300 / 300</span>
+              <span id="hud-mp-regen" class="bar-regen">+2.2</span>
             </div>
-            <div class="xp-track"><div id="hud-xp-fill" class="xp-fill"></div></div>
+            <div class="xp-track sr-only-xp" aria-hidden="true"><div id="hud-xp-fill" class="xp-fill"></div></div>
           </div>
         </div>
       </div>
 
-      <!-- 6 Item Slots + Gold + Shop Button -->
+      <!-- 6 Item Slots + Trinket/Recall Utility Stack + Gold & Shop Button -->
       <div class="hud-items-panel">
-        <div id="hud-items-grid" class="hud-items-grid"></div>
+        <div class="hud-items-top">
+          <div id="hud-items-grid" class="hud-items-grid"></div>
+          <div class="utility-col">
+            <div class="util-slot" id="hud-ward-slot" title="Phụ kiện Mắt Kiểm Soát [T]"><img id="hud-trinket-img" class="item-icon-img hud-trinket" src="./assets/items/stealth_ward.png" alt="Phụ kiện" /><small id="key-ward">T</small><div class="cd-mask"></div></div>
+            <div class="util-slot" id="hud-recall-slot" title="Biến về [B]"><span>🌀</span><small id="key-recall">B</small></div>
+          </div>
+        </div>
         <div class="hud-gold-row">
-          <button id="btn-hud-shop" class="btn-shop-mini">🛒 CỬA HÀNG [<span id="key-shop">P</span>]</button>
-          <span class="gold-amount">🪙 <b id="hud-gold">500</b></span>
+          <span class="gold-amount"><span class="gold-coin" aria-hidden="true">🪙</span> <b id="hud-gold">500</b></span>
+          <button id="btn-hud-shop" class="btn-shop-mini">CỬA HÀNG [<span id="key-shop">P</span>]</button>
         </div>
       </div>
 
@@ -454,9 +631,9 @@
       </div>
     </div>
 
-    <!-- Bottom-Right Team Portraits + Minimap -->
+    <!-- Bottom-Right Minimap (#hud-team-bars kept as hidden compatibility anchor; portraits rendered in top bar) -->
     <div class="hud-bottom-right">
-      <div id="hud-team-bars" class="hud-team-bars"></div>
+      <div id="hud-team-bars" class="hud-team-bars hidden"></div>
       <div class="minimap-frame">
         <canvas id="minimap-canvas" width="210" height="210"></canvas>
       </div>

@@ -7,13 +7,22 @@ import {
   JUNGLE_CAMP_DEFS,
   LANE_WAYPOINTS,
   resolveCircleCollisions,
+  resolveSweptWallCollisions,
+  getGroundHeight,
   isPointInsideWall,
   setSolidStructures,
 } from './map.js';
 import { isWorldPointSolid } from './map_nav.js';
 import { applyDamage } from './stats.js';
 import { soundEngine } from './audio.js';
-import { getContactShadowTexture, createChampionMesh, animateChampionMesh } from './models.js';
+import {
+  getContactShadowTexture,
+  createChampionMesh,
+  animateChampionMesh,
+  loadControlWardMesh,
+  getCachedControlWardGLTF,
+  buildControlWardInstance,
+} from './models.js';
 
 const monsterGltfLoader = new GLTFLoader();
 const monsterGlbCache = new Map();
@@ -466,10 +475,17 @@ export class EntityManager {
     }
 
     for (const def of INHIB_DEFS) {
-      const col = def.team === 'blue' ? 0x22d3ee : 0xf43f5e;
+      const isBlueInh = def.team === 'blue';
+      const col = isBlueInh ? 0x22d3ee : 0xf43f5e;
       const grp = new THREE.Group();
+      const socketSeal = new THREE.Mesh(
+        new THREE.CylinderGeometry(3.45, 3.95, 0.36, 12),
+        new THREE.MeshStandardMaterial({ color: isBlueInh ? 0x1a2634 : 0x2b1822, roughness: 0.84, metalness: 0.18 })
+      );
+      socketSeal.position.y = 0.04;
+      socketSeal.receiveShadow = true;
       const base = new THREE.Mesh(
-        new THREE.CylinderGeometry(2.8, 3.2, 1.4, 8),
+        new THREE.CylinderGeometry(2.9, 3.45, 1.4, 8),
         new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.55, metalness: 0.35 })
       );
       base.position.y = 0.7;
@@ -484,7 +500,7 @@ export class EntityManager {
       );
       halo.rotation.x = Math.PI / 2;
       halo.position.y = 2.2;
-      grp.add(base, orb, halo);
+      grp.add(socketSeal, base, orb, halo);
       grp.position.set(def.x, 0, def.z);
       this.game.scene.add(grp);
 
@@ -531,7 +547,13 @@ export class EntityManager {
 
       const nexGlow = new THREE.PointLight(def.team === 'blue' ? 0x38bdf8 : 0xf43f5e, 4.5, 28);
       nexGlow.position.set(0, 6.0, 0);
-      grp.add(nexGlow);
+      const nexusSeal = new THREE.Mesh(
+        new THREE.CylinderGeometry(4.95, 5.45, 0.38, 16),
+        new THREE.MeshStandardMaterial({ color: def.team === 'blue' ? 0x1a2634 : 0x2b1822, roughness: 0.84, metalness: 0.18 })
+      );
+      nexusSeal.position.y = 0.04;
+      nexusSeal.receiveShadow = true;
+      grp.add(nexusSeal, nexGlow);
 
       grp.position.set(def.x, 0, def.z);
       this.game.scene.add(grp);
@@ -1499,15 +1521,156 @@ export class EntityManager {
     });
   }
 
-  placeWard(owner, x, z) {
-    const col = owner.team === 'blue' ? 0x0ac8b9 : 0xe84057;
-    const mesh = new THREE.Mesh(
+  placeWard(owner, x, z, opts = {}) {
+    const team = owner?.team || opts.team || 'blue';
+    const isBlue = team !== 'red';
+    const col = isBlue ? 0x0ac8b9 : 0xe84057;
+    const groundY = getGroundHeight(x, z);
+
+    const root = new THREE.Group();
+    root.position.set(x, groundY, z);
+
+    const contactShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.5, 1.5),
+      new THREE.MeshBasicMaterial({
+        map: getContactShadowTexture(),
+        transparent: true,
+        opacity: 0.7,
+        depthWrite: false,
+      })
+    );
+    contactShadow.rotation.x = -Math.PI / 2;
+    contactShadow.position.y = 0.03;
+    root.add(contactShadow);
+
+    const glowRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.45, 0.72, 24),
+      new THREE.MeshBasicMaterial({
+        color: col,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.78,
+        depthWrite: false,
+      })
+    );
+    glowRing.rotation.x = -Math.PI / 2;
+    glowRing.position.y = 0.04;
+    root.add(glowRing);
+
+    const teamGem = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.1, 0),
+      new THREE.MeshBasicMaterial({
+        color: isBlue ? 0x38bdf8 : 0xfb7185,
+        transparent: true,
+        opacity: 0.9,
+      })
+    );
+    teamGem.position.y = 1.5;
+    root.add(teamGem);
+
+    const glowTex = this.game.abilities?.vfx?.tex?.softGlow;
+    let tipGlow = null;
+    if (glowTex) {
+      tipGlow = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: glowTex,
+          color: col,
+          transparent: true,
+          opacity: 0.65,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      tipGlow.position.y = 1.48;
+      tipGlow.scale.set(0.75, 0.75, 1);
+      root.add(tipGlow);
+    }
+
+    const fallbackGroup = new THREE.Group();
+    const fallbackMesh = new THREE.Mesh(
       new THREE.CylinderGeometry(0.25, 0.35, 1.1, 8),
       new THREE.MeshBasicMaterial({ color: col })
     );
-    mesh.position.set(x, 0.55, z);
-    this.game.scene.add(mesh);
-    this.wards.push({ team: owner.team, x, z, radius: 14, until: this.game.time + 90, mesh });
+    fallbackMesh.position.y = 0.55;
+    fallbackGroup.add(fallbackMesh);
+    root.add(fallbackGroup);
+
+    const modelWrap = new THREE.Group();
+    root.add(modelWrap);
+
+    this.game.scene.add(root);
+
+    const ward = {
+      team,
+      x,
+      z,
+      radius: 14,
+      until: this.game.time + (opts.duration ?? 90),
+      mesh: root,
+      mixer: null,
+      glowRing,
+      teamGem,
+      tipGlow,
+      contactShadow,
+      fallbackGroup,
+      modelWrap,
+      removed: false,
+    };
+    this.wards.push(ward);
+
+    const attachWardGLB = (gltf) => {
+      if (!gltf || ward.removed || !ward.mesh?.parent) return;
+      const inst = buildControlWardInstance(gltf, team);
+      if (!inst) return;
+      modelWrap.clear();
+      modelWrap.add(inst);
+      fallbackGroup.visible = false;
+      ward.mixer = inst.userData?.mixer || null;
+    };
+
+    const cached = getCachedControlWardGLTF();
+    if (cached) {
+      attachWardGLB(cached);
+    } else {
+      loadControlWardMesh()
+        .then(attachWardGLB)
+        .catch(() => {});
+    }
+
+    return ward;
+  }
+
+  _cleanupWard(ward) {
+    if (!ward) return;
+    ward.removed = true;
+    if (ward.mixer) {
+      try {
+        ward.mixer.stopAllAction();
+        const mixerRoot = ward.mixer.getRoot?.();
+        if (mixerRoot) ward.mixer.uncacheRoot(mixerRoot);
+      } catch {}
+      ward.mixer = null;
+    }
+    if (ward.mesh) {
+      this.game.scene.remove(ward.mesh);
+    }
+    const localMeshes = [ward.contactShadow, ward.glowRing, ward.teamGem, ward.tipGlow];
+    for (const m of localMeshes) {
+      if (!m) continue;
+      if (m.geometry) m.geometry.dispose();
+      if (m.material) m.material.dispose();
+    }
+    if (ward.fallbackGroup) {
+      ward.fallbackGroup.traverse((o) => {
+        if (o.isMesh) {
+          if (o.geometry) o.geometry.dispose();
+          if (o.material) {
+            const mats = Array.isArray(o.material) ? o.material : [o.material];
+            mats.forEach((mat) => mat?.dispose?.());
+          }
+        }
+      });
+    }
   }
 
   spawnPracticeDummy(x, z) {
@@ -1521,6 +1684,8 @@ export class EntityManager {
     const lp = this.game.localPlayer;
     mesh.position.set(x, 0, z);
     if (lp) mesh.rotation.y = Math.atan2(lp.pos.x - x, lp.pos.z - z);
+    const glowOutline = this.game.abilities?.vfx?.createTargetGlowOutline?.(2.05, 0.65, 0xff4655);
+    if (glowOutline) mesh.add(glowOutline);
     this.game.scene.add(mesh);
     this.dummies.push({
       id: `dummy_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
@@ -1533,6 +1698,11 @@ export class EntityManager {
       armor: 50,
       mr: 50,
       radius: 0.75,
+      velY: 0,
+      knockup: null,
+      revealedUntil: 0,
+      glowingUntil: 0,
+      sovaGlowUntil: 0,
       buffs: [],
       stunUntil: 0,
       rootUntil: 0,
@@ -1543,7 +1713,9 @@ export class EntityManager {
       concussUntil: 0,
       pos: mesh.position,
       mesh,
+      glowOutline: glowOutline || null,
     });
+    if (this.game) this.game._enemyTargetCacheFrame = -1;
   }
 
   clearDummies() {
@@ -1551,13 +1723,17 @@ export class EntityManager {
       if (dm?.mesh) this.game.scene.remove(dm.mesh);
     }
     this.dummies = [];
+    if (this.game) this.game._enemyTargetCacheFrame = -1;
   }
 
   resetToInitial() {
     this.clearDummies();
+    for (const w of this.wards) {
+      this._cleanupWard(w);
+    }
+    this.wards.length = 0;
     for (const list of [
       this.minions,
-      this.wards,
       this.turretFireballs,
       this.minionProjectiles,
       this.monsterProjectiles,
@@ -1939,7 +2115,8 @@ export class EntityManager {
         let bestDist = 11.5;
         for (const e of enemies) {
           if (!e.alive) continue;
-          if (e.isChampion && !this.game.isUnitVisibleToTeam(e, m.team)) continue;
+          if (e.isChampion && !this.game.isUnitVisibleToTeam(e, m.team) &&
+              (e.brushId || (e.skillStealthUntil || 0) > now || this.game._isVisionLineBlocked?.(m.pos.x, m.pos.z, e.pos.x, e.pos.z))) continue;
           if (e.isStructure && !this.isStructureVulnerable(e)) continue;
           const d = Math.hypot(e.pos.x - m.pos.x, e.pos.z - m.pos.z);
           if (d < bestDist) { bestDist = d; target = e; }
@@ -2096,6 +2273,7 @@ export class EntityManager {
           const tgtHidden =
             tgt.brushId &&
             (tgt.revealedUntil || 0) <= now &&
+            (tgt.brushRevealedUntil || 0) <= now &&
             Math.hypot(tgt.pos.x - c.pos.x, tgt.pos.z - c.pos.z) > 6;
 
           if (
@@ -2266,15 +2444,62 @@ export class EntityManager {
     }
 
     for (const dm of this.dummies) {
-      if (!dm.alive) { dm.alive = true; dm.hp = dm.maxHp; }
+      if (!dm.alive) { dm.alive = true; dm.hp = dm.maxHp; dm.knockup = null; dm.velY = 0; }
       else if (now - (dm.lastCombatTime || 0) > 4.0) dm.hp = dm.maxHp;
       if (Array.isArray(dm.buffs) && dm.buffs.length) {
         dm.buffs = dm.buffs.filter((b) => b.until > now);
+      }
+      if (dm.knockup) {
+        const ku = dm.knockup;
+        if (ku.remainingDist > 0) {
+          const step = Math.min(ku.remainingDist, ku.speed * dt);
+          const prevX = dm.pos.x;
+          const prevZ = dm.pos.z;
+          const probe = { x: prevX + ku.dirX * step, y: 0, z: prevZ + ku.dirZ * step };
+          resolveSweptWallCollisions(prevX, prevZ, probe, dm.radius || 0.75, this.game.abilities?.walls);
+          dm.pos.x = probe.x;
+          dm.pos.z = probe.z;
+          ku.remainingDist -= step;
+        }
+        if (ku.maxUntil && now >= ku.maxUntil) {
+          dm.knockup = null;
+          this.game.abilities?._onKnockupLanded?.(dm, ku);
+        }
+      }
+      const dmFloorY = getGroundHeight(dm.pos.x, dm.pos.z);
+      if (dm.pos.y > dmFloorY + 0.02 || (dm.velY || 0) > 0) {
+        dm.velY = (dm.velY || 0) - 21 * dt;
+        dm.pos.y += dm.velY * dt;
+        if (dm.pos.y <= dmFloorY) {
+          dm.pos.y = dmFloorY;
+          dm.velY = 0;
+          resolveCircleCollisions(dm.pos, dm.radius || 0.75, this.game.abilities?.walls);
+          if (dm.knockup) {
+            const ku = dm.knockup;
+            dm.knockup = null;
+            this.game.abilities?._onKnockupLanded?.(dm, ku);
+          }
+        }
+      } else {
+        dm.pos.y = dmFloorY;
+        dm.velY = 0;
+        if (dm.knockup && now >= (dm.knockup.startedAt || 0) + 0.08) {
+          const ku = dm.knockup;
+          dm.knockup = null;
+          this.game.abilities?._onKnockupLanded?.(dm, ku);
+        }
+      }
+      if (dm.glowOutline) {
+        const isGlowing = (dm.glowingUntil || 0) > now || (dm.revealedUntil || 0) > now || (dm.sovaGlowUntil || 0) > now;
+        dm.glowOutline.visible = isGlowing;
+        if (isGlowing) this.game.abilities?.vfx?.updateTargetGlowOutline?.(dm.glowOutline, now);
       }
       if (dm.mesh) {
         animateChampionMesh(dm.mesh, dt, {
           alive: true,
           visible: true,
+          inAir: dm.pos.y > dmFloorY + 0.08,
+          velY: dm.velY || 0,
           ccFlags: {
             blind: (dm.blindUntil || 0) > now,
             nearsight: (dm.nearsightUntil || 0) > now,
@@ -2289,9 +2514,13 @@ export class EntityManager {
     }
 
     for (let i = this.wards.length - 1; i >= 0; i--) {
-      if (this.wards[i].until <= now) {
-        this.game.scene.remove(this.wards[i].mesh);
+      const w = this.wards[i];
+      if (w.until <= now) {
+        this._cleanupWard(w);
         this.wards.splice(i, 1);
+      } else {
+        w.mixer?.update(dt);
+        if (w.teamGem) w.teamGem.rotation.y += dt * 1.8;
       }
     }
   }

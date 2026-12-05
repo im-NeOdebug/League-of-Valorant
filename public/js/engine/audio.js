@@ -66,37 +66,37 @@ const CHAMPION_VOICE_MANIFEST = {
 };
 
 const AGENT_VOICE_FX = {
-  kayo: { style: 'robot', rate: 1.0, gain: 1.22 },
-  freddy: { style: 'animatronic', rate: 0.96, gain: 1.26 },
-  omen: { style: 'shadow', rate: 0.96, gain: 1.26 },
-  fade: { style: 'shadow', rate: 0.98, gain: 1.22 },
-  reyna: { style: 'shadow', rate: 0.99, gain: 1.20 },
-  astra: { style: 'cosmic', rate: 0.99, gain: 1.20 },
-  veto: { style: 'cosmic', rate: 0.98, gain: 1.24 },
-  waylay: { style: 'cosmic', rate: 1.01, gain: 1.18 },
-  clove: { style: 'cosmic', rate: 1.0, gain: 1.20 },
-  iso: { style: 'cosmic', rate: 1.0, gain: 1.18 },
-  yoru: { style: 'shadow', rate: 1.0, gain: 1.20 },
-  breach: { style: 'radio', rate: 0.99, gain: 1.24 },
-  brimstone: { style: 'radio', rate: 0.98, gain: 1.26 },
-  tejo: { style: 'radio', rate: 0.99, gain: 1.22 },
-  deadlock: { style: 'radio', rate: 1.0, gain: 1.20 },
-  killjoy: { style: 'radio', rate: 1.0, gain: 1.18 },
-  viper: { style: 'mask', rate: 0.97, gain: 1.22 },
-  harbor: { style: 'clean', rate: 0.99, gain: 1.20 },
-  phoenix: { style: 'clean', rate: 1.01, gain: 1.20 },
-  jett: { style: 'clean', rate: 1.02, gain: 1.18 },
-  raze: { style: 'clean', rate: 1.01, gain: 1.20 },
-  neon: { style: 'clean', rate: 1.02, gain: 1.18 },
-  sova: { style: 'clean', rate: 0.98, gain: 1.22 },
-  chamber: { style: 'clean', rate: 0.98, gain: 1.20 },
-  sage: { style: 'clean', rate: 0.98, gain: 1.20 },
-  skye: { style: 'clean', rate: 1.0, gain: 1.20 },
-  gekko: { style: 'clean', rate: 1.01, gain: 1.20 },
-  miks: { style: 'clean', rate: 1.0, gain: 1.20 },
-  steve: { style: 'clean', rate: 0.99, gain: 1.22 },
-  kirby: { style: 'cute', rate: 1.03, gain: 1.16 },
-  mario: { style: 'cute', rate: 1.01, gain: 1.18 },
+  kayo:      { style: 'robot',       rate: 1.0, gain: 1.16, reverb: 0.16, mastered: true },
+  freddy:    { style: 'animatronic', rate: 1.0, gain: 1.18, reverb: 0.22, mastered: true },
+  omen:      { style: 'shadow',      rate: 1.0, gain: 1.18, reverb: 0.34, mastered: true },
+  fade:      { style: 'shadow',      rate: 1.0, gain: 1.16, reverb: 0.28, mastered: true },
+  reyna:     { style: 'shadow',      rate: 1.0, gain: 1.14, reverb: 0.24, mastered: true },
+  yoru:      { style: 'shadow',      rate: 1.0, gain: 1.14, reverb: 0.24, mastered: true },
+  astra:     { style: 'cosmic',      rate: 1.0, gain: 1.14, reverb: 0.30, mastered: true },
+  veto:      { style: 'cosmic',      rate: 1.0, gain: 1.18, reverb: 0.24, mastered: true },
+  waylay:    { style: 'cosmic',      rate: 1.0, gain: 1.12, reverb: 0.19, mastered: true },
+  clove:     { style: 'cosmic',      rate: 1.0, gain: 1.12, reverb: 0.20, mastered: true },
+  iso:       { style: 'cosmic',      rate: 1.0, gain: 1.12, reverb: 0.20, mastered: true },
+  breach:    { style: 'radio',       rate: 1.0, gain: 1.16, reverb: 0.18, mastered: true },
+  brimstone: { style: 'radio',       rate: 1.0, gain: 1.18, reverb: 0.17, mastered: true },
+  tejo:      { style: 'radio',       rate: 1.0, gain: 1.14, reverb: 0.16, mastered: true },
+  deadlock:  { style: 'radio',       rate: 1.0, gain: 1.14, reverb: 0.16, mastered: true },
+  killjoy:   { style: 'radio',       rate: 1.0, gain: 1.12, reverb: 0.15, mastered: true },
+  viper:     { style: 'mask',        rate: 1.0, gain: 1.16, reverb: 0.20, mastered: true },
+  harbor:    { style: 'clean',       rate: 1.0, gain: 1.14, reverb: 0.22, mastered: true },
+  phoenix:   { style: 'clean',       rate: 1.0, gain: 1.14, reverb: 0.18, mastered: true },
+  jett:      { style: 'clean',       rate: 1.0, gain: 1.12, reverb: 0.16, mastered: true },
+  raze:      { style: 'clean',       rate: 1.0, gain: 1.14, reverb: 0.18, mastered: true },
+  neon:      { style: 'clean',       rate: 1.0, gain: 1.12, reverb: 0.16, mastered: true },
+  sova:      { style: 'clean',       rate: 1.0, gain: 1.14, reverb: 0.20, mastered: true },
+  chamber:   { style: 'clean',       rate: 1.0, gain: 1.14, reverb: 0.20, mastered: true },
+  sage:      { style: 'clean',       rate: 1.0, gain: 1.12, reverb: 0.22, mastered: true },
+  skye:      { style: 'clean',       rate: 1.0, gain: 1.14, reverb: 0.18, mastered: true },
+  gekko:     { style: 'clean',       rate: 1.0, gain: 1.12, reverb: 0.16, mastered: true },
+  miks:      { style: 'clean',       rate: 1.0, gain: 1.14, reverb: 0.20, mastered: true },
+  steve:     { style: 'clean',       rate: 1.0, gain: 1.14, reverb: 0.18, mastered: true },
+  kirby:     { style: 'cute',        rate: 1.0, gain: 1.10, reverb: 0.14, mastered: true },
+  mario:     { style: 'cute',        rate: 1.0, gain: 1.12, reverb: 0.14, mastered: true },
 };
 
 const ANNOUNCER_PRIORITY = {
@@ -432,7 +432,7 @@ class SoundEngine {
     this._tone(freq * 3, freq * 2.99, dur * 0.38, 'sine', gainAmt * 0.14, delaySec);
   }
 
-  _playVoiceBuffer(buf, { gain = 1.0, rate = 1.0, style = 'clean', isUlt = false, onNode } = {}) {
+  _playVoiceBuffer(buf, { gain = 1.0, rate = 1.0, style = 'clean', reverb = null, mastered = false, isUlt = false, onNode } = {}) {
     const dest = this._dest();
     if (!this.ctx || !dest || !buf || this.volume <= 0.01) return null;
     const ctx = this.ctx;
@@ -440,137 +440,142 @@ class SoundEngine {
     src.buffer = buf;
     src.playbackRate.value = rate;
 
-    // Punch & articulation mastering chain: Chest low-shelf -> Consonant bite peaking -> Tube warmth -> Tight vocal compressor
-    const chest = ctx.createBiquadFilter();
-    chest.type = 'lowshelf';
-    chest.frequency.value = 165;
-    chest.gain.value = (style === 'shadow' || style === 'animatronic' || style === 'arena' || isUlt) ? 6.0 : 4.5;
-
-    const bite = ctx.createBiquadFilter();
-    bite.type = 'peaking';
-    bite.frequency.value = style === 'radio' ? 1950 : 2850;
-    bite.Q.value = 1.05;
-    bite.gain.value = (style === 'radio' || style === 'arena' || isUlt) ? 5.2 : 4.2;
-
     const vComp = ctx.createDynamicsCompressor();
-    vComp.threshold.value = -17;
+    vComp.threshold.value = mastered ? -12 : -17;
     vComp.knee.value = 10;
-    vComp.ratio.value = 3.8;
+    vComp.ratio.value = mastered ? 2.8 : 3.8;
     vComp.attack.value = 0.002;
     vComp.release.value = 0.12;
 
     const outGain = ctx.createGain();
-    outGain.gain.value = gain * (isUlt ? 1.04 : 0.94);
+    outGain.gain.value = gain * (isUlt ? 1.04 : 0.95);
 
     const dryGain = ctx.createGain();
     dryGain.gain.value = 0.96;
 
     // Build style character chain -> charOut
+    // Offline-mastered champion MP3s already carry character EQ, grit, layered shadow/robotic/mask FX, and normalization;
+    // connect cleanly through safety compression and spatial reverb without redundant EQ/filter mud.
     let charOut = vComp;
-    src.connect(chest);
-    chest.connect(bite);
-    if (this._voiceDriveCurve) {
-      const sat = ctx.createWaveShaper();
-      sat.curve = this._voiceDriveCurve;
-      bite.connect(sat);
-      sat.connect(vComp);
+    if (mastered) {
+      src.connect(vComp);
     } else {
-      bite.connect(vComp);
-    }
+      const chest = ctx.createBiquadFilter();
+      chest.type = 'lowshelf';
+      chest.frequency.value = 165;
+      chest.gain.value = (style === 'shadow' || style === 'animatronic' || style === 'arena' || isUlt) ? 6.0 : 4.5;
 
-    if (style === 'robot') {
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.value = 1420;
-      bp.Q.value = 0.65;
-      const delay = ctx.createDelay(0.1);
-      delay.delayTime.value = 0.012;
-      const fb = ctx.createGain();
-      fb.gain.value = 0.34;
-      const mix = ctx.createGain();
-      mix.gain.value = 1.0;
-      vComp.connect(bp);
-      bp.connect(mix);
-      bp.connect(delay);
-      delay.connect(fb);
-      fb.connect(delay);
-      delay.connect(mix);
-      charOut = mix;
-    } else if (style === 'animatronic') {
-      const lp = ctx.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.value = 2800;
-      const shaper = ctx.createWaveShaper();
-      shaper.curve = this._driveCurve;
-      const delay = ctx.createDelay(0.2);
-      delay.delayTime.value = 0.032;
-      const wetTap = ctx.createGain();
-      wetTap.gain.value = 0.34;
-      const mix = ctx.createGain();
-      vComp.connect(lp);
-      lp.connect(shaper);
-      shaper.connect(mix);
-      shaper.connect(delay);
-      delay.connect(wetTap);
-      wetTap.connect(mix);
-      charOut = mix;
-    } else if (style === 'shadow') {
-      const delay = ctx.createDelay(0.25);
-      delay.delayTime.value = 0.088;
-      const lp = ctx.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.value = 1950;
-      const fb = ctx.createGain();
-      fb.gain.value = 0.30;
-      const mix = ctx.createGain();
-      vComp.connect(mix);
-      vComp.connect(delay);
-      delay.connect(lp);
-      lp.connect(fb);
-      fb.connect(delay);
-      lp.connect(mix);
-      charOut = mix;
-    } else if (style === 'cosmic') {
-      const delay = ctx.createDelay(0.2);
-      delay.delayTime.value = 0.048;
-      const hp = ctx.createBiquadFilter();
-      hp.type = 'highpass';
-      hp.frequency.value = 900;
-      const wetTap = ctx.createGain();
-      wetTap.gain.value = 0.30;
-      const mix = ctx.createGain();
-      vComp.connect(mix);
-      vComp.connect(delay);
-      delay.connect(hp);
-      hp.connect(wetTap);
-      wetTap.connect(mix);
-      charOut = mix;
-    } else if (style === 'radio') {
-      const hp = ctx.createBiquadFilter();
-      hp.type = 'highpass';
-      hp.frequency.value = 175;
-      const lp = ctx.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.value = 4400;
-      vComp.connect(hp);
-      hp.connect(lp);
-      charOut = lp;
-    } else if (style === 'mask') {
-      const hp = ctx.createBiquadFilter();
-      hp.type = 'highpass';
-      hp.frequency.value = 160;
-      const pk = ctx.createBiquadFilter();
-      pk.type = 'peaking';
-      pk.frequency.value = 1280;
-      pk.Q.value = 1.4;
-      pk.gain.value = 5.0;
-      const lp = ctx.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.value = 3900;
-      vComp.connect(hp);
-      hp.connect(pk);
-      pk.connect(lp);
-      charOut = lp;
+      const bite = ctx.createBiquadFilter();
+      bite.type = 'peaking';
+      bite.frequency.value = style === 'radio' ? 1950 : 2850;
+      bite.Q.value = 1.05;
+      bite.gain.value = (style === 'radio' || style === 'arena' || isUlt) ? 5.2 : 4.2;
+
+      src.connect(chest);
+      chest.connect(bite);
+      if (this._voiceDriveCurve) {
+        const sat = ctx.createWaveShaper();
+        sat.curve = this._voiceDriveCurve;
+        bite.connect(sat);
+        sat.connect(vComp);
+      } else {
+        bite.connect(vComp);
+      }
+
+      if (style === 'robot') {
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = 1420;
+        bp.Q.value = 0.65;
+        const delay = ctx.createDelay(0.1);
+        delay.delayTime.value = 0.012;
+        const fb = ctx.createGain();
+        fb.gain.value = 0.34;
+        const mix = ctx.createGain();
+        mix.gain.value = 1.0;
+        vComp.connect(bp);
+        bp.connect(mix);
+        bp.connect(delay);
+        delay.connect(fb);
+        fb.connect(delay);
+        delay.connect(mix);
+        charOut = mix;
+      } else if (style === 'animatronic') {
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 2800;
+        const shaper = ctx.createWaveShaper();
+        shaper.curve = this._driveCurve;
+        const delay = ctx.createDelay(0.2);
+        delay.delayTime.value = 0.032;
+        const wetTap = ctx.createGain();
+        wetTap.gain.value = 0.34;
+        const mix = ctx.createGain();
+        vComp.connect(lp);
+        lp.connect(shaper);
+        shaper.connect(mix);
+        shaper.connect(delay);
+        delay.connect(wetTap);
+        wetTap.connect(mix);
+        charOut = mix;
+      } else if (style === 'shadow') {
+        const delay = ctx.createDelay(0.25);
+        delay.delayTime.value = 0.088;
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 1950;
+        const fb = ctx.createGain();
+        fb.gain.value = 0.30;
+        const mix = ctx.createGain();
+        vComp.connect(mix);
+        vComp.connect(delay);
+        delay.connect(lp);
+        lp.connect(fb);
+        fb.connect(delay);
+        lp.connect(mix);
+        charOut = mix;
+      } else if (style === 'cosmic') {
+        const delay = ctx.createDelay(0.2);
+        delay.delayTime.value = 0.048;
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 900;
+        const wetTap = ctx.createGain();
+        wetTap.gain.value = 0.30;
+        const mix = ctx.createGain();
+        vComp.connect(mix);
+        vComp.connect(delay);
+        delay.connect(hp);
+        hp.connect(wetTap);
+        wetTap.connect(mix);
+        charOut = mix;
+      } else if (style === 'radio') {
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 175;
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 4400;
+        vComp.connect(hp);
+        hp.connect(lp);
+        charOut = lp;
+      } else if (style === 'mask') {
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 160;
+        const pk = ctx.createBiquadFilter();
+        pk.type = 'peaking';
+        pk.frequency.value = 1280;
+        pk.Q.value = 1.4;
+        pk.gain.value = 5.0;
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 3900;
+        vComp.connect(hp);
+        hp.connect(pk);
+        pk.connect(lp);
+        charOut = lp;
+      }
     }
 
     charOut.connect(dryGain);
@@ -579,16 +584,17 @@ class SoundEngine {
     // Parallel Acoustic Reverb Send (chamber for C/Q/E & pings; grand arena hall for Announcer & Ultimates)
     const ir = (style === 'arena' || isUlt) ? (this._arenaIR || this._chamberIR) : this._chamberIR;
     if (ir) {
-      const wetBase = style === 'arena' ? 0.44
-        : style === 'shadow' ? 0.40
-        : style === 'cosmic' ? 0.36
-        : style === 'animatronic' ? 0.32
-        : style === 'robot' ? 0.30
-        : style === 'mask' ? 0.28
-        : style === 'radio' ? 0.24
-        : style === 'cute' ? 0.24
-        : 0.28;
-      const wetAmt = wetBase + (isUlt && style !== 'arena' ? 0.14 : 0);
+      const wetBase = typeof reverb === 'number' ? reverb
+        : style === 'arena' ? 0.44
+        : style === 'shadow' ? 0.34
+        : style === 'cosmic' ? 0.30
+        : style === 'animatronic' ? 0.24
+        : style === 'robot' ? 0.20
+        : style === 'mask' ? 0.22
+        : style === 'radio' ? 0.18
+        : style === 'cute' ? 0.16
+        : 0.20;
+      const wetAmt = wetBase + (isUlt && style !== 'arena' ? (mastered ? 0.09 : 0.14) : 0);
       const conv = ctx.createConvolver();
       conv.buffer = ir;
       const wetGain = ctx.createGain();
@@ -931,8 +937,8 @@ class SoundEngine {
       this._loadBuffer(`./assets/audio/champions/${agentId}/${f}`).then((buf) => {
         if (!buf || !this.ctx) return;
         try { this._lobbySrc?.stop(); } catch (_) {}
-        const fx = AGENT_VOICE_FX[agentId] || { style: 'clean', rate: 1.0, gain: 1.18 };
-        this._lobbySrc = this._playVoiceBuffer(buf, { gain: fx.gain * 0.96, rate: fx.rate, style: fx.style });
+        const fx = AGENT_VOICE_FX[agentId] || { style: 'clean', rate: 1.0, gain: 1.14 };
+        this._lobbySrc = this._playVoiceBuffer(buf, { gain: fx.gain * 0.96, rate: fx.rate, style: fx.style, reverb: fx.reverb, mastered: !!fx.mastered });
       });
       return;
     }
@@ -953,8 +959,8 @@ class SoundEngine {
       this._loadBuffer(url).then((buf) => {
         if (!buf || !this.ctx) return;
         try { this._champSrc?.stop(); } catch (_) {}
-        const fx = AGENT_VOICE_FX[agentId] || { style: 'clean', rate: 1.0, gain: 1.18 };
-        this._champSrc = this._playVoiceBuffer(buf, { gain: fx.gain, rate: fx.rate, style: fx.style, isUlt });
+        const fx = AGENT_VOICE_FX[agentId] || { style: 'clean', rate: 1.0, gain: 1.14 };
+        this._champSrc = this._playVoiceBuffer(buf, { gain: fx.gain, rate: fx.rate, style: fx.style, reverb: fx.reverb, mastered: !!fx.mastered, isUlt });
       });
     } else {
       if (dist > 58) return;
@@ -965,8 +971,8 @@ class SoundEngine {
       this._loadBuffer(url).then((buf) => {
         if (!buf || !this.ctx) return;
         try { this._remoteSrc?.stop(); } catch (_) {}
-        const fx = AGENT_VOICE_FX[agentId] || { style: 'clean', rate: 1.0, gain: 1.18 };
-        this._remoteSrc = this._playVoiceBuffer(buf, { gain: fx.gain * atten, rate: fx.rate, style: fx.style, isUlt });
+        const fx = AGENT_VOICE_FX[agentId] || { style: 'clean', rate: 1.0, gain: 1.14 };
+        this._remoteSrc = this._playVoiceBuffer(buf, { gain: fx.gain * atten, rate: fx.rate, style: fx.style, reverb: fx.reverb, mastered: !!fx.mastered, isUlt });
       });
     }
   }

@@ -13,22 +13,22 @@ export const AGENTS_MARKSMAN_MAGE_SUPPORT = [
     passive: { name: 'Chỉ Huy Chiến Trường', icon: '🎖️', desc: 'Tăng +10% Sát thương lên nhà trụ và lính.' },
     abilities: {
       C: {
-        name: 'Đèn Kích Thích (Stim Beacon)', icon: '⚡', cd: [15, 14, 13, 12, 11], mana: [50, 50, 50, 50, 50], maxRank: 5,
+        name: 'Đèn Kích Thích (Stim Beacon)', icon: './assets/icons/abilities/brimstone/stim_beacon.png', cd: [15, 14, 13, 12, 11], mana: [50, 50, 50, 50, 50], maxRank: 5,
         desc: 'Đặt đèn kích thích trong 7s: tăng +35% Tốc bắn và +20% Tốc chạy cho đồng minh.',
         kind: 'zone_buff', params: { fpProp: 'brim_bracer', element: 'wind', range: 16, radius: 7.0, duration: 7.0, asBoost: 0.35, msBoost: 0.20, pulseStyle: 'stim_beacon', color: 0xfacc15 },
       },
       Q: {
-        name: 'Đạn Cháy (Incendiary)', icon: '🔥', cd: [14, 13, 12, 11, 10], mana: [55, 60, 65, 70, 75], maxRank: 5,
+        name: 'Đạn Cháy (Incendiary)', icon: './assets/icons/abilities/brimstone/incendiary.png', cd: [14, 13, 12, 11, 10], mana: [55, 60, 65, 70, 75], maxRank: 5,
         desc: 'Bắn lựu đạn lửa tạo vùng cháy trong 5s gây tổng 160–320 (+95% AP) ST Phép.',
         kind: 'zone_dot', params: { fpProp: 'brim_molly', range: 26, radius: 5.2, dmg: 160, dmgPerRank: 40, apRatio: 0.95, duration: 5.0, ticks: 5, pulseExplosion: true, pulseStyle: 'fire_pool', dmgType: 'magic', color: 0xef4444 },
       },
       E: {
-        name: 'Khói Bầu Trời (Sky Smoke)', icon: '☁️', cd: [16, 15, 14, 13, 12], mana: [50, 50, 50, 50, 50], maxRank: 5,
+        name: 'Khói Bầu Trời (Sky Smoke)', icon: './assets/icons/abilities/brimstone/sky_smoke.png', cd: [16, 15, 14, 13, 12], mana: [50, 50, 50, 50, 50], maxRank: 5,
         desc: 'Thả 1 cầu khói che tầm nhìn trong 12s, gây 15 ST Phép/s và Làm chậm 20% kẻ địch bên trong.',
         kind: 'smoke', params: { fpProp: 'brim_bracer', range: 30, radius: 6.2, duration: 12.0, cc: 'slow', dmgPerSec: 15, color: 0xa16207 },
       },
       X: {
-        name: 'Không Kích Quỹ Đạo (Orbital Strike)', icon: '🛰️', cd: [95, 80, 65], mana: [100, 100, 100], maxRank: 3,
+        name: 'Không Kích Quỹ Đạo (Orbital Strike)', icon: './assets/icons/abilities/brimstone/orbital_strike.png', cd: [95, 80, 65], mana: [100, 100, 100], maxRank: 3,
         desc: 'Sau 1.0s gọi tia laser vệ tinh gây tổng 320–560 (+120% AP + 80% AD) ST Phép trong 3s.',
         kind: 'zone_dot', params: { castDelay: 1.0, falloffPer3m: 0.08, fpProp: 'brim_bracer', range: 35, radius: 15.0, dmg: 320, dmgPerRank: 120, apRatio: 1.2, adRatio: 0.8, duration: 3.0, ticks: 5, pulseExplosion: true, pulseStyle: 'orbital_laser', dmgType: 'magic', pillar: true, color: 0xf97316 },
       },
@@ -46,22 +46,22 @@ export const AGENTS_MARKSMAN_MAGE_SUPPORT = [
     passive: { name: 'Vàng Ròng', icon: '🪙', desc: 'Nhận thêm +15% Vàng từ hạ gục và phá hủy trụ.' },
     abilities: {
       C: {
-        name: 'Dấu Ấn (Trademark)', icon: '🕷️', cd: [16, 15, 14, 13, 12], mana: [50, 50, 50, 50, 50], maxRank: 5,
+        name: 'Dấu Ấn (Trademark)', icon: './assets/icons/abilities/chamber/trademark.png', cd: [16, 15, 14, 13, 12], mana: [50, 50, 50, 50, 50], maxRank: 5,
         desc: 'Đặt bẫy cảm biến tồn tại 30s gây 70–150 (+55% AP) ST Phép và Làm chậm 55% trong 4s.',
         kind: 'deploy_trap', params: { fpProp: 'chamber_card', range: 16, radius: 6.0, dmg: 70, dmgPerRank: 20, apRatio: 0.55, dmgType: 'magic', cc: 'slow', ccDur: 4.0, duration: 30, color: 0xfacc15 },
       },
       Q: {
-        name: 'Săn Đầu Người (Headhunter)', icon: '🔫', cd: [6, 5.5, 5, 4.5, 4], mana: [0, 0, 0, 0, 0], maxRank: 5,
+        name: 'Săn Đầu Người (Headhunter)', icon: './assets/icons/abilities/chamber/headhunter.png', cd: [6, 5.5, 5, 4.5, 4], mana: [0, 0, 0, 0, 0], maxRank: 5,
         desc: 'Rút súng lục bắn tầm xa gây 85–205 (+100% AD) ST Vật lý (x1.65 khi Headshot).',
         kind: 'chamber_q', params: { fpProp: 'chamber_pistol', maxCharges: 8, range: 65, dmg: 85, dmgPerRank: 30, adRatio: 1.0, headshotMult: 1.65, color: 0xfde047 },
       },
       E: {
-        name: 'Điểm Hẹn (Rendezvous)', icon: '⚜️', cd: [15, 14, 13, 12, 11], mana: [45, 45, 45, 45, 45], maxRank: 5,
+        name: 'Điểm Hẹn (Rendezvous)', icon: './assets/icons/abilities/chamber/rendezvous.png', cd: [15, 14, 13, 12, 11], mana: [45, 45, 45, 45, 45], maxRank: 5,
         desc: 'Đặt neo tồn tại 20s; tái kích hoạt [E] để dịch chuyển về neo.',
         kind: 'anchor_tp', params: { fpProp: 'chamber_card', range: 26, duration: 20, tpDelay: 0.3, tpGold: true, color: 0xf59e0b },
       },
       X: {
-        name: 'Tuyệt Tác (Tour De Force)', icon: '🎯', cd: [85, 70, 55], mana: [100, 100, 100], maxRank: 3,
+        name: 'Tuyệt Tác (Tour De Force)', icon: './assets/icons/abilities/chamber/tour_de_force.png', cd: [85, 70, 55], mana: [100, 100, 100], maxRank: 3,
         desc: 'Trang bị súng ngắm 5 viên đạn gây 240–420 (+135% AD + 50% AP) ST Vật lý (x1.65 Headshot) và Làm chậm 55% trong 4s.',
         kind: 'chamber_ult', params: { fpProp: 'chamber_ult', ammo: 5, range: 110, dmg: 240, dmgPerRank: 90, adRatio: 1.35, apRatio: 0.5, headshotMult: 1.65, slowRadius: 5.5, slowDuration: 4.0, color: 0xfef08a },
       },
@@ -79,22 +79,22 @@ export const AGENTS_MARKSMAN_MAGE_SUPPORT = [
     passive: { name: 'Ngọc Năng Lượng', icon: '🟣', desc: 'Hạ gục lính hoặc tướng tạo lá chắn 40–110 Máu.' },
     abilities: {
       C: {
-        name: 'Bức Tường Di Động (Contingency)', icon: '🛡️', cd: [15, 14, 13, 12, 11], mana: [50, 50, 50, 50, 50], maxRank: 5,
+        name: 'Bức Tường Di Động (Contingency)', icon: './assets/icons/abilities/iso/contingency.png', cd: [15, 14, 13, 12, 11], mana: [50, 50, 50, 50, 50], maxRank: 5,
         desc: 'Phóng tường năng lượng chắn đạn trong 4.5s và gây 40 (+30% AP) ST Phép/s.',
         kind: 'wall', params: { fpProp: 'iso_prism', range: 18, width: 10, height: 4.5, duration: 4.5, moving: true, speed: 5, dmgPerSec: 40, apRatio: 0.3, blockBullets: true, solid: false, color: 0x8b5cf6 },
       },
       Q: {
-        name: 'Cắt Nát (Undercut)', icon: '⚡', cd: [13, 12, 11, 10, 9], mana: [50, 55, 60, 65, 70], maxRank: 5,
+        name: 'Cắt Nát (Undercut)', icon: './assets/icons/abilities/iso/undercut.png', cd: [13, 12, 11, 10, 9], mana: [50, 55, 60, 65, 70], maxRank: 5,
         desc: 'Phóng tia năng lượng xuyên tường gây 85–185 (+65% AD) ST Phép và Mong Manh 4s.',
         kind: 'line_cc', params: { fpProp: 'iso_prism', range: 26, width: 4.0, dmg: 85, dmgPerRank: 25, adRatio: 0.65, cc: 'fragile', ccDur: 4.0, dmgType: 'magic', color: 0xa855f7 },
       },
       E: {
-        name: 'Nhân Đôi (Double Tap)', icon: '💠', cd: [14, 13, 12, 11, 10], mana: [45, 45, 45, 45, 45], maxRank: 5,
+        name: 'Nhân Đôi (Double Tap)', icon: './assets/icons/abilities/iso/double_tap.png', cd: [14, 13, 12, 11, 10], mana: [45, 45, 45, 45, 45], maxRank: 5,
         desc: 'Nhận Lá chắn 170–350 Máu và tăng +25% Tốc đánh trong 6s.',
         kind: 'buff', params: { fpProp: 'iso_prism', shield: 170, shieldPerRank: 45, asBoost: 0.25, duration: 6.0, color: 0xc084fc },
       },
       X: {
-        name: 'Hợp Đồng Tử Thần (Kill Contract)', icon: '⚔️', cd: [85, 70, 55], mana: [100, 100, 100], maxRank: 3,
+        name: 'Hợp Đồng Tử Thần (Kill Contract)', icon: './assets/icons/abilities/iso/kill_contract.png', cd: [85, 70, 55], mana: [100, 100, 100], maxRank: 3,
         desc: 'Kéo 1 tướng địch vào đấu trường 1v1 trong 9s, nhận 150 Lá chắn, +20% AD và hồi đầy đạn.',
         kind: 'iso_duel', params: { width: 20.0, fpProp: 'iso_prism', range: 32, duration: 9.0, adBoost: 0.20, shield: 150, color: 0x9333ea },
       },
@@ -112,22 +112,22 @@ export const AGENTS_MARKSMAN_MAGE_SUPPORT = [
     passive: { name: 'Thuốc Nổ Kép', icon: '💥', desc: 'Kỹ năng gây sát thương diện rộng làm giảm 15% Giáp mục tiêu trong 3s.' },
     abilities: {
       C: {
-        name: 'Robot Nổ (Boom Bot)', icon: '🤖', cd: [15, 14, 13, 12, 11], mana: [50, 55, 60, 65, 70], maxRank: 5,
+        name: 'Robot Nổ (Boom Bot)', icon: './assets/icons/abilities/raze/boom_bot.png', cd: [15, 14, 13, 12, 11], mana: [50, 55, 60, 65, 70], maxRank: 5,
         desc: 'Thả Boom Bot dò địch và phát nổ gây 110–230 (+85% AD) ST Vật lý.',
         kind: 'seeker', params: { fpProp: 'raze_boombot', petType: 'boombot', bounceWalls: true, detectRange: 8.0, range: 30, speed: 12, radius: 1.6, dmg: 110, dmgPerRank: 30, adRatio: 0.85, dmgType: 'physical', color: 0xf97316 },
       },
       Q: {
-        name: 'Túi Thuốc Nổ (Blast Pack)', icon: '🧨', cd: [12, 11, 10, 9, 8], mana: [40, 40, 40, 40, 40], maxRank: 5,
+        name: 'Túi Thuốc Nổ (Blast Pack)', icon: './assets/icons/abilities/raze/blast_pack.png', cd: [12, 11, 10, 9, 8], mana: [40, 40, 40, 40, 40], maxRank: 5,
         desc: 'Kích nổ túi thuốc phóng Raze lên không trung và gây 70–150 (+60% AD) ST Vật lý.',
         kind: 'dash', params: { fpProp: 'raze_satchel', maxCharges: 2, distance: 13, dashDuration: 0.38, windTrail: true, verticalLift: 9.75, dmg: 70, dmgPerRank: 20, adRatio: 0.6, dmgType: 'physical', aoeOnStart: 5.5, color: 0xfacc15 },
       },
       E: {
-        name: 'Lựu Đạn Chùm (Paint Shells)', icon: '💣', cd: [13, 12, 11, 10, 9], mana: [55, 60, 65, 70, 75], maxRank: 5,
+        name: 'Lựu Đạn Chùm (Paint Shells)', icon: './assets/icons/abilities/raze/paint_shells.png', cd: [13, 12, 11, 10, 9], mana: [55, 60, 65, 70, 75], maxRank: 5,
         desc: 'Ném lựu đạn chùm nổ gây tổng 120–260 (+90% AD) ST Vật lý.',
         kind: 'projectile_aoe', params: { clusterCount: 4, clusterDelay: 0.7, clusterDmgRatio: 0.125, fpProp: 'raze_grenade', range: 24, radius: 6.0, speed: 30, dmg: 120, dmgPerRank: 35, adRatio: 0.9, cluster: true, dmgType: 'physical', color: 0xea580c },
       },
       X: {
-        name: 'Hỏa Tiễn Hủy Diệt (Showstopper)', icon: '🚀', cd: [85, 70, 55], mana: [100, 100, 100], maxRank: 3,
+        name: 'Hỏa Tiễn Hủy Diệt (Showstopper)', icon: './assets/icons/abilities/raze/showstopper.png', cd: [85, 70, 55], mana: [100, 100, 100], maxRank: 3,
         desc: 'Bắn tên lửa phát nổ gây 260–480 (+145% AD) ST Vật lý và đẩy lùi.',
         kind: 'raze_ult', params: { fpProp: 'raze_bazooka', range: 50, radius: 8.5, speed: 42, dmg: 260, dmgPerRank: 110, adRatio: 1.45, dmgType: 'physical', knockback: true, color: 0xef4444 },
       },
@@ -145,22 +145,22 @@ export const AGENTS_MARKSMAN_MAGE_SUPPORT = [
     passive: { name: 'Thu Hoạch Linh Hồn', icon: '🟣', desc: 'Mọi đòn bắn có +6% Hút máu; hạ gục tướng hồi thêm 15% Máu.' },
     abilities: {
       C: {
-        name: 'Ánh Nhìn Hư Vô (Leer)', icon: '👁️', cd: [14, 13, 12, 11, 10], mana: [50, 50, 50, 50, 50], maxRank: 5,
-        desc: 'Đặt mắt hư vô trong 2.5s gây 70–150 (+55% AP) ST Phép và Mù (Nearsight) kẻ địch trong tầm nhìn.',
-        kind: 'reyna_leer', params: { hp: 2, blindRadius: 15.0, fpProp: 'reyna_eye', range: 15.0, width: 15.0, dmg: 70, dmgPerRank: 20, apRatio: 0.55, dmgType: 'magic', duration: 2.5, color: 0xa855f7 },
+        name: 'Ánh Nhìn Hư Vô (Leer)', icon: './assets/icons/abilities/reyna/leer.png', cd: [14, 13, 12, 11, 10], mana: [50, 50, 50, 50, 50], maxRank: 5,
+        desc: 'Đặt mắt hư vô trong 2.5s gây 70–150 (+55% AP) ST Phép và Mù (Nearsight) kẻ địch trong bán kính 40m.',
+        kind: 'reyna_leer', params: { hp: 2, blindRadius: 40.0, fpProp: 'reyna_eye', range: 15.0, width: 40.0, dmg: 70, dmgPerRank: 20, apRatio: 0.55, dmgType: 'magic', duration: 2.5, color: 0xa855f7 },
       },
       Q: {
-        name: 'Nuốt Chửng (Devour)', icon: '🩸', cd: [13, 12, 11, 10, 9], mana: [45, 45, 45, 45, 45], maxRank: 5,
+        name: 'Nuốt Chửng (Devour)', icon: './assets/icons/abilities/reyna/devour.png', cd: [13, 12, 11, 10, 9], mana: [45, 45, 45, 45, 45], maxRank: 5,
         desc: 'Hồi ngay 140–300 (+60% AD) Máu và nhận 120 Lá chắn trong 4s.',
         kind: 'buff', params: { fpProp: 'reyna_eye', heal: 140, healPerRank: 40, adRatio: 0.6, shield: 120, duration: 4.0, color: 0xd946ef },
       },
       E: {
-        name: 'Tan Biến (Dismiss)', icon: '👻', cd: [15, 14, 13, 12, 11], mana: [45, 45, 45, 45, 45], maxRank: 5,
+        name: 'Tan Biến (Dismiss)', icon: './assets/icons/abilities/reyna/dismiss.png', cd: [15, 14, 13, 12, 11], mana: [45, 45, 45, 45, 45], maxRank: 5,
         desc: 'Miễn nhiễm sát thương, tàng hình và tăng +45% Tốc chạy trong 2.2s.',
         kind: 'buff', params: { fpProp: 'reyna_eye', invuln: true, stealth: true, msBoost: 0.45, duration: 2.2, color: 0x7e22ce },
       },
       X: {
-        name: 'Nữ Hoàng (Empress)', icon: '👑', cd: [80, 68, 56], mana: [100, 100, 100], maxRank: 3,
+        name: 'Nữ Hoàng (Empress)', icon: './assets/icons/abilities/reyna/empress.png', cd: [80, 68, 56], mana: [100, 100, 100], maxRank: 3,
         desc: 'Trong 10s: +45% Tốc bắn, +30% Hút máu, +25% Tốc chạy và tăng tốc nạp đạn.',
         kind: 'buff', params: { reynaUlt: true, extendOnKill: 2.5, fpProp: 'reyna_eye', asBoost: 0.45, msBoost: 0.25, lifeStealBoost: 0.30, reloadBoost: 0.4, duration: 10.0, color: 0xc026d3 },
       },
@@ -178,22 +178,22 @@ export const AGENTS_MARKSMAN_MAGE_SUPPORT = [
     passive: { name: 'Mắt Ưng', icon: '🏹', desc: 'Kẻ địch bị lộ vị trí nhận thêm +10% sát thương từ Sova.' },
     abilities: {
       C: {
-        name: 'Cú Trinh Sát (Owl Drone)', icon: '🦉', cd: [16, 15, 14, 13, 12], mana: [50, 50, 50, 50, 50], maxRank: 5,
+        name: 'Cú Trinh Sát (Owl Drone)', icon: './assets/icons/abilities/sova/owl_drone.png', cd: [16, 15, 14, 13, 12], mana: [50, 50, 50, 50, 50], maxRank: 5,
         desc: 'Thả Drone bay thẳng trong 5.5s gây 65–145 (+50% AP) ST Phép, Làm chậm 2.0s và Lộ vị trí.',
         kind: 'seeker', params: { fpProp: 'sova_drone', petType: 'sova_drone', flying: true, detectRange: 18, range: 30, speed: 15, radius: 7.0, duration: 5.5, dmg: 65, dmgPerRank: 20, apRatio: 0.5, cc: 'slow', ccDur: 2.0, reveal: true, dmgType: 'magic', color: 0x38bdf8 },
       },
       Q: {
-        name: 'Tên Sốc Điện (Shock Bolt)', icon: '⚡', cd: [11, 10, 9, 8, 7], mana: [45, 50, 55, 60, 65], maxRank: 5,
+        name: 'Tên Sốc Điện (Shock Bolt)', icon: './assets/icons/abilities/sova/shock_bolt.png', cd: [11, 10, 9, 8, 7], mana: [45, 50, 55, 60, 65], maxRank: 5,
         desc: 'Bắn tên điện phát nổ gây 105–245 (+85% AD + 50% AP) ST Phép.',
         kind: 'projectile_aoe', params: { fpProp: 'sova_bow', sovaBow: 'shock', maxCharges: 2, range: 48, radius: 5.0, speed: 48, dmg: 105, dmgPerRank: 35, adRatio: 0.85, apRatio: 0.5, dmgType: 'magic', color: 0x3b82f6 },
       },
       E: {
-        name: 'Tên Trinh Sát (Recon Bolt)', icon: '📡', cd: [15, 14, 13, 12, 11], mana: [50, 50, 50, 50, 50], maxRank: 5,
+        name: 'Tên Trinh Sát (Recon Bolt)', icon: './assets/icons/abilities/sova/recon_bolt.png', cd: [15, 14, 13, 12, 11], mana: [50, 50, 50, 50, 50], maxRank: 5,
         desc: 'Bắn tên sonar Làm lộ vị trí địch trong 6s và gây 45–125 (+35% AD) ST Phép.',
         kind: 'recon_pulse', params: { fpProp: 'sova_bow', sovaBow: 'recon', range: 48, radius: 13.0, duration: 6.0, dmg: 45, dmgPerRank: 20, adRatio: 0.35, dmgType: 'magic', color: 0x60a5fa },
       },
       X: {
-        name: 'Thịnh Nộ Của Thợ Săn (Hunter\'s Fury)', icon: '⚡', cd: [90, 75, 60], mana: [100, 100, 100], maxRank: 3,
+        name: 'Thịnh Nộ Của Thợ Săn (Hunter\'s Fury)', icon: './assets/icons/abilities/sova/hunters_fury.png', cd: [90, 75, 60], mana: [100, 100, 100], maxRank: 3,
         desc: 'Bắn tối đa 3 phát tên xuyên địa hình trong 7.5s, mỗi phát gây 145–255 (+75% AD + 45% AP) ST Phép và Lộ vị trí.',
         kind: 'sova_ult', params: { fpProp: 'sova_bow', sovaBow: 'fury', shots: 3, duration: 7.5, range: 70, width: 4.0, dmg: 145, dmgPerRank: 55, adRatio: 0.75, apRatio: 0.45, reveal: true, dmgType: 'magic', color: 0x38bdf8 },
       },
@@ -213,22 +213,22 @@ export const AGENTS_MARKSMAN_MAGE_SUPPORT = [
     passive: { name: 'Ngọc Bích', icon: '💚', desc: 'Tăng +15% hiệu quả hồi máu và lá chắn.' },
     abilities: {
       C: {
-        name: 'Tường Băng (Barrier Orb)', icon: '🧊', cd: [18, 17, 16, 15, 14], mana: [65, 65, 65, 65, 65], maxRank: 5,
+        name: 'Tường Băng (Barrier Orb)', icon: './assets/icons/abilities/sage/barrier_orb.png', cd: [18, 17, 16, 15, 14], mana: [65, 65, 65, 65, 65], maxRank: 5,
         desc: 'Dựng tường băng (650–2250 Máu tường) chặn di chuyển và đạn bắn trong 12s.',
         kind: 'wall', params: { maxCharges: 2, fpProp: 'sage_orb', range: 16, width: 13, height: 5.0, duration: 12.0, solid: true, blockBullets: true, hp: 650, hpPerRank: 400, color: 0x2dd4bf },
       },
       Q: {
-        name: 'Cầu Làm Chậm (Slow Orb)', icon: '❄️', cd: [13, 12, 11, 10, 9], mana: [50, 55, 60, 65, 70], maxRank: 5,
+        name: 'Cầu Làm Chậm (Slow Orb)', icon: './assets/icons/abilities/sage/slow_orb.png', cd: [13, 12, 11, 10, 9], mana: [50, 55, 60, 65, 70], maxRank: 5,
         desc: 'Ném cầu băng tạo vùng Làm chậm 60% trong 5s và gây 90–190 (+65% AP) ST Phép.',
         kind: 'zone_cc', params: { fpProp: 'sage_orb', range: 24, radius: 6.5, dmg: 90, dmgPerRank: 25, apRatio: 0.65, dmgType: 'magic', cc: 'slow', ccDur: 5.0, duration: 5.0, pulseStyle: 'ice_slow', color: 0x5eead4 },
       },
       E: {
-        name: 'Ngọc Hồi Phục (Healing Orb)', icon: '💚', cd: [12, 11, 10, 9, 8], mana: [55, 55, 55, 55, 55], maxRank: 5,
+        name: 'Ngọc Hồi Phục (Healing Orb)', icon: './assets/icons/abilities/sage/healing_orb.png', cd: [12, 11, 10, 9, 8], mana: [55, 55, 55, 55, 55], maxRank: 5,
         desc: 'Hồi ngay 170–350 (+90% AP) Máu cho đồng minh hoặc bản thân.',
         kind: 'sage_heal', params: { fpProp: 'sage_orb', range: 28, heal: 170, healPerRank: 45, apRatio: 0.9, color: 0x34d399 },
       },
       X: {
-        name: 'Hồi Sinh (Resurrection)', icon: '🕊️', cd: [95, 80, 65], mana: [100, 100, 100], maxRank: 3,
+        name: 'Hồi Sinh (Resurrection)', icon: './assets/icons/abilities/sage/resurrection.png', cd: [95, 80, 65], mana: [100, 100, 100], maxRank: 3,
         desc: 'Hồi sinh 1 đồng minh đã gục với 70% Máu + 400 Lá chắn, hoặc hồi 45% Máu + 400 Lá chắn cho đồng minh quanh 14m.',
         kind: 'resurrect', params: { fpProp: 'sage_orb', range: 25, radius: 14, healPct: 0.7, shield: 400, color: 0x6ee7b7 },
       },
@@ -246,23 +246,23 @@ export const AGENTS_MARKSMAN_MAGE_SUPPORT = [
     passive: { name: 'Hơi Thở Thiên Nhiên', icon: '🌿', desc: 'Đi qua bụi cỏ tăng +12% Tốc chạy trong 2s.' },
     abilities: {
       C: {
-        name: 'Tái Tạo (Regrowth)', icon: '🌱', cd: [16, 15, 14, 13, 12], mana: [60, 60, 60, 60, 60], maxRank: 5,
+        name: 'Tái Tạo (Regrowth)', icon: './assets/icons/abilities/skye/regrowth.png', cd: [16, 15, 14, 13, 12], mana: [60, 60, 60, 60, 60], maxRank: 5,
         desc: 'Trang bị rồi giữ Chuột trái để vận sức tối đa 5s, hồi 55–115 (+35% AP) Máu/s (tổng 275–575) chia đều cho đồng minh xung quanh; thả chuột để dừng.',
         kind: 'skye_heal', params: { maxChannel: 5.0, fpProp: 'skye_totem', radius: 4.0, heal: 55, healPerRank: 15, apRatio: 0.35, color: 0x4ade80 },
       },
       Q: {
-        name: 'Sói Tiên Phong (Trailblazer)', icon: '🐺', cd: [14, 13, 12, 11, 10], mana: [55, 60, 65, 70, 75], maxRank: 5,
-        desc: 'Thả Sói vồ kẻ địch gây 95–215 (+70% AP) ST Phép và Choáng 1.8s.',
-        kind: 'seeker', params: { fpProp: 'skye_wolf', petType: 'skye_wolf', detectRange: 16, range: 28, speed: 17, radius: 4.8, dmg: 95, dmgPerRank: 30, apRatio: 0.7, cc: 'concuss', ccDur: 1.8, dmgType: 'magic', color: 0x22c55e },
+        name: 'Sói Tiên Phong (Trailblazer)', icon: './assets/icons/abilities/skye/trailblazer.png', cd: [14, 13, 12, 11, 10], mana: [55, 60, 65, 70, 75], maxRank: 5,
+        desc: 'Thả Sói quét địch phía trước, phát hiện sẽ đuổi theo, nhảy lên 1m rồi gây 95–215 (+70% AP) ST Phép và Choáng 1.8s.',
+        kind: 'seeker', params: { fpProp: 'skye_wolf', petType: 'skye_wolf', detectRange: 16, chaseSpeedMult: 1.15, triggerRadius: 1.4, explodeDelay: 0.45, jumpHeight: 1.0, range: 28, speed: 17, radius: 4.8, dmg: 95, dmgPerRank: 30, apRatio: 0.7, cc: 'concuss', ccDur: 1.8, dmgType: 'magic', color: 0x22c55e },
       },
       E: {
-        name: 'Ánh Sáng Dẫn Lối (Guiding Light)', icon: '🦅', cd: [12, 11, 10, 9, 8], mana: [50, 50, 50, 50, 50], maxRank: 5,
+        name: 'Ánh Sáng Dẫn Lối (Guiding Light)', icon: './assets/icons/abilities/skye/guiding_light.png', cd: [12, 11, 10, 9, 8], mana: [50, 50, 50, 50, 50], maxRank: 5,
         desc: 'Phóng Chim Ưng phát nổ gây Flash 2.0s, Lộ vị trí và 65–145 (+50% AP) ST Phép.',
         kind: 'seeker', params: { fpProp: 'skye_hawk', petType: 'skye_hawk', flying: true, detectRange: 16, range: 26, speed: 20, radius: 7.5, dmg: 65, dmgPerRank: 20, apRatio: 0.5, flashOnDetonate: true, cc: 'blind', ccDur: 2.0, reveal: true, dmgType: 'magic', color: 0xa3e635 },
       },
       X: {
-        name: 'Kẻ Truy Tìm (Seekers)', icon: '🦋', cd: [85, 72, 58], mana: [100, 100, 100], maxRank: 3,
-        desc: 'Thả 3 sinh vật truy đuổi 3 tướng địch gần nhất gây Mù 2.5s, Lộ vị trí và 130–270 (+75% AP) ST Phép.',
+        name: 'Kẻ Truy Tìm (Seekers)', icon: './assets/icons/abilities/skye/seekers.png', cd: [85, 72, 58], mana: [100, 100, 100], maxRank: 3,
+        desc: 'Thả 3 sinh vật (hiện chấm xanh trên bản đồ) truy đuổi 3 tướng địch gần nhất gây Mù 2.5s, Lộ vị trí và 130–270 (+75% AP) ST Phép.',
         kind: 'multi_seeker', params: { fpProp: 'skye_seekers', petType: 'skye_seeker', flying: true, globalSeek: true, count: 3, range: 70, speed: 19, dmg: 130, dmgPerRank: 70, apRatio: 0.75, dmgType: 'magic', cc: 'nearsight', ccDur: 2.5, reveal: true, color: 0x84cc16 },
       },
     },
@@ -279,22 +279,22 @@ export const AGENTS_MARKSMAN_MAGE_SUPPORT = [
     passive: { name: 'Thu Hồi Cầu Sinh Vật', icon: '🟢', desc: 'Kỹ năng trúng đích giảm 2s hồi chiêu các kỹ năng khác.' },
     abilities: {
       C: {
-        name: 'Vũng Axit Mosh (Mosh Pit)', icon: '🧪', cd: [14, 13, 12, 11, 10], mana: [55, 60, 65, 70, 75], maxRank: 5,
+        name: 'Vũng Axit Mosh (Mosh Pit)', icon: './assets/icons/abilities/gekko/mosh_pit.png', cd: [14, 13, 12, 11, 10], mana: [55, 60, 65, 70, 75], maxRank: 5,
         desc: 'Ném Mosh tạo vùng axit phát nổ sau 2.8s gây tổng 160–320 (+95% AP) ST Phép.',
         kind: 'zone_dot', params: { fpProp: 'gekko_mosh', range: 22, radius: 6.2, dmg: 160, dmgPerRank: 40, apRatio: 0.95, duration: 2.8, ticks: 4, pulseExplosion: true, finaleExplosion: true, pulseStyle: 'gekko_mosh', dmgType: 'magic', color: 0x84cc16 },
       },
       Q: {
-        name: 'Wingman', icon: '🐧', cd: [14, 13, 12, 11, 10], mana: [50, 55, 60, 65, 70], maxRank: 5,
-        desc: 'Thả Wingman dò địch và phát nổ gây 85–185 (+65% AP) ST Phép và Choáng 2.0s.',
-        kind: 'seeker', params: { stunConeRadius: 4.0, fpProp: 'gekko_wingman', petType: 'gekko_wingman', detectRange: 15, range: 26, speed: 14, radius: 4.8, dmg: 85, dmgPerRank: 25, apRatio: 0.65, cc: 'concuss', ccDur: 2.0, dmgType: 'magic', color: 0xfacc15 },
+        name: 'Wingman', icon: './assets/icons/abilities/gekko/wingman.png', cd: [14, 13, 12, 11, 10], mana: [50, 55, 60, 65, 70], maxRank: 5,
+        desc: 'Thả Wingman quét địch phía trước, phát hiện sẽ đuổi theo, nhảy lên 1m rồi gây 85–185 (+65% AP) ST Phép và Choáng 2.0s.',
+        kind: 'seeker', params: { stunConeRadius: 4.0, fpProp: 'gekko_wingman', petType: 'gekko_wingman', bounceWalls: true, detectRange: 15, chaseSpeedMult: 1.15, triggerRadius: 1.4, explodeDelay: 0.45, jumpHeight: 1.0, range: 26, speed: 14, radius: 4.8, dmg: 85, dmgPerRank: 25, apRatio: 0.65, cc: 'concuss', ccDur: 2.0, dmgType: 'magic', color: 0xfacc15 },
       },
       E: {
-        name: 'Dizzy', icon: '🔵', cd: [12, 11, 10, 9, 8], mana: [45, 45, 45, 45, 45], maxRank: 5,
-        desc: 'Phóng Dizzy phát nổ gây Flash 1.8s và 60–140 (+45% AP) ST Phép.',
-        kind: 'gekko_dizzy', params: { delay: 0.5, fpProp: 'gekko_dizzy', petType: 'gekko_dizzy', flying: true, detectRange: 16, range: 5.0, speed: 18, radius: 16.0, dmg: 60, dmgPerRank: 20, apRatio: 0.45, flashOnDetonate: true, cc: 'blind', ccDur: 1.8, dmgType: 'magic', color: 0x38bdf8 },
+        name: 'Dizzy', icon: './assets/icons/abilities/gekko/dizzy.png', cd: [12, 11, 10, 9, 8], mana: [45, 45, 45, 45, 45], maxRank: 5,
+        desc: 'Phóng Dizzy phát nổ trong bán kính 40m gây Flash 1.8s và 60–140 (+45% AP) ST Phép.',
+        kind: 'gekko_dizzy', params: { delay: 0.5, fpProp: 'gekko_dizzy', petType: 'gekko_dizzy', flying: true, detectRange: 40, range: 5.0, speed: 18, radius: 40.0, dmg: 60, dmgPerRank: 20, apRatio: 0.45, flashOnDetonate: true, cc: 'blind', ccDur: 1.8, dmgType: 'magic', color: 0x38bdf8 },
       },
       X: {
-        name: 'Cá Mập Thrash', icon: '🦈', cd: [85, 70, 55], mana: [100, 100, 100], maxRank: 3,
+        name: 'Cá Mập Thrash', icon: './assets/icons/abilities/gekko/thrash.png', cd: [85, 70, 55], mana: [100, 100, 100], maxRank: 3,
         desc: 'Phóng Thrash phát nổ gây 220–400 (+100% AP) ST Phép và Trói chân 2.8s.',
         kind: 'seeker', params: { explodeRadius: 4.0, fpProp: 'gekko_thrash', petType: 'gekko_thrash', detectRange: 18, range: 34, speed: 20, radius: 4.0, dmg: 220, dmgPerRank: 90, apRatio: 1.0, cc: 'root', ccDur: 2.8, dmgType: 'magic', color: 0xa855f7 },
       },
@@ -312,24 +312,24 @@ export const AGENTS_MARKSMAN_MAGE_SUPPORT = [
     passive: { name: 'Vết Ác Mộng', icon: '👁️', desc: 'Kỹ năng để lại vệt đen làm lộ diện kẻ địch qua địa hình trong 3s.' },
     abilities: {
       C: {
-        name: 'Kẻ Săn Mồi (Prowler)', icon: '🐺', cd: [13, 12, 11, 10, 9], mana: [50, 55, 60, 65, 70], maxRank: 5,
-        desc: 'Thả Prowler truy đuổi cắn địch gây 80–180 (+65% AP) ST Phép và Mù 2.4s.',
-        kind: 'seeker', params: { maxCharges: 2, stunConeRadius: 4.0, fpProp: 'fade_prowler', petType: 'fade_prowler', detectRange: 16, range: 26, speed: 16, radius: 4.5, dmg: 80, dmgPerRank: 25, apRatio: 0.65, cc: 'nearsight', ccDur: 2.4, dmgType: 'magic', color: 0x312e81 },
+        name: 'Kẻ Săn Mồi (Prowler)', icon: './assets/icons/abilities/fade/prowler.png', cd: [13, 12, 11, 10, 9], mana: [50, 55, 60, 65, 70], maxRank: 5,
+        desc: 'Thả Prowler quét địch phía trước, phát hiện sẽ đuổi theo, nhảy lên 1m rồi gây 80–180 (+65% AP) ST Phép và Mù 2.4s.',
+        kind: 'seeker', params: { maxCharges: 2, stunConeRadius: 4.0, fpProp: 'fade_prowler', petType: 'fade_prowler', detectRange: 16, chaseSpeedMult: 1.15, triggerRadius: 1.4, explodeDelay: 0.45, jumpHeight: 1.0, range: 26, speed: 16, radius: 4.5, dmg: 80, dmgPerRank: 25, apRatio: 0.65, cc: 'nearsight', ccDur: 2.4, dmgType: 'magic', color: 0x312e81 },
       },
       Q: {
-        name: 'Bắt Giữ (Seize)', icon: '⛓️', cd: [15, 14, 13, 12, 11], mana: [55, 60, 65, 70, 75], maxRank: 5,
+        name: 'Bắt Giữ (Seize)', icon: './assets/icons/abilities/fade/seize.png', cd: [15, 14, 13, 12, 11], mana: [55, 60, 65, 70, 75], maxRank: 5,
         desc: 'Ném cầu ác mộng trong 2.5s Trói chân kẻ địch 2.5s và gây 95–215 (+70% AP) ST Phép.',
         kind: 'zone_cc', params: { fpProp: 'fade_knot', range: 24, radius: 6.0, dmg: 95, dmgPerRank: 30, apRatio: 0.7, dmgType: 'magic', cc: 'root', ccDur: 2.5, duration: 2.5, pulseStyle: 'shadow_seize', color: 0x1e1b4b },
       },
       E: {
-        name: 'Ám Ảnh (Haunt)', icon: '🧿', cd: [15, 14, 13, 12, 11], mana: [50, 50, 50, 50, 50], maxRank: 5,
-        desc: 'Ném mắt Làm lộ vị trí kẻ địch trong 6s và gây 55–135 (+40% AP) ST Phép.',
-        kind: 'fade_haunt', params: { revealRadius: 20.0, fpProp: 'fade_eye', range: 8.0, radius: 20.0, duration: 6.0, dmg: 55, dmgPerRank: 20, apRatio: 0.4, dmgType: 'magic', color: 0x38bdf8 },
+        name: 'Ám Ảnh (Haunt)', icon: './assets/icons/abilities/fade/haunt.png', cd: [15, 14, 13, 12, 11], mana: [50, 50, 50, 50, 50], maxRank: 5,
+        desc: 'Ném mắt Làm lộ vị trí kẻ địch trong bán kính 40m (6s) và gây 55–135 (+40% AP) ST Phép.',
+        kind: 'fade_haunt', params: { revealRadius: 40.0, fpProp: 'fade_eye', range: 8.0, radius: 40.0, duration: 6.0, dmg: 55, dmgPerRank: 20, apRatio: 0.4, dmgType: 'magic', color: 0x38bdf8 },
       },
       X: {
-        name: 'Màn Đêm Kinh Hoàng (Nightfall)', icon: '🌑', cd: [90, 75, 60], mana: [100, 100, 100], maxRank: 3,
-        desc: 'Tung sóng ác mộng gây 200–360 (+95% AP) ST Phép, Mong Manh và Mù trong 6s.',
-        kind: 'fade_nightfall', params: { radius: 14.0, speed: 6.0, castDelay: 1.0, ccDur: 6.0, fpProp: 'fade_knot', range: 28, width: 28.0, dmg: 200, dmgPerRank: 80, apRatio: 0.95, cc: 'slow', reveal: true, dmgType: 'magic', color: 0x0f172a },
+        name: 'Màn Đêm Kinh Hoàng (Nightfall)', icon: './assets/icons/abilities/fade/nightfall.png', cd: [90, 75, 60], mana: [100, 100, 100], maxRank: 3,
+        desc: 'Tung sóng ác mộng rộng 24m gây 200–360 (+95% AP) ST Phép, Mong Manh, Mù và Lộ Diện trong 6s.',
+        kind: 'fade_nightfall', params: { fpProp: 'fade_knot', range: 28, width: 24, radius: 12.0, speed: 26.0, castDelay: 0.45, dmg: 200, dmgPerRank: 80, apRatio: 0.95, cc: 'nearsight', ccDur: 6.0, fragile: true, reveal: true, revealDur: 6.0, dmgType: 'magic', color: 0xa855f7, secondaryColor: 0xef4444 },
       },
     },
   },
@@ -345,22 +345,22 @@ export const AGENTS_MARKSMAN_MAGE_SUPPORT = [
     passive: { name: 'Cộng Hưởng Âm Thanh', icon: '🎵', desc: 'Kỹ năng buff đồng đội giúp bản thân nhận thêm +10% Tốc chạy.' },
     abilities: {
       C: {
-        name: 'Nhịp M-Pulse (M-Pulse)', icon: '🔊', cd: [14, 13, 12, 11, 10], mana: [55, 55, 55, 55, 55], maxRank: 5,
+        name: 'Nhịp M-Pulse (M-Pulse)', icon: './assets/icons/abilities/miks/m_pulse.png', cd: [14, 13, 12, 11, 10], mana: [55, 55, 55, 55, 55], maxRank: 5,
         desc: 'Ném loa sóng âm trong 3.2s hồi tổng 140–280 (+80% AP) Máu cho đồng minh, gây 120–240 (+75% AP) ST Phép và Choáng 1.0s.',
         kind: 'zone_dot', params: { fpProp: 'miks_grenade', range: 18, radius: 8.5, duration: 3.2, ticks: 4, dmg: 120, dmgPerRank: 30, apRatio: 0.75, healAllies: 35, healAlliesPerRank: 8.75, healApRatio: 0.20, pulseExplosion: true, pulseStyle: 'miks_pulse', cc: 'concuss', ccDur: 1.0, dmgType: 'magic', color: 0x22d3ee },
       },
       Q: {
-        name: 'Hòa Âm (Harmonize)', icon: '🎶', cd: [13, 12, 11, 10, 9], mana: [50, 50, 50, 50, 50], maxRank: 5,
+        name: 'Hòa Âm (Harmonize)', icon: './assets/icons/abilities/miks/harmonize.png', cd: [13, 12, 11, 10, 9], mana: [50, 50, 50, 50, 50], maxRank: 5,
         desc: 'Tăng +30% Tốc bắn và +25% Tốc chạy cho bản thân và đồng minh trong 5s.',
         kind: 'zone_buff', params: { fpProp: 'miks_speaker', range: 0, radius: 10.0, duration: 5.0, asBoost: 0.30, msBoost: 0.25, pulseStyle: 'miks_pulse', color: 0x4ade80 },
       },
       E: {
-        name: 'Dạng Sóng (Waveform)', icon: '☁️', cd: [16, 15, 14, 13, 12], mana: [50, 50, 50, 50, 50], maxRank: 5,
+        name: 'Dạng Sóng (Waveform)', icon: './assets/icons/abilities/miks/waveform.png', cd: [16, 15, 14, 13, 12], mana: [50, 50, 50, 50, 50], maxRank: 5,
         desc: 'Thả 1 cầu khói che tầm nhìn trong 12s và gây 20 ST Phép/s lên địch bên trong.',
         kind: 'smoke', params: { fpProp: 'miks_speaker', range: 30, radius: 6.2, duration: 12.0, dmgPerSec: 20, color: 0x0891b2 },
       },
       X: {
-        name: 'Địa Chấn Bass (Bassquake)', icon: '🎸', cd: [85, 72, 58], mana: [100, 100, 100], maxRank: 3,
+        name: 'Địa Chấn Bass (Bassquake)', icon: './assets/icons/abilities/miks/bassquake.png', cd: [85, 72, 58], mana: [100, 100, 100], maxRank: 3,
         desc: 'Phóng sóng âm Đẩy lùi, Làm chậm 55% trong 3.5s và gây 210–390 (+100% AP) ST Phép.',
         kind: 'line_cc', params: { fpProp: 'miks_speaker', range: 30, width: 7.5, dmg: 210, dmgPerRank: 90, apRatio: 1.0, cc: 'slow', ccDur: 3.5, knockback: true, dmgType: 'magic', color: 0x06b6d4 },
       },
@@ -377,25 +377,25 @@ export const AGENTS_MARKSMAN_MAGE_SUPPORT = [
     bio: 'Pháp sư Ghana điều khiển năng lượng tinh tú kéo địch vào hố đen, làm choáng diện rộng, thả khói sao và chia đôi bản đồ bằng Cosmic Divide.',
     colors: { primary: 0x7e22ce, secondary: 0x0f172a, accent: 0xfacc15, skin: 0x5c3a21, hair: 0xfacc15, style: 'armored' },
     baseStats: { hp: 565, hpLvl: 90, mp: 400, mpLvl: 55, ad: 55, adLvl: 2.7, armor: 29, armorLvl: 3.5, mr: 32, mrLvl: 1.7, ms: 336, as: 0.67, asLvl: 0.020 },
-    passive: { name: 'Tinh Tú Vũ Trụ', icon: '⭐', desc: 'Kỹ năng trúng địch gây thêm +22 (+16% AP) ST Phép.' },
+    passive: { name: 'Tinh Tú Vũ Trụ', icon: './assets/icons/abilities/astra/passive_astral_form.png', desc: 'Kỹ năng trúng địch gây thêm +22 (+16% AP) ST Phép.' },
     abilities: {
       C: {
-        name: 'Giếng Trọng Lực (Gravity Well)', icon: '🕳️', cd: [14, 13, 12, 11, 10], mana: [55, 60, 65, 70, 75], maxRank: 5,
+        name: 'Giếng Trọng Lực (Gravity Well)', icon: './assets/icons/abilities/astra/gravity_well.png', cd: [14, 13, 12, 11, 10], mana: [55, 60, 65, 70, 75], maxRank: 5,
         desc: 'Tạo hố đen trong 2.5s hút địch vào tâm, gây 130–270 (+85% AP) ST Phép và Mong Manh 3.5s.',
         kind: 'zone_cc', params: { fpProp: 'astra_star', range: 28, radius: 6.5, dmg: 130, dmgPerRank: 35, apRatio: 0.85, dmgType: 'magic', pullCenter: true, pulseExplosion: true, pulseStyle: 'astra_well', cc: 'fragile', ccDur: 3.5, duration: 2.5, ticks: 3, color: 0x9333ea },
       },
       Q: {
-        name: 'Xung Tinh Tú (Nova Pulse)', icon: '💫', cd: [13, 12, 11, 10, 9], mana: [55, 60, 65, 70, 75], maxRank: 5,
+        name: 'Xung Tinh Tú (Nova Pulse)', icon: './assets/icons/abilities/astra/nova_pulse.png', cd: [13, 12, 11, 10, 9], mana: [55, 60, 65, 70, 75], maxRank: 5,
         desc: 'Kích nổ ngôi sao gây 100–220 (+75% AP) ST Phép và Choáng 2.0s.',
         kind: 'projectile_aoe', params: { fpProp: 'astra_star', range: 30, radius: 5.5, speed: 50, dmg: 100, dmgPerRank: 30, apRatio: 0.75, cc: 'concuss', ccDur: 2.0, dmgType: 'magic', color: 0xc084fc },
       },
       E: {
-        name: 'Tinh Vân (Nebula)', icon: '🌌', cd: [15, 14, 13, 12, 11], mana: [45, 45, 45, 45, 45], maxRank: 5,
+        name: 'Tinh Vân (Nebula)', icon: './assets/icons/abilities/astra/nebula.png', cd: [15, 14, 13, 12, 11], mana: [45, 45, 45, 45, 45], maxRank: 5,
         desc: 'Thả cầu khói che tầm nhìn trong 12s, gây 25 (+20% AP) ST Phép/s và Làm chậm địch.',
         kind: 'smoke', params: { fpProp: 'astra_star', range: 34, radius: 6.5, duration: 12.0, dmgPerSec: 25, apRatio: 0.2, cc: 'slow', color: 0x7e22ce },
       },
       X: {
-        name: 'Phân Tách Vũ Trụ (Cosmic Divide)', icon: '🌠', cd: [95, 80, 65], mana: [100, 100, 100], maxRank: 3,
+        name: 'Phân Tách Vũ Trụ (Cosmic Divide)', icon: './assets/icons/abilities/astra/cosmic_divide.png', cd: [95, 80, 65], mana: [100, 100, 100], maxRank: 3,
         desc: 'Dựng tường năng lượng chặn đạn và tầm nhìn trong 12s, gây 65 (+45% AP) ST Phép/s lên địch chạm vào.',
         kind: 'wall', params: { fpProp: 'astra_star', range: 22, width: 45, height: 10.0, duration: 12.0, dmgPerSec: 65, apRatio: 0.45, blockBullets: true, solid: true, color: 0xa855f7 },
       },
@@ -413,22 +413,22 @@ export const AGENTS_MARKSMAN_MAGE_SUPPORT = [
     passive: { name: 'Độc Tố Phân Rã', icon: '☠️', desc: 'Địch dính độc nhận thêm +15% sát thương từ mọi nguồn.' },
     abilities: {
       C: {
-        name: 'Rắn Cắn (Snake Bite)', icon: '🐍', cd: [13, 12, 11, 10, 9], mana: [50, 55, 60, 65, 70], maxRank: 5,
+        name: 'Rắn Cắn (Snake Bite)', icon: './assets/icons/abilities/viper/snake_bite.png', cd: [13, 12, 11, 10, 9], mana: [50, 55, 60, 65, 70], maxRank: 5,
         desc: 'Bắn axit tạo vũng độc trong 5s gây tổng 150–310 (+95% AP) ST Phép và Mong Manh 1.5s.',
         kind: 'zone_dot', params: { fpProp: 'viper_vial', range: 26, radius: 5.2, dmg: 150, dmgPerRank: 40, apRatio: 0.95, duration: 5.0, ticks: 6, pulseExplosion: true, pulseStyle: 'viper_acid', cc: 'fragile', ccDur: 1.5, dmgType: 'magic', color: 0x22c55e },
       },
       Q: {
-        name: 'Cầu Độc (Poison Cloud)', icon: '🟢', cd: [15, 14, 13, 12, 11], mana: [50, 50, 50, 50, 50], maxRank: 5,
+        name: 'Cầu Độc (Poison Cloud)', icon: './assets/icons/abilities/viper/poison_cloud.png', cd: [15, 14, 13, 12, 11], mana: [50, 50, 50, 50, 50], maxRank: 5,
         desc: 'Thả cầu khí độc che tầm nhìn trong 12s và gây 35 (+28% AP) ST Phép/s.',
         kind: 'smoke', params: { fpProp: 'viper_emitter', range: 24, radius: 6.5, duration: 12.0, dmgPerSec: 35, apRatio: 0.28, color: 0x4ade80 },
       },
       E: {
-        name: 'Bức Màn Độc (Toxic Screen)', icon: '🟩', cd: [16, 15, 14, 13, 12], mana: [55, 55, 55, 55, 55], maxRank: 5,
+        name: 'Bức Màn Độc (Toxic Screen)', icon: './assets/icons/abilities/viper/toxic_screen.png', cd: [16, 15, 14, 13, 12], mana: [55, 55, 55, 55, 55], maxRank: 5,
         desc: 'Dựng màn khí độc che tầm nhìn trong 11s và gây 40 (+35% AP) ST Phép/s lên địch đi qua.',
         kind: 'wall', params: { fpProp: 'viper_emitter', range: 24, width: 26, height: 5.0, duration: 11.0, dmgPerSec: 40, apRatio: 0.35, solid: false, color: 0x22c55e },
       },
       X: {
-        name: 'Hang Ổ Của Viper (Viper\'s Pit)', icon: '☣️', cd: [90, 75, 60], mana: [100, 100, 100], maxRank: 3,
+        name: 'Hang Ổ Của Viper (Viper\'s Pit)', icon: './assets/icons/abilities/viper/vipers_pit.png', cd: [90, 75, 60], mana: [100, 100, 100], maxRank: 3,
         desc: 'Tạo vùng khí độc che tầm nhìn trong 14s, Làm chậm 1.5s và gây 65–85 (+25% AP) ST Phép/s (tổng 910–1190).',
         kind: 'zone_dot', params: { fpProp: 'viper_emitter', range: 0, radius: 15.0, dmg: 910, dmgPerRank: 140, apRatio: 3.5, duration: 14.0, ticks: 14, smokeEffect: true, viperPit: true, pulseStyle: 'viper_acid', cc: 'slow', ccDur: 1.5, dmgType: 'magic', color: 0x16a34a },
       },
@@ -446,22 +446,22 @@ export const AGENTS_MARKSMAN_MAGE_SUPPORT = [
     passive: { name: 'Mạng Lưới Công Nghệ', icon: '⚙️', desc: 'Nhận +12 Điểm hồi kỹ năng và trụ súng gây thêm sát thương theo AP.' },
     abilities: {
       C: {
-        name: 'Bầy Nano (Nanoswarm)', icon: '🦟', cd: [13, 12, 11, 10, 9], mana: [50, 55, 60, 65, 70], maxRank: 5,
+        name: 'Bầy Nano (Nanoswarm)', icon: './assets/icons/abilities/killjoy/nanoswarm.png', cd: [13, 12, 11, 10, 9], mana: [50, 55, 60, 65, 70], maxRank: 5,
         desc: 'Ném lựu đạn Nano trong 4s gây tổng 160–320 (+100% AP) ST Phép.',
         kind: 'zone_dot', params: { fpProp: 'killjoy_grenade', range: 22, radius: 5.2, dmg: 160, dmgPerRank: 40, apRatio: 1.0, duration: 4.0, ticks: 5, pulseExplosion: true, pulseStyle: 'kj_nanoswarm', dmgType: 'magic', color: 0xfacc15 },
       },
       Q: {
-        name: 'Bot Báo Động (Alarmbot)', icon: '🤖', cd: [14, 13, 12, 11, 10], mana: [50, 50, 50, 50, 50], maxRank: 5,
+        name: 'Bot Báo Động (Alarmbot)', icon: './assets/icons/abilities/killjoy/alarmbot.png', cd: [14, 13, 12, 11, 10], mana: [50, 50, 50, 50, 50], maxRank: 5,
         desc: 'Thả Alarmbot dò địch và phát nổ gây 90–190 (+65% AP) ST Phép và Mong Manh 4s.',
         kind: 'seeker', params: { fpProp: 'kj_alarmbot', petType: 'kj_alarmbot', detectRange: 8.0, explodeRadius: 2.5, range: 24, speed: 14, radius: 2.5, dmg: 90, dmgPerRank: 25, apRatio: 0.65, cc: 'fragile', ccDur: 4.0, dmgType: 'magic', color: 0xeab308 },
       },
       E: {
-        name: 'Trụ Súng Tự Động (Turret)', icon: '🔫', cd: [16, 15, 14, 13, 12], mana: [55, 55, 55, 55, 55], maxRank: 5,
+        name: 'Trụ Súng Tự Động (Turret)', icon: './assets/icons/abilities/killjoy/turret.png', cd: [16, 15, 14, 13, 12], mana: [55, 55, 55, 55, 55], maxRank: 5,
         desc: 'Đặt trụ súng tồn tại 22s tự động bắn địch gây 22–46 (+20% AP) ST Phép mỗi phát.',
         kind: 'kj_turret', params: { fpProp: 'killjoy_turret', range: 14.0, coneDeg: 150, duration: 22, dmg: 22, dmgPerRank: 6, apRatio: 0.2, dmgType: 'magic', fireRate: 3.0, color: 0xfde047 },
       },
       X: {
-        name: 'Phong Tỏa (Lockdown)', icon: '🔒', cd: [95, 80, 65], mana: [100, 100, 100], maxRank: 3,
+        name: 'Phong Tỏa (Lockdown)', icon: './assets/icons/abilities/killjoy/lockdown.png', cd: [95, 80, 65], mana: [100, 100, 100], maxRank: 3,
         desc: 'Đặt thiết bị phong tỏa, sau 4.0s phát nổ gây 220–400 (+90% AP) ST Phép và Trói chân 4.5s.',
         kind: 'zone_dot', params: { fpProp: 'killjoy_lockdown', range: 0, radius: 30.0, dmg: 220, dmgPerRank: 90, apRatio: 0.9, duration: 4.0, ticks: 2, pulseExplosion: true, finaleExplosion: true, pulseStyle: 'kj_lockdown', cc: 'root', ccDur: 4.5, dmgType: 'magic', color: 0xfacc15 },
       },
@@ -479,22 +479,22 @@ export const AGENTS_MARKSMAN_MAGE_SUPPORT = [
     passive: { name: 'Dây Nano', icon: '🕸️', desc: 'Kẻ địch bị làm chậm hoặc trói bởi Deadlock nhận thêm +12% sát thương.' },
     abilities: {
       C: {
-        name: 'Lưới Trọng Lực (GravNet)', icon: '🕸️', cd: [13, 12, 11, 10, 9], mana: [50, 55, 60, 65, 70], maxRank: 5,
+        name: 'Lưới Trọng Lực (GravNet)', icon: './assets/icons/abilities/deadlock/gravnet.png', cd: [13, 12, 11, 10, 9], mana: [50, 55, 60, 65, 70], maxRank: 5,
         desc: 'Ném lựu đạn lưới trong 4s gây 85–185 (+65% AP) ST Phép và Làm chậm 65% trong 4s.',
         kind: 'zone_cc', params: { fpProp: 'deadlock_net', range: 24, radius: 6.0, dmg: 85, dmgPerRank: 25, apRatio: 0.65, dmgType: 'magic', cc: 'slow', ccDur: 4.0, duration: 4.0, pulseStyle: 'gravnet', color: 0x38bdf8 },
       },
       Q: {
-        name: 'Cảm Biến Âm Thanh (Sonic Sensor)', icon: '📡', cd: [14, 13, 12, 11, 10], mana: [50, 50, 50, 50, 50], maxRank: 5,
+        name: 'Cảm Biến Âm Thanh (Sonic Sensor)', icon: './assets/icons/abilities/deadlock/sonic_sensor.png', cd: [14, 13, 12, 11, 10], mana: [50, 50, 50, 50, 50], maxRank: 5,
         desc: 'Đặt bẫy cảm biến tồn tại 28s gây 90–190 (+65% AP) ST Phép và Choáng 2.2s khi kích hoạt.',
         kind: 'deploy_trap', params: { fpProp: 'deadlock_sensor', range: 18, radius: 6.0, dmg: 90, dmgPerRank: 25, apRatio: 0.65, dmgType: 'magic', cc: 'concuss', ccDur: 2.2, duration: 28, color: 0x60a5fa },
       },
       E: {
-        name: 'Lưới Chắn (Barrier Mesh)', icon: '❌', cd: [17, 16, 15, 14, 13], mana: [55, 55, 55, 55, 55], maxRank: 5,
+        name: 'Lưới Chắn (Barrier Mesh)', icon: './assets/icons/abilities/deadlock/barrier_mesh.png', cd: [17, 16, 15, 14, 13], mana: [55, 55, 55, 55, 55], maxRank: 5,
         desc: 'Dựng tường chắn chữ X (800–2800 Máu tường) chặn di chuyển và đạn bắn trong 9s.',
         kind: 'deadlock_wall', params: { fpProp: 'deadlock_sensor', range: 20, width: 14, height: 5.0, duration: 9.0, solid: true, blockBullets: true, hp: 800, hpPerRank: 500, color: 0x38bdf8 },
       },
       X: {
-        name: 'Kén Hủy Diệt (Annihilation)', icon: '🕸️', cd: [85, 70, 55], mana: [100, 100, 100], maxRank: 3,
+        name: 'Kén Hủy Diệt (Annihilation)', icon: './assets/icons/abilities/deadlock/annihilation.png', cd: [85, 70, 55], mana: [100, 100, 100], maxRank: 3,
         desc: 'Bắn dây nano kéo kẻ địch về và phát nổ gây 260–460 (+125% AP) ST Phép và Choáng 2.5s.',
         kind: 'hook', params: { fpProp: 'deadlock_cocoon', range: 38, speed: 42, dmg: 260, dmgPerRank: 100, apRatio: 1.25, cc: 'stun', ccDur: 2.5, dmgType: 'magic', color: 0x38bdf8 },
       },
@@ -512,22 +512,22 @@ export const AGENTS_MARKSMAN_MAGE_SUPPORT = [
     passive: { name: 'Hệ Thống Dẫn Đường', icon: '🎯', desc: 'Kỹ năng nổ gây thêm +10% sát thương lên mục tiêu ngoài tầm bắn thường.' },
     abilities: {
       C: {
-        name: 'Drone Tàng Hình (Stealth Drone)', icon: '🛸', cd: [15, 14, 13, 12, 11], mana: [50, 50, 50, 50, 50], maxRank: 5,
+        name: 'Drone Tàng Hình (Stealth Drone)', icon: './assets/icons/abilities/tejo/stealth_drone.png', cd: [15, 14, 13, 12, 11], mana: [50, 50, 50, 50, 50], maxRank: 5,
         desc: 'Thả Drone quét trong 5s gây 65–145 (+50% AP) ST Phép, Áp chế 2.5s và Lộ vị trí.',
         kind: 'seeker', params: { fpProp: 'tejo_tablet', petType: 'tejo_drone', flying: true, detectRange: 17, range: 28, speed: 15, radius: 9.0, duration: 5.0, cc: 'suppress', ccDur: 2.5, reveal: true, dmg: 65, dmgPerRank: 20, apRatio: 0.5, dmgType: 'magic', color: 0xf59e0b },
       },
       Q: {
-        name: 'Giao Hàng Đặc Biệt (Special Delivery)', icon: '💣', cd: [12, 11, 10, 9, 8], mana: [50, 55, 60, 65, 70], maxRank: 5,
+        name: 'Giao Hàng Đặc Biệt (Special Delivery)', icon: './assets/icons/abilities/tejo/special_delivery.png', cd: [12, 11, 10, 9, 8], mana: [50, 55, 60, 65, 70], maxRank: 5,
         desc: 'Ném lựu đạn dính phát nổ gây 95–215 (+75% AP) ST Phép và Choáng 1.8s.',
         kind: 'projectile_aoe', params: { fpProp: 'tejo_tablet', range: 26, radius: 5.0, speed: 34, dmg: 95, dmgPerRank: 30, apRatio: 0.75, cc: 'concuss', ccDur: 1.8, dmgType: 'magic', color: 0xfacc15 },
       },
       E: {
-        name: 'Loạt Tên Lửa Dẫn Đường (Guided Salvo)', icon: '🚀', cd: [14, 13, 12, 11, 10], mana: [55, 60, 65, 70, 75], maxRank: 5,
+        name: 'Loạt Tên Lửa Dẫn Đường (Guided Salvo)', icon: './assets/icons/abilities/tejo/guided_salvo.png', cd: [14, 13, 12, 11, 10], mana: [55, 60, 65, 70, 75], maxRank: 5,
         desc: 'Phóng tên lửa dội xuống trong 2.4s gây tổng 145–305 (+95% AP) ST Phép.',
         kind: 'zone_dot', params: { fpProp: 'tejo_tablet', range: 35, radius: 5.5, dmg: 145, dmgPerRank: 40, apRatio: 0.95, duration: 2.4, ticks: 3, pulseExplosion: true, pulseStyle: 'tejo_salvo', dmgType: 'magic', pillar: true, color: 0xf97316 },
       },
       X: {
-        name: 'Ngày Tận Thế (Armageddon)', icon: '☄️', cd: [95, 80, 65], mana: [100, 100, 100], maxRank: 3,
+        name: 'Ngày Tận Thế (Armageddon)', icon: './assets/icons/abilities/tejo/armageddon.png', cd: [95, 80, 65], mana: [100, 100, 100], maxRank: 3,
         desc: 'Chọn điểm đầu và hướng oanh tạc 7 đợt tên lửa gây 260–480 (+120% AP) ST Phép và Choáng 2.0s.',
         kind: 'tejo_armageddon', params: { fpProp: 'tejo_tablet', range: 36, width: 7.0, waves: 7, dmg: 260, dmgPerRank: 110, apRatio: 1.2, cc: 'stun', ccDur: 2.0, dmgType: 'magic', color: 0xef4444 },
       },

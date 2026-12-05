@@ -29,6 +29,7 @@ const weaponGlbCache = new Map();
 const specialGlbCache = new Map();
 const specialPropProtoCache = new Map();
 const _agentHandsTexCache = new Map();
+const specialGltfParsedCache = new Map();
 let steveTexCache = null;
 let weaponTexCache = null;
 let contactShadowTex = null;
@@ -106,15 +107,30 @@ function loadWeaponGLTF(gunId) {
 function loadSpecialGLTF(fileName) {
   if (specialGlbCache.has(fileName)) return specialGlbCache.get(fileName);
   const url = `./assets/models/${fileName}?${MODEL_ASSET_VER}`;
-  const p = loadCachedGLTF(url).catch((err) => {
-    specialGlbCache.delete(fileName);
-    throw err;
-  });
+  const p = loadCachedGLTF(url)
+    .then((gltf) => {
+      specialGltfParsedCache.set(fileName, gltf);
+      return gltf;
+    })
+    .catch((err) => {
+      specialGlbCache.delete(fileName);
+      throw err;
+    });
   specialGlbCache.set(fileName, p);
   return p;
 }
 
 export function preloadAgentGLB(agentId) {
+  if (agentId === 'gekko') {
+    loadGekkoWingmanMesh(false).catch(() => null);
+    loadGekkoWingmanMesh(true).catch(() => null);
+    loadGekkoDizzyMesh(false).catch(() => null);
+    loadGekkoDizzyMesh(true).catch(() => null);
+    loadSpecialGLTF('gekko/thrash.glb').catch(() => null);
+  }
+  if (agentId === 'chamber') {
+    loadTourDeForceMesh().catch(() => null);
+  }
   if (!GLB_AVAILABLE_AGENTS.has(agentId)) return Promise.resolve(null);
   return loadAgentGLTF(agentId).catch(() => null);
 }
@@ -157,7 +173,48 @@ export function preloadCommonModels() {
     loadSpecialGLTF('fp_miks_grenade.glb').catch(() => null),
     loadSpecialGLTF('fp_golden_apple.glb').catch(() => null),
     loadSpecialGLTF('raze_boombot.glb').catch(() => null),
+    loadSpecialGLTF('vision_ward.glb').catch(() => null),
+    loadTourDeForceMesh().catch(() => null),
+    loadGekkoWingmanMesh(false).catch(() => null),
+    loadGekkoWingmanMesh(true).catch(() => null),
+    loadGekkoDizzyMesh(false).catch(() => null),
+    loadGekkoDizzyMesh(true).catch(() => null),
+    loadSpecialGLTF('gekko/thrash.glb').catch(() => null),
   ]);
+}
+
+export function loadTourDeForceMesh() {
+  return getCachedSpecialProp('chamber_tour_de_force', 'chamber/tour_de_force.glb', (gltf) => {
+    const clone = SkeletonUtils.clone(gltf.scene);
+    clone.rotation.y = -Math.PI / 2;
+    clone.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(clone);
+    const sz = new THREE.Vector3();
+    box.getSize(sz);
+    const sc = 1.24 / Math.max(0.1, sz.z);
+    const offsetZ = 0.25 - box.max.z * sc;
+    const wrap = new THREE.Group();
+    clone.scale.setScalar(sc);
+    clone.position.set(0, -0.014, offsetZ);
+    clone.traverse((o) => {
+      if (o.isMesh) {
+        o.frustumCulled = false;
+        if (o.material) {
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          mats.forEach((m) => {
+            if ('envMapIntensity' in m) m.envMapIntensity = 1.45;
+            if ('roughness' in m) m.roughness = Math.min(0.55, m.roughness ?? 0.35);
+          });
+        }
+      }
+    });
+    wrap.add(clone);
+    wrap.updateMatrixWorld(true);
+    const normBox = new THREE.Box3().setFromObject(wrap);
+    wrap.userData.muzzleLocalPos = new THREE.Vector3(0, 0.020, normBox.min.z - 0.005);
+    wrap.userData.preserveSharedAssets = true;
+    return wrap;
+  });
 }
 
 export function loadRazeBoombotMesh() {
@@ -190,6 +247,224 @@ export function loadMiksGrenadeMesh() {
     clone.position.set(-ctr.x * sc, -box.min.y * sc + 0.05, -ctr.z * sc);
     return clone;
   });
+}
+
+function buildNormalizedGekkoStatic(gltf, { targetSize = 1.0, groundBottom = false, rotY = 0, rotX = 0, rotZ = 0 } = {}) {
+  const clone = SkeletonUtils.clone(gltf.scene);
+  clone.rotation.set(rotX, rotY, rotZ);
+  clone.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(clone);
+  const sz = new THREE.Vector3();
+  const ctr = new THREE.Vector3();
+  box.getSize(sz);
+  box.getCenter(ctr);
+  const sc = targetSize / Math.max(0.01, sz.x, sz.y, sz.z);
+  clone.scale.setScalar(sc);
+  clone.position.set(-ctr.x * sc, groundBottom ? -box.min.y * sc : -ctr.y * sc, -ctr.z * sc);
+  clone.userData.preserveSharedAssets = true;
+  return clone;
+}
+
+function buildAnimatedGekkoThrash(gltf, { targetSize = 1.45, groundBottom = true, rotY = 0, rotX = 0, clipName = 'Walk Forward In Place' } = {}) {
+  const clone = SkeletonUtils.clone(gltf.scene);
+  clone.rotation.set(rotX, rotY, 0);
+  clone.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(clone);
+  const sz = new THREE.Vector3();
+  const ctr = new THREE.Vector3();
+  box.getSize(sz);
+  box.getCenter(ctr);
+  const sc = targetSize / Math.max(0.01, sz.x, sz.y, sz.z);
+  clone.scale.setScalar(sc);
+  clone.position.set(-ctr.x * sc, groundBottom ? -box.min.y * sc : -ctr.y * sc, -ctr.z * sc);
+
+  const root = new THREE.Group();
+  root.add(clone);
+  root.userData.preserveSharedAssets = true;
+
+  const clips = gltf.animations || [];
+  if (clips.length > 0) {
+    const mixer = new THREE.AnimationMixer(clone);
+    const clip = clips.find((c) => c.name === clipName) || clips.find((c) => /walk/i.test(c.name)) || clips[0];
+    if (clip) {
+      const action = mixer.clipAction(clip);
+      action.setLoop(THREE.LoopRepeat, Infinity);
+      action.play();
+      mixer.update(0.01);
+    }
+    root.userData.mixer = mixer;
+    root.userData.clips = clips;
+  }
+  return root;
+}
+
+export function loadGekkoWingmanMesh(isFirstPerson = false) {
+  const key = isFirstPerson ? 'gekko_wingman_fp' : 'gekko_wingman_world';
+  return getCachedSpecialProp(key, 'gekko/wingman.glb', (gltf) =>
+    buildNormalizedGekkoStatic(gltf, {
+      targetSize: isFirstPerson ? 0.22 : 1.15,
+      groundBottom: !isFirstPerson,
+      rotY: isFirstPerson ? Math.PI : -Math.PI / 2,
+    })
+  );
+}
+
+export function loadGekkoDizzyMesh(isFirstPerson = false) {
+  const key = isFirstPerson ? 'gekko_dizzy_fp' : 'gekko_dizzy_world';
+  return getCachedSpecialProp(key, 'gekko/dizzy.glb', (gltf) =>
+    buildNormalizedGekkoStatic(gltf, {
+      targetSize: isFirstPerson ? 0.20 : 0.95,
+      groundBottom: false,
+      rotY: isFirstPerson ? Math.PI : -Math.PI / 2,
+    })
+  );
+}
+
+function getGekkoThrashOpts(isFirstPerson = false) {
+  return {
+    targetSize: isFirstPerson ? 0.22 : 1.45,
+    groundBottom: !isFirstPerson,
+    rotY: isFirstPerson ? 0.4 : 0,
+    clipName: 'Walk Forward In Place',
+  };
+}
+
+export function loadGekkoThrashMesh(isFirstPerson = false) {
+  const opts = getGekkoThrashOpts(isFirstPerson);
+  const cachedGltf = specialGltfParsedCache.get('gekko/thrash.glb');
+  if (cachedGltf) {
+    return Promise.resolve(buildAnimatedGekkoThrash(cachedGltf, opts));
+  }
+  return loadSpecialGLTF('gekko/thrash.glb').then((gltf) => buildAnimatedGekkoThrash(gltf, opts));
+}
+
+export function attachGekkoCreatureMesh(targetGroup, petType, fallbackGroup = null, isFirstPerson = false, mixerTarget = null) {
+  const applyMesh = (inst) => {
+    if (fallbackGroup) fallbackGroup.visible = false;
+    inst.userData.preserveSharedAssets = true;
+    targetGroup.add(inst);
+    if (inst.userData?.mixer) {
+      targetGroup.userData.mixer = inst.userData.mixer;
+      if (mixerTarget) mixerTarget.userData.mixer = inst.userData.mixer;
+    }
+    if (!isFirstPerson) {
+      targetGroup.userData.legs = null;
+      targetGroup.userData.wings = null;
+      targetGroup.userData.tail = null;
+    }
+  };
+
+  if (petType === 'gekko_wingman') {
+    const key = isFirstPerson ? 'gekko_wingman_fp' : 'gekko_wingman_world';
+    if (specialPropProtoCache.has(key)) {
+      applyMesh(SkeletonUtils.clone(specialPropProtoCache.get(key)));
+      return;
+    }
+    loadGekkoWingmanMesh(isFirstPerson).then(applyMesh).catch(() => {});
+  } else if (petType === 'gekko_dizzy') {
+    const key = isFirstPerson ? 'gekko_dizzy_fp' : 'gekko_dizzy_world';
+    if (specialPropProtoCache.has(key)) {
+      applyMesh(SkeletonUtils.clone(specialPropProtoCache.get(key)));
+      return;
+    }
+    loadGekkoDizzyMesh(isFirstPerson).then(applyMesh).catch(() => {});
+  } else if (petType === 'gekko_thrash') {
+    const opts = getGekkoThrashOpts(isFirstPerson);
+    const cachedGltf = specialGltfParsedCache.get('gekko/thrash.glb');
+    if (cachedGltf) {
+      applyMesh(buildAnimatedGekkoThrash(cachedGltf, opts));
+      return;
+    }
+    loadGekkoThrashMesh(isFirstPerson).then(applyMesh).catch(() => {});
+  }
+}
+
+export function loadControlWardMesh() {
+  return loadSpecialGLTF('vision_ward.glb');
+}
+
+export function getCachedControlWardGLTF() {
+  return specialGltfParsedCache.get('vision_ward.glb') || null;
+}
+
+export function buildControlWardInstance(gltf, team = 'blue') {
+  if (!gltf?.scene) return null;
+  const clone = SkeletonUtils.clone(gltf.scene);
+  const isBlue = team !== 'red';
+  const tintColor = new THREE.Color(isBlue ? 0x38bdf8 : 0xfb7185);
+
+  clone.traverse((obj) => {
+    if (obj.isSkinnedMesh) {
+      obj.frustumCulled = false;
+      if (obj.skeleton) obj.skeleton.update();
+    }
+    if (obj.isMesh) {
+      obj.frustumCulled = false;
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+      if (obj.material) {
+        const list = Array.isArray(obj.material) ? obj.material : [obj.material];
+        const clonedList = list.map((m) => {
+          if (!m) return m;
+          const cm = m.clone();
+          if (cm.color) cm.color.lerp(tintColor, 0.24);
+          if ('envMapIntensity' in cm) cm.envMapIntensity = 1.2;
+          return cm;
+        });
+        obj.material = Array.isArray(obj.material) ? clonedList : clonedList[0];
+      }
+    }
+  });
+
+  clone.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  const vPos = new THREE.Vector3();
+  clone.traverse((obj) => {
+    if (obj.isMesh && obj.geometry?.attributes?.position) {
+      const posAttr = obj.geometry.attributes.position;
+      obj.updateWorldMatrix(true, false);
+      const step = Math.max(1, Math.floor(posAttr.count / 1200));
+      for (let i = 0; i < posAttr.count; i += step) {
+        if (obj.isSkinnedMesh && obj.getVertexPosition) {
+          obj.getVertexPosition(i, vPos).applyMatrix4(obj.matrixWorld);
+        } else {
+          vPos.fromBufferAttribute(posAttr, i).applyMatrix4(obj.matrixWorld);
+        }
+        box.expandByPoint(vPos);
+      }
+    }
+  });
+  if (box.isEmpty()) {
+    box.setFromObject(clone);
+  }
+
+  const sz = new THREE.Vector3();
+  const ctr = new THREE.Vector3();
+  box.getSize(sz);
+  box.getCenter(ctr);
+  const sc = 1.35 / Math.max(0.01, sz.y);
+  clone.scale.setScalar(sc);
+  clone.position.set(-ctr.x * sc, -box.min.y * sc, -ctr.z * sc);
+  clone.updateMatrixWorld(true);
+
+  const inst = new THREE.Group();
+  inst.add(clone);
+  inst.userData.preserveSharedAssets = true;
+
+  const clips = gltf.animations || [];
+  if (clips.length > 0) {
+    const idleClip = clips.find((c) => c.name === 'Idle1') || clips.find((c) => /idle/i.test(c.name));
+    if (idleClip) {
+      const mixer = new THREE.AnimationMixer(clone);
+      const action = mixer.clipAction(idleClip);
+      action.setLoop(THREE.LoopRepeat, Infinity);
+      action.play();
+      mixer.update(0.01);
+      inst.userData.mixer = mixer;
+    }
+  }
+
+  return inst;
 }
 
 export function getContactShadowTexture() {
@@ -346,11 +621,11 @@ const FP_WEAPON_PROFILES = {
   tour_de_force: {
     scale: 1.0,
     muzzleZ: -1.04,
-    basePos: [0.24, -0.195, -0.34],
-    adsPos: [0.0, -0.145, -0.25],
-    baseRot: [0.01, 0.042, -0.008],
-    rGrip: [0.012, -0.074, 0.018],
-    lHand: [-0.014, -0.036, -0.34],
+    basePos: [0.215, -0.180, -0.42],
+    adsPos: [0.0, -0.140, -0.28],
+    baseRot: [0.008, 0.036, -0.008],
+    rGrip: [-0.010, -0.060, -0.055],
+    lHand: [-0.004, -0.056, -0.34],
     handsOffset: [0, 0, 0],
     handsScale: 1.0,
   },
@@ -1157,12 +1432,9 @@ export function setSovaBowDraw(bowGrp, draw01 = 0) {
   orientSeg(u.strBot, u.botCamPos, u.nockPos);
 }
 
-// ==================== CHAMBER TOUR DE FORCE SNIPER (BOLT-ACTION + RADIANT CORE + CHAMBER SUIT HANDS) ====================
-export function createTourDeForceViewmodel(agentOrColors = null) {
-  const prof = FP_WEAPON_PROFILES.tour_de_force;
-  const g = new THREE.Group();
-  const gunBody = new THREE.Group();
-  g.add(gunBody);
+// ==================== CHAMBER TOUR DE FORCE SNIPER (GLB MODEL + PROCEDURAL FALLBACK + CHAMBER SUIT HANDS) ====================
+function buildProceduralTourDeForceBody() {
+  const fb = new THREE.Group();
 
   const matGold = new THREE.MeshStandardMaterial({ color: 0xe6b437, metalness: 0.88, roughness: 0.20 });
   const matBlack = new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.68, roughness: 0.34 });
@@ -1180,7 +1452,7 @@ export function createTourDeForceViewmodel(agentOrColors = null) {
   // Ornate fluted muzzle brake
   const muzzleBrake = new THREE.Mesh(new THREE.BoxGeometry(0.050, 0.054, 0.10), matGold);
   muzzleBrake.position.set(0, 0.032, -1.00);
-  gunBody.add(muzzleBrake);
+  fb.add(muzzleBrake);
 
   const whiteShroud = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.038, 0.34), matWhite);
   whiteShroud.position.set(0, -0.030, -0.44);
@@ -1203,7 +1475,7 @@ export function createTourDeForceViewmodel(agentOrColors = null) {
   for (let i = 0; i < 3; i++) {
     const rib = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.042, 0.018), matGold);
     rib.position.set(0, 0.030, -0.06 - i * 0.034);
-    gunBody.add(rib);
+    fb.add(rib);
   }
 
   const gripCore = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.125, 0.052), matWhite);
@@ -1242,12 +1514,43 @@ export function createTourDeForceViewmodel(agentOrColors = null) {
   const lensDisc = new THREE.Mesh(new THREE.CircleGeometry(0.018, 12), matLens);
   lensDisc.position.set(0, 0.102, 0.044);
 
-  gunBody.add(
+  fb.add(
     innerBarrel, goldShroud, goldRails, whiteShroud, whiteBevel,
     receiver, recGoldTop, radCore, boltStem, boltKnob, gripCore, triggerGuard,
     stockBar, goldCheek, goldStrut, whiteButtpad,
     scopeMount, scopeTube, scopeTurretTop, scopeTurretSide, scopeFrontBell, scopeEye, lensDisc
   );
+  return fb;
+}
+
+function attachTourDeForceBody(gunBody, isFirstPerson = true, onAttached = null) {
+  if (specialPropProtoCache.has('chamber_tour_de_force')) {
+    const inst = SkeletonUtils.clone(specialPropProtoCache.get('chamber_tour_de_force'));
+    gunBody.add(inst);
+    if (onAttached) onAttached(inst);
+    return;
+  }
+  const fb = buildProceduralTourDeForceBody();
+  gunBody.add(fb);
+  loadTourDeForceMesh()
+    .then((inst) => {
+      if (!gunBody.parent) return;
+      fb.visible = false;
+      gunBody.remove(fb);
+      gunBody.add(inst);
+      if (onAttached) onAttached(inst);
+      if (isFirstPerson) {
+        window.dispatchEvent(new CustomEvent('lov-asset-attached'));
+      }
+    })
+    .catch(() => {});
+}
+
+export function createTourDeForceViewmodel(agentOrColors = null) {
+  const prof = FP_WEAPON_PROFILES.tour_de_force;
+  const g = new THREE.Group();
+  const gunBody = new THREE.Group();
+  g.add(gunBody);
 
   const { handsGroup, rHandGroup, lHandGroup } = createDetailedFPHands(prof, agentOrColors, { fallbackId: 'chamber' });
   g.add(handsGroup);
@@ -1269,6 +1572,13 @@ export function createTourDeForceViewmodel(agentOrColors = null) {
   flash.visible = false;
   g.add(flash);
 
+  attachTourDeForceBody(gunBody, true, (inst) => {
+    const mp = inst?.userData?.muzzleLocalPos;
+    if (mp) flash.position.copy(mp);
+    else flash.position.set(0, 0.020, -0.995);
+    if (g.userData) g.userData.muzzleLocalZ = flash.position.z;
+  });
+
   const basePos = new THREE.Vector3(...prof.basePos);
   const adsPos = new THREE.Vector3(...prof.adsPos);
   const baseRot = new THREE.Euler(...prof.baseRot);
@@ -1288,7 +1598,7 @@ export function createTourDeForceViewmodel(agentOrColors = null) {
     lHandGroup,
     lHandRestPos: lHandGroup.position.clone(),
     lHandRestZ: lHandGroup.position.z,
-    muzzleLocalZ: prof.muzzleZ,
+    muzzleLocalZ: flash.position.z,
     pumpTimer: 0,
     swingTimer: 0,
     recoilKick: 0,
@@ -2449,27 +2759,48 @@ export function createFirstPersonAbilityProp(propType, agentOrColors = null, col
   } else if (propType === 'gekko_wingman' || propType === 'gekko_mosh' || propType === 'gekko_dizzy' || propType === 'gekko_thrash') {
     handPose = 'palm';
     if (propType === 'gekko_wingman') {
+      const fb = new THREE.Group();
       const body = new THREE.Mesh(new THREE.SphereGeometry(0.064, 14, 12), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35 }));
       body.scale.set(0.9, 1.25, 0.9);
       const visor = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.026, 0.045), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
       visor.position.set(0, 0.032, -0.048);
-      pivot.add(body, visor);
+      fb.add(body, visor);
+      const wrap = new THREE.Group();
+      wrap.add(fb);
+      wrap.userData.fallback = fb;
+      pivot.add(wrap);
+      pivot.position.set(0.18, -0.19, -0.44);
+      attachGekkoCreatureMesh(wrap, 'gekko_wingman', fb, true);
     } else if (propType === 'gekko_mosh') {
       const blob = new THREE.Mesh(new THREE.DodecahedronGeometry(0.068, 1), new THREE.MeshStandardMaterial({ color: 0x84cc16, emissive: 0x4d7c0f, emissiveIntensity: 0.7, roughness: 0.25 }));
       const belt = new THREE.Mesh(new THREE.TorusGeometry(0.070, 0.008, 6, 16), matPri);
       belt.rotation.x = Math.PI / 2;
       pivot.add(blob, belt);
     } else if (propType === 'gekko_thrash') {
+      const fb = new THREE.Group();
       const shark = new THREE.Mesh(new THREE.ConeGeometry(0.056, 0.16, 8), new THREE.MeshStandardMaterial({ color: 0xa855f7, emissive: 0x7e22ce, emissiveIntensity: 0.6 }));
       shark.rotation.x = -Math.PI / 2;
       const fin = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.06, 4), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
       fin.position.set(0, 0.055, 0.01);
-      pivot.add(shark, fin);
+      fb.add(shark, fin);
+      const wrap = new THREE.Group();
+      wrap.add(fb);
+      wrap.userData.fallback = fb;
+      pivot.add(wrap);
+      pivot.position.set(0.18, -0.19, -0.44);
+      attachGekkoCreatureMesh(wrap, 'gekko_thrash', fb, true, grp);
     } else {
+      const fb = new THREE.Group();
       const dizzy = new THREE.Mesh(new THREE.SphereGeometry(0.068, 14, 12), new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.8 }));
       const brow = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.02, 0.03), matGold);
       brow.position.set(0, 0.03, -0.056);
-      pivot.add(dizzy, brow);
+      fb.add(dizzy, brow);
+      const wrap = new THREE.Group();
+      wrap.add(fb);
+      wrap.userData.fallback = fb;
+      pivot.add(wrap);
+      pivot.position.set(0.18, -0.19, -0.44);
+      attachGekkoCreatureMesh(wrap, 'gekko_dizzy', fb, true);
     }
   } else if (propType === 'skye_wolf' || propType === 'skye_hawk' || propType === 'skye_totem' || propType === 'skye_seekers') {
     handPose = 'palm';
@@ -2913,6 +3244,14 @@ export function createFirstPersonWeapon(gunId = 'spectre', agentOrColors = null,
     return g;
   }
 
+  if (!isFirstPerson && gunId === 'tour_de_force') {
+    const g = new THREE.Group();
+    const gunBody = new THREE.Group();
+    g.add(gunBody);
+    attachTourDeForceBody(gunBody, false);
+    return g;
+  }
+
   const gun = WEAPONS[gunId] || WEAPONS.spectre;
   const prof = FP_WEAPON_PROFILES[gun.id] || FP_WEAPON_PROFILES.spectre;
   const g = new THREE.Group();
@@ -3141,7 +3480,7 @@ function setRigWeapon(root, gunId) {
   root.updateMatrixWorld(true);
   mount.getWorldScale(_vTmp);
   const trueScale = Math.max(0.0005, (_vTmp.x + _vTmp.y + _vTmp.z) / 3);
-  const gunWorldScale = 1.08;
+  const gunWorldScale = gunId === 'tour_de_force' ? 0.96 : 1.08;
   weap.scale.setScalar(gunWorldScale / trueScale);
 
   // Align gun (-Z muzzle, +Y top) to point straight forward (+Z in character space, +Y up)!
@@ -3149,7 +3488,7 @@ function setRigWeapon(root, gunId) {
   // Using body-mounted weaponAnchor synced smoothly to rHand guarantees ZERO crooked/floor-pointing guns!
   if (u.weaponAnchorIsBody) {
     weap.rotation.set(0, Math.PI, 0); // maps gun -Z muzzle -> +Z character forward!
-    weap.position.set(0, 0, 0);
+    weap.position.set(0, 0, gunId === 'tour_de_force' ? 0.10 : 0);
   } else if (u.isGLB && u.bones?.rHand) {
     // Rotate from hand bone local space into character forward (+Z)
     mount.getWorldQuaternion(_qWorld);

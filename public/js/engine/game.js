@@ -172,7 +172,7 @@ export class GameEngine {
       const mesh = createChampionMesh(agent, r.team);
       mesh.position.set(spawn.x, getGroundHeight(spawn.x, spawn.z), spawn.z);
       if (isLocal) mesh.visible = false;
-      const glowOutline = this.abilities?.vfx?.createTargetGlowOutline?.(2.05, 0.72, 0x38bdf8);
+      const glowOutline = this.abilities?.vfx?.createTargetGlowOutline?.(2.05, 0.65, 0xff4655);
       if (glowOutline) mesh.add(glowOutline);
       this.scene.add(mesh);
 
@@ -232,6 +232,7 @@ export class GameEngine {
         glowOutline: glowOutline || null,
         brushId: null,
         revealedUntil: 0,
+        brushRevealedUntil: 0,
         recallTimer: 0,
         damageLog: new Map(),
       };
@@ -401,7 +402,7 @@ export class GameEngine {
   }
 
   _triggerNeonSprintDash(unit) {
-    if (!unit?.alive || unit.stasis || unit.stunUntil > this.time) return;
+    if (!unit?.alive || unit.stasis || unit.knockup || unit.stunUntil > this.time) return;
     const now = this.time;
     if ((unit.neonDashCdUntil || 0) > now) return;
     const dashCost = unit.agent?.abilities?.E?.params?.dashEnergyCost ?? 5;
@@ -461,7 +462,9 @@ export class GameEngine {
   }
 
   equipChamberTourDeForce(unit) {
-    if (!unit?.isLocalPlayer) return;
+    if (!unit) return;
+    unit.reloadingUntil = 0;
+    if (!unit.isLocalPlayer) return;
     if (this.fpWeapon) this.camera.remove(this.fpWeapon);
     this.fpWeapon = createTourDeForceViewmodel(unit.agent);
     this.camera.add(this.fpWeapon);
@@ -550,6 +553,12 @@ export class GameEngine {
     c.dashing3D = false;
     c.hoverUntil = 0;
     c.yoruTpFlashUntil = 0;
+    c.phoenixTpFlashUntil = 0;
+    c.knockup = null;
+    c.sovaGlowUntil = 0;
+    c.glowingUntil = 0;
+    c.revealedUntil = 0;
+    c.brushRevealedUntil = 0;
     if (c.skyeHealChannel?.active && !removeWorldDeployables) {
       this.abilities?.stopSkyeHealChannel?.(c);
     } else {
@@ -656,7 +665,7 @@ export class GameEngine {
     p.abilityCharges = {};
     this.scene.remove(p.mesh);
     p.mesh = createChampionMesh(newAgent, p.team);
-    const glowOutline = this.abilities?.vfx?.createTargetGlowOutline?.(2.05, 0.72, 0x38bdf8);
+    const glowOutline = this.abilities?.vfx?.createTargetGlowOutline?.(2.05, 0.65, 0xff4655);
     if (glowOutline) p.mesh.add(glowOutline);
     p.glowOutline = glowOutline || null;
     p.mesh.position.copy(p.pos);
@@ -788,7 +797,7 @@ export class GameEngine {
           }, 180);
         }
       }
-      else if (e.code === kb.jump && this.localPlayer.pos.y <= this._getSurfaceHeight(this.localPlayer.pos.x, this.localPlayer.pos.z, this.localPlayer.pos.y) + 0.12 && this.localPlayer.alive) {
+      else if (e.code === kb.jump && !this.localPlayer.knockup && this.localPlayer.pos.y <= this._getSurfaceHeight(this.localPlayer.pos.x, this.localPlayer.pos.z, this.localPlayer.pos.y) + 0.12 && this.localPlayer.alive) {
         this.localPlayer.velY = 8.1;
       } else {
         for (let i = 1; i <= 6; i++) {
@@ -896,7 +905,7 @@ export class GameEngine {
             return;
           }
         }
-        if (p?.steveRodActive) {
+        if (p?.steveRodActive && !p.knockup && !p.stasis && !((p.stunUntil || 0) > this.time) && !((p.suppressUntil || 0) > this.time)) {
           if (p.steveHookedTarget && p.steveHookedTarget.alive) {
             const tgt = p.steveHookedTarget;
             const dx = p.pos.x - tgt.pos.x;
@@ -1007,7 +1016,17 @@ export class GameEngine {
       }
       u.isMoving = msg.moving;
       u.gunId = msg.gunId || 'spectre';
-      u.revealedUntil = msg.revealed ? this.time + 0.5 : 0;
+      if (typeof msg.chamberUltActive === 'boolean') {
+        if (msg.chamberUltActive && u.alive) {
+          if (!u.chamberUlt) u.chamberUlt = { active: true, ammo: 5, maxAmmo: 5 };
+          else u.chamberUlt.active = true;
+        } else if (u.chamberUlt?.active) {
+          u.chamberUlt.active = false;
+        }
+      } else if (!u.alive && u.chamberUlt?.active) {
+        u.chamberUlt.active = false;
+      }
+      if (msg.revealed) u.revealedUntil = Math.max(u.revealedUntil || 0, this.time + 0.5);
       u.kills = msg.kills; u.deaths = msg.deaths; u.assists = msg.assists; u.cs = msg.cs;
       if (Array.isArray(msg.items)) u.items = msg.items;
     });
@@ -1201,75 +1220,91 @@ export class GameEngine {
     return tMin <= tMax && tMax >= 0 && tMin <= 1;
   }
 
+  _isVisionLineBlocked(ox, oz, ux, uz) {
+    const dx = ux - ox;
+    const dz = uz - oz;
+    const dist = Math.hypot(dx, dz);
+    if (dist <= 1.2) return false;
+    const nx = dx / dist;
+    const nz = dz / dist;
+    if (dist > 1.8) {
+      const hitWall = raycastMapWalls({ x: ox, y: 1.2, z: oz }, { x: nx, y: 0, z: nz }, dist - 0.5);
+      if (hitWall !== null) return true;
+    }
+    for (const sm of this.abilities.smokes) {
+      const uIn = Math.hypot(ux - sm.x, uz - sm.z) <= sm.radius;
+      const oIn = Math.hypot(ox - sm.x, oz - sm.z) <= sm.radius;
+      if (uIn !== oIn) return true;
+      if (!uIn && !oIn && this._segIntersectsCircleXZ(ox, oz, ux, uz, sm.x, sm.z, sm.radius * 0.92)) {
+        return true;
+      }
+    }
+    for (const dw of this.abilities.walls) {
+      if (this._segIntersectsWallXZ(ox, oz, ux, uz, dw)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   isUnitVisibleToTeam(unit, observerTeam) {
     if (!unit.alive) return false;
     if (unit.team === observerTeam) return true;
 
-    const lp = this.localPlayer;
-    if (lp && observerTeam === lp.team) {
-      if (Math.hypot(unit.pos.x - lp.pos.x, unit.pos.z - lp.pos.z) > 80) return false;
-    }
+    const now = this.time;
+    const isRevealed =
+      (unit.glowingUntil || 0) > now ||
+      (unit.revealedUntil || 0) > now ||
+      (unit.sovaGlowUntil || 0) > now;
+    if (isRevealed) return true;
 
-    if ((unit.glowingUntil || 0) > this.time) return true;
-    if (unit.skillStealthUntil > this.time) return false;
+    if ((unit.skillStealthUntil || 0) > now) return false;
 
-    const isRevealed = (unit.revealedUntil || 0) > this.time;
-    if (unit.brushId && !isRevealed) {
-      let spottedInBrush = false;
+    const ux = unit.pos.x;
+    const uz = unit.pos.z;
+
+    if (unit.brushId && (unit.brushRevealedUntil || 0) <= now) {
       for (const ally of this.champions) {
         if (!ally.alive || ally.team !== observerTeam) continue;
-        if (ally.brushId === unit.brushId || Math.hypot(ally.pos.x - unit.pos.x, ally.pos.z - unit.pos.z) <= 3.5) {
-          spottedInBrush = true;
-          break;
+        if ((ally.brushId === unit.brushId || Math.hypot(ally.pos.x - ux, ally.pos.z - uz) <= 3.5) &&
+            !this._isVisionLineBlocked(ally.pos.x, ally.pos.z, ux, uz)) {
+          return true;
         }
       }
-      if (!spottedInBrush) {
-        for (const w of this.entities.wards) {
-          if (w.team === observerTeam && Math.hypot(w.x - unit.pos.x, w.z - unit.pos.z) <= w.radius) {
-            spottedInBrush = true;
-            break;
-          }
+      for (const w of this.entities.wards) {
+        if (w.team === observerTeam && (w.until || 0) > now &&
+            Math.hypot(w.x - ux, w.z - uz) <= (w.radius || 14) &&
+            !this._isVisionLineBlocked(w.x, w.z, ux, uz)) {
+          return true;
         }
       }
-      if (!spottedInBrush) return false;
+      return false;
     }
 
-    if (!isRevealed) {
-      const observers = [];
-      for (const a of this.champions) {
-        if (a.alive && a.team === observerTeam && Math.hypot(a.pos.x - unit.pos.x, a.pos.z - unit.pos.z) <= 80) {
-          observers.push(a);
-        }
+    for (const w of this.entities.wards) {
+      if (w.team === observerTeam && (w.until || 0) > now &&
+          Math.hypot(w.x - ux, w.z - uz) <= (w.radius || 14) &&
+          !this._isVisionLineBlocked(w.x, w.z, ux, uz)) {
+        return true;
       }
-      if (observers.length === 0) return false;
-
-      // Two-way isolation across all Smokes and Ability Walls
-      let anyClear = false;
-      for (const obs of observers) {
-        const dObs = Math.hypot(obs.pos.x - unit.pos.x, obs.pos.z - unit.pos.z);
-        if (dObs <= 2.6) { anyClear = true; break; }
-        let blocked = false;
-        for (const sm of this.abilities.smokes) {
-          const uIn = Math.hypot(unit.pos.x - sm.x, unit.pos.z - sm.z) <= sm.radius;
-          const oIn = Math.hypot(obs.pos.x - sm.x, obs.pos.z - sm.z) <= sm.radius;
-          if (uIn !== oIn) { blocked = true; break; }
-          if (!uIn && !oIn && this._segIntersectsCircleXZ(obs.pos.x, obs.pos.z, unit.pos.x, unit.pos.z, sm.x, sm.z, sm.radius * 0.92)) {
-            blocked = true;
-            break;
-          }
-        }
-        if (blocked) continue;
-        for (const dw of this.abilities.walls) {
-          if (this._segIntersectsWallXZ(obs.pos.x, obs.pos.z, unit.pos.x, unit.pos.z, dw)) {
-            blocked = true;
-            break;
-          }
-        }
-        if (!blocked) { anyClear = true; break; }
-      }
-      if (!anyClear) return false;
     }
-    return true;
+
+    for (const t of this.entities.turrets) {
+      if (t.alive && t.team === observerTeam && isInTurretRange(t, ux, uz) &&
+          !this._isVisionLineBlocked(t.pos.x, t.pos.z, ux, uz)) {
+        return true;
+      }
+    }
+
+    const CHAMP_VISION_RANGE = 38;
+    for (const obs of this.champions) {
+      if (!obs.alive || obs.team !== observerTeam) continue;
+      if (Math.hypot(obs.pos.x - ux, obs.pos.z - uz) <= CHAMP_VISION_RANGE &&
+          !this._isVisionLineBlocked(obs.pos.x, obs.pos.z, ux, uz)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   _cancelPingWheel() {
@@ -1343,7 +1378,7 @@ export class GameEngine {
   }
 
   reloadWeapon(unit) {
-    if (!unit.alive || unit.agent?.noGun || unit.reloadingUntil > this.time || unit.ammo >= unit.maxAmmo) return;
+    if (!unit.alive || unit.knockup || unit.agent?.noGun || unit.chamberUlt?.active || unit.chamberQActive || unit.razeUlt?.active || unit.jettUlt?.active || unit.reloadingUntil > this.time || unit.ammo >= unit.maxAmmo) return;
     const gun = WEAPONS[unit.gunId || 'spectre'];
     const reloadMult = unit.agent.id === 'waylay' ? 0.8 : 1.0;
     const reloadDur = gun.reload * reloadMult;
@@ -1425,7 +1460,7 @@ export class GameEngine {
   }
 
   tryFireWeapon(unit, isBot = false, isAirburst = false) {
-    if (!unit.alive || unit.stasis || unit.stunUntil > this.time || unit.suppressUntil > this.time) return;
+    if (!unit.alive || unit.stasis || unit.knockup || unit.stunUntil > this.time || unit.suppressUntil > this.time) return;
     if (unit.equippedAbility) return;
     if ((unit.yoruUltUntil || 0) > this.time) return;
     if (unit.steveShieldBlocking) return;
@@ -1654,15 +1689,29 @@ export class GameEngine {
       const upAxis = Math.abs(baseDir.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
       const rightVec = new THREE.Vector3().crossVectors(baseDir, upAxis).normalize();
       const upVec = new THREE.Vector3().crossVectors(rightVec, baseDir).normalize();
-      const muzzleOrigin = eyePos
-        .clone()
-        .addScaledVector(rightVec, isScoped ? 0.02 : 0.22)
-        .addScaledVector(upVec, isScoped ? -0.05 : -0.14)
-        .addScaledVector(baseDir, 0.72);
 
       const range = 110;
       const hit = this.raycastTargets(unit.team, eyePos, dir, range, false);
       const endPt = hit ? hit.point : eyePos.clone().addScaledVector(dir, range);
+      const hitDist = hit ? hit.point.distanceTo(eyePos) : range;
+      let muzzleOrigin;
+      if (unit.isLocalPlayer && !isScoped && this.fpWeapon?.userData?.flash) {
+        this.fpWeapon.updateMatrix();
+        const flashLocal = this.fpWeapon.userData.flash.position.clone().applyMatrix4(this.fpWeapon.matrix);
+        const fwdDist = Math.max(0.25, Math.min(-flashLocal.z, hitDist - 0.15));
+        muzzleOrigin = eyePos
+          .clone()
+          .addScaledVector(rightVec, flashLocal.x)
+          .addScaledVector(upVec, flashLocal.y)
+          .addScaledVector(baseDir, fwdDist);
+      } else {
+        const maxFwd = Math.max(0.25, Math.min(1.38, hitDist - 0.15));
+        muzzleOrigin = eyePos
+          .clone()
+          .addScaledVector(rightVec, isScoped ? 0.02 : 0.20)
+          .addScaledVector(upVec, isScoped ? -0.05 : -0.10)
+          .addScaledVector(baseDir, isScoped ? Math.min(0.85, maxFwd) : maxFwd);
+      }
 
       this.abilities.vfx.spawnElementalBeam(muzzleOrigin, endPt, 'cosmic', 0xfacc15, 0.09, 0.28);
       if (unit.isLocalPlayer) {
@@ -1671,6 +1720,7 @@ export class GameEngine {
           const u = this.fpWeapon.userData;
           u.recoilKick = 1.0;
           u.recoilYaw = (Math.random() - 0.5) * 0.02;
+          if (u.flashSprite?.material) u.flashSprite.material.rotation = Math.random() * Math.PI * 2;
           if (u.flash) u.flash.visible = true;
           if (this.fpMuzzleLight) this.fpMuzzleLight.intensity = 1.8;
           this._muzzleFlashTimer = 0.05;
@@ -2121,7 +2171,9 @@ export class GameEngine {
 
   onUnitDamaged(attacker, target, dealt, crit, killed, headshot = false, meta = {}) {
     if (attacker?.isChampion && target?.isChampion && attacker.team !== target.team && dealt > 0) {
-      attacker.revealedUntil = Math.max(attacker.revealedUntil || 0, this.time + 3.0);
+      if (attacker.brushId || (attacker.skillStealthUntil || 0) > this.time) {
+        attacker.brushRevealedUntil = Math.max(attacker.brushRevealedUntil || 0, this.time + 3.0);
+      }
     }
     if (!target || dealt <= 0) return;
     if (attacker?.isChampion) {
@@ -2335,6 +2387,9 @@ export class GameEngine {
 
       this.hud.showAnnouncement(title, `${killerUnit.agent.name} đã hạ gục ${victim.agent.name}`, killerUnit.agent, victim.agent);
       this.hud.addKillFeed(killerUnit.agent.name, victim.agent.name, killerUnit.team);
+      if (killerUnit.isLocalPlayer) {
+        this.hud.showKillSkullBanner?.(killerUnit.agent, killerUnit.multiKillCount || 1);
+      }
       soundEngine.playTakedown({
         isLocalKiller: !!killerUnit.isLocalPlayer,
         isLocalAssister: localAssisted,
@@ -2379,6 +2434,7 @@ export class GameEngine {
     champ.alive = true;
     champ.pos.set(rx, getGroundHeight(rx, rz), rz);
     champ.velY = 0;
+    champ.knockup = null;
     champ.hp = champ.maxHp;
     champ.mp = champ.maxMp;
     champ.ammo = champ.maxAmmo;
@@ -2685,7 +2741,7 @@ export class GameEngine {
 
   useActiveItem(champ, slotIdx) {
     const itemId = champ.items[slotIdx];
-    if (!itemId || !champ.alive) return;
+    if (!itemId || !champ.alive || champ.knockup) return;
     const it = ITEM_MAP[itemId];
     if (!it) return;
     const now = this.time;
@@ -2733,7 +2789,7 @@ export class GameEngine {
   }
 
   startRecall(champ) {
-    if (!champ.alive || champ.recallTimer > 0) return;
+    if (!champ.alive || champ.knockup || champ.recallTimer > 0) return;
     if (champ.skyeHealChannel?.active) this.abilities?.stopSkyeHealChannel?.(champ);
     else if (champ.equippedAbility) champ.equippedAbility = null;
     champ.recallTimer = 6.0;
@@ -2848,7 +2904,7 @@ export class GameEngine {
           hp: p.hp, maxHp: p.maxHp, shield: p.shield, mp: p.mp,
           level: p.level, alive: p.alive, respawnRem: !p.alive ? Math.max(0, (p.respawnAt || 0) - this.time) : 0,
           moving: !!p.isMoving,
-          gunId: p.gunId, revealed: (p.revealedUntil || 0) > this.time,
+          gunId: p.gunId, chamberUltActive: !!p.chamberUlt?.active, revealed: (p.revealedUntil || 0) > this.time,
           kills: p.kills, deaths: p.deaths, assists: p.assists, cs: p.cs, items: p.items,
         });
       }
@@ -3016,7 +3072,7 @@ export class GameEngine {
       if (c.isLocalPlayer) {
         c.isMoving = false;
         const isDashing = (c.dashingUntil || 0) > now;
-        if (!c.stasis && !(c.stunUntil > now) && !(c.rootUntil > now) && !(c.pullLockUntil > now) && !isDashing) {
+        if (!c.stasis && !c.knockup && !(c.stunUntil > now) && !(c.rootUntil > now) && !(c.pullLockUntil > now) && !isDashing) {
           let moveF = 0, moveR = 0;
           if (this.keysDown.has(kb.moveForward)) moveF += 1;
           if (this.keysDown.has(kb.moveBackward)) moveF -= 1;
@@ -3050,7 +3106,11 @@ export class GameEngine {
         }
 
         if (c.equippedAbility?.isSovaBow && c.equippedAbility.charging) {
-          c.equippedAbility.charge01 = Math.min(1, (c.equippedAbility.charge01 || 0) + dt * 1.15);
+          if (c.knockup || c.stasis || (c.stunUntil || 0) > now) {
+            c.equippedAbility.charging = false;
+          } else {
+            c.equippedAbility.charge01 = Math.min(1, (c.equippedAbility.charge01 || 0) + dt * 1.15);
+          }
         }
 
         const gun = WEAPONS[c.gunId || 'spectre'];
@@ -3063,6 +3123,25 @@ export class GameEngine {
         updateBotAI(c, this, dt);
       }
 
+      if (c.knockup) {
+        const ku = c.knockup;
+        const isAuthoritativeKu = c.isLocalPlayer || (c.isBot && !isClientFollower);
+        if (isAuthoritativeKu && ku.remainingDist > 0) {
+          const step = Math.min(ku.remainingDist, ku.speed * dt);
+          const prevX = c.pos.x;
+          const prevZ = c.pos.z;
+          const probe = { x: prevX + ku.dirX * step, y: 0, z: prevZ + ku.dirZ * step };
+          resolveSweptWallCollisions(prevX, prevZ, probe, c.radius || 0.75, this.abilities.walls);
+          c.pos.x = probe.x;
+          c.pos.z = probe.z;
+          ku.remainingDist -= step;
+        }
+        if (ku.maxUntil && now >= ku.maxUntil) {
+          c.knockup = null;
+          this.abilities?._onKnockupLanded?.(c, ku);
+        }
+      }
+
       const floorY = this.abilities.isoDuel && (c === this.abilities.isoDuel.caster || c === this.abilities.isoDuel.target)
         ? 85.4
         : this._getSurfaceHeight(c.pos.x, c.pos.z, c.pos.y);
@@ -3071,7 +3150,7 @@ export class GameEngine {
       } else if (c.pos.y > floorY + 0.02 || c.velY > 0) {
         c.velY -= 21 * dt;
         // Jett Passive (Drift): hold Jump while airborne to slow-fall glide
-        if (c.agent?.id === 'jett' && c.isLocalPlayer && c.pos.y > floorY + 0.15 && c.velY < 0 && this.keysDown.has(kb.jump)) {
+        if (c.agent?.id === 'jett' && c.isLocalPlayer && !c.knockup && c.pos.y > floorY + 0.15 && c.velY < 0 && this.keysDown.has(kb.jump)) {
           c.velY = Math.max(c.velY, -2.2);
         }
         c.pos.y += c.velY * dt;
@@ -3079,10 +3158,20 @@ export class GameEngine {
           c.pos.y = floorY;
           c.velY = 0;
           resolveCircleCollisions(c.pos, 0.75, this.abilities.walls);
+          if (c.knockup) {
+            const ku = c.knockup;
+            c.knockup = null;
+            this.abilities?._onKnockupLanded?.(c, ku);
+          }
         }
       } else {
         c.pos.y = floorY;
         c.velY = 0;
+        if (c.knockup && now >= (c.knockup.startedAt || 0) + 0.08) {
+          const ku = c.knockup;
+          c.knockup = null;
+          this.abilities?._onKnockupLanded?.(c, ku);
+        }
       }
 
       c.brushId = getBrushIdAt(c.pos.x, c.pos.z);
@@ -3093,9 +3182,12 @@ export class GameEngine {
       const distToCam = this.localPlayer ? Math.hypot(c.pos.x - this.localPlayer.pos.x, c.pos.z - this.localPlayer.pos.z) : 0;
       const inRange80 = distToCam <= 80;
       if (c.glowOutline) {
-        c.glowOutline.visible = !c.isLocalPlayer && c.alive && inRange80 && ((c.glowingUntil || 0) > now || (c.revealedUntil || 0) > now);
+        const isEnemyToLocal = !this.localPlayer || c.team !== this.localPlayer.team;
+        const isGlowing = !c.isLocalPlayer && isEnemyToLocal && c.alive && ((c.glowingUntil || 0) > now || (c.revealedUntil || 0) > now || (c.sovaGlowUntil || 0) > now);
+        c.glowOutline.visible = isGlowing;
+        if (isGlowing) this.abilities?.vfx?.updateTargetGlowOutline?.(c.glowOutline, now);
       }
-      const shouldAnim = c.isLocalPlayer || (inRange80 && (distToCam < 52 || ((this._frameCounter + (c.slot || 0)) % 3 === 0)));
+      const shouldAnim = c.isLocalPlayer || ((inRange80 || c.glowOutline?.visible) && (distToCam < 52 || ((this._frameCounter + (c.slot || 0)) % 3 === 0)));
       if (shouldAnim) {
         animateChampionMesh(c.mesh, distToCam >= 52 ? dt * 3 : dt, {
           alive: c.alive,
@@ -3110,10 +3202,10 @@ export class GameEngine {
           throwing: (c.throwAnimUntil || 0) > now,
           castAnim: c.castAnim,
           ultFormActive: (c.ultFormUntil || 0) > now,
-          gunId: c.gunId,
+          gunId: c.chamberUlt?.active ? 'tour_de_force' : c.gunId,
           hasShield: c.shield > 0,
           stasis: c.stasis,
-          visible: !c.isLocalPlayer && visibleToLocal && inRange80,
+          visible: !c.isLocalPlayer && visibleToLocal && (inRange80 || !!c.glowOutline?.visible),
           ccFlags: {
             blind: (c.blindUntil || 0) > now,
             nearsight: (c.nearsightUntil || 0) > now,
@@ -3125,7 +3217,7 @@ export class GameEngine {
           },
         });
       } else {
-        c.mesh.visible = !c.isLocalPlayer && visibleToLocal && inRange80;
+        c.mesh.visible = !c.isLocalPlayer && visibleToLocal && (inRange80 || !!c.glowOutline?.visible);
       }
     }
 
@@ -3244,7 +3336,7 @@ export class GameEngine {
 
   fireJettKnives(unit, throwAll = false) {
     const ju = unit?.jettUlt;
-    if (!ju || !ju.active || ju.knives <= 0) return;
+    if (!ju || !ju.active || !unit.alive || unit.stasis || unit.knockup || (unit.stunUntil || 0) > this.time || (unit.suppressUntil || 0) > this.time || ju.knives <= 0) return;
     if (!throwAll && this.time < (ju.nextFireAt || 0)) return;
     ju.nextFireAt = this.time + 0.18;
 
@@ -3547,6 +3639,7 @@ export class GameEngine {
       }
       if (this.fpEquippedAbilityRig) {
         this.fpEquippedAbilityRig.visible = true;
+        this.fpEquippedAbilityRig.userData?.mixer?.update(dt);
         if (eq.isSovaBow) {
           setSovaBowDraw(this.fpEquippedAbilityRig, eq.charging ? (eq.charge01 || 0) : 0);
           this.fpEquippedAbilityRig.position.y = Math.sin(this.time * 2.5) * 0.004;
@@ -3586,6 +3679,7 @@ export class GameEngine {
       } else {
         abilityCasting = true;
         this.fpAbilityRig.visible = true;
+        this.fpAbilityRig.userData?.mixer?.update(dt);
         if (a.isBow) {
           const draw = frac < 0.52 ? (frac / 0.52) : frac < 0.68 ? 1.0 : Math.max(0, 1 - (frac - 0.68) / 0.14);
           setSovaBowDraw(this.fpEquippedAbilityRig || this.fpAbilityRig, draw);
@@ -3626,7 +3720,9 @@ export class GameEngine {
 
       const reloadGun = WEAPONS[p.gunId || 'spectre'];
       const reloadDur = reloadGun?.reload || 1.6;
-      const reloadRem = Math.max(0, (p.reloadingUntil || 0) - this.time);
+      const reloadRem = (p.chamberUlt?.active || p.chamberQActive || p.razeUlt?.active || p.jettUlt?.active)
+        ? 0
+        : Math.max(0, (p.reloadingUntil || 0) - this.time);
       const isReloading = reloadRem > 0;
       const rProg = isReloading ? Math.max(0, Math.min(1, 1 - reloadRem / reloadDur)) : 0;
       const reloadTilt = isReloading ? Math.sin(rProg * Math.PI) : 0;
@@ -3718,6 +3814,11 @@ export class GameEngine {
       const yoruRem = p.alive ? Math.max(0, (p.yoruTpFlashUntil || 0) - now) : 0;
       yoruTpEl.style.opacity = yoruRem > 0 ? String(Math.min(1, yoruRem / 0.36).toFixed(2)) : '0';
     }
+    const phoenixTpEl = document.getElementById('fx-phoenix-tp');
+    if (phoenixTpEl) {
+      const phRem = p.alive ? Math.max(0, (p.phoenixTpFlashUntil || 0) - now) : 0;
+      phoenixTpEl.style.opacity = phRem > 0 ? String(Math.min(1, phRem / 0.45).toFixed(2)) : '0';
+    }
 
     // Enemy Yoru Ultimate proximity warning within 3m (#fx-yoru-near)
     const yoruNear = p.alive && this.champions.some(
@@ -3737,7 +3838,10 @@ export class GameEngine {
       let isUltExpireRed = false;
       if (p.alive) {
         const aid = p.agent?.id;
-        if (aid === 'phoenix' && (this.abilities.anchors.get(`${p.id}_X`)?.until || 0) > now) {
+        if (aid === 'phoenix' && (
+          (this.abilities.anchors.get(`${p.id}_X`)?.until || 0) > now ||
+          this.abilities.pendingTeleports.some((tp) => tp.unit === p && tp.isPhoenixReturn)
+        )) {
           activeUltClass = 'ult-phoenix';
         } else if (aid === 'neon' && (p.neonUltUntil || 0) > now) {
           activeUltClass = 'ult-neon';
@@ -3811,6 +3915,8 @@ export class GameEngine {
 
   resetPracticeMap() {
     this.time = 0;
+    this._enemyTargetCache = {};
+    this._enemyTargetCacheFrame = -1;
     this.blueKills = 0;
     this.redKills = 0;
     this.firstBloodDone = false;
@@ -3836,13 +3942,14 @@ export class GameEngine {
     const worldLayer = document.getElementById('world-ui-layer');
     if (worldLayer) worldLayer.innerHTML = '';
     this.hud?.worldBars?.clear?.();
+    this.hud?.hideKillSkullBanner?.();
     document.getElementById('hit-target-hp')?.classList.add('hidden');
     for (const hid of ['hud-announcement', 'death-overlay', 'recall-bar-wrap', 'skye-channel-bar-wrap', 'turret-aggro-warn', 'brush-status-pill', 'hud-tooltip', 'hud-iso-duel']) {
       document.getElementById(hid)?.classList.add('hidden');
     }
     const kf = document.getElementById('hud-kill-feed');
     if (kf) kf.innerHTML = '';
-    for (const fxId of ['fx-blind', 'fx-nearsight', 'fx-freddy-scratch', 'fx-concuss', 'fx-damage', 'fx-stasis', 'fx-yoru-near', 'fx-tp-darkness', 'fx-chamber-tp', 'fx-yoru-tp', 'fx-dash-wind']) {
+    for (const fxId of ['fx-blind', 'fx-nearsight', 'fx-freddy-scratch', 'fx-concuss', 'fx-damage', 'fx-stasis', 'fx-yoru-near', 'fx-tp-darkness', 'fx-chamber-tp', 'fx-yoru-tp', 'fx-phoenix-tp', 'fx-dash-wind']) {
       const el = document.getElementById(fxId);
       if (el) el.style.opacity = '0';
     }
@@ -3865,6 +3972,7 @@ export class GameEngine {
     document.getElementById('modal-scoreboard')?.classList.add('hidden');
     this.shop?.close?.();
     this.hud?.closeExpandedMap?.();
+    this.hud?.hideKillSkullBanner?.();
     if (document.pointerLockElement === this.canvas) {
       try { document.exitPointerLock(); } catch (_) {}
     }

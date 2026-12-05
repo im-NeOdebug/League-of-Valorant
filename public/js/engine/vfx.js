@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { attachGekkoCreatureMesh } from './models.js';
 
 const AGENT_ELEMENTS = {
   phoenix: 'fire',
@@ -228,6 +229,30 @@ function getVFXTextures() {
     }
   });
 
+  // 8b. Nightmare purple + red cracked ground pool (Fade Nightfall)
+  const nightmarePool = makeTex(256, (ctx, s) => {
+    ctx.clearRect(0, 0, s, s);
+    const g = ctx.createRadialGradient(128, 128, 14, 128, 128, 124);
+    g.addColorStop(0, 'rgba(248,113,113,0.96)');
+    g.addColorStop(0.36, 'rgba(168,85,247,0.90)');
+    g.addColorStop(0.74, 'rgba(185,28,28,0.78)');
+    g.addColorStop(1, 'rgba(30,10,36,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(128, 128, 124, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(244,114,182,0.88)';
+    ctx.lineWidth = 3;
+    for (let k = 0; k < 10; k++) {
+      const a = (k / 10) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(128, 128);
+      ctx.lineTo(128 + Math.cos(a + 0.15) * 58, 128 + Math.sin(a + 0.15) * 58);
+      ctx.lineTo(128 + Math.cos(a - 0.12) * 106, 128 + Math.sin(a - 0.12) * 106);
+      ctx.stroke();
+    }
+  });
+
   // 9. Acid toxic bubbling pool
   const acidPool = makeTex(256, (ctx, s) => {
     ctx.clearRect(0, 0, s, s);
@@ -277,7 +302,7 @@ function getVFXTextures() {
     }
   });
 
-  _texCache = { softGlow, flame, frost, smoke, water, lightning, runeRing, magmaPool, acidPool, iceFloor };
+  _texCache = { softGlow, flame, frost, smoke, water, lightning, runeRing, magmaPool, nightmarePool, acidPool, iceFloor };
   return _texCache;
 }
 
@@ -1319,37 +1344,6 @@ export class ElementalVFX {
     if (petType === 'boombot') {
       const wheels = [];
       const dish = null;
-      if (opts.showCone) {
-        const coneR = opts.detectRange || 8.0;
-        const cone = new THREE.Mesh(
-          new THREE.CircleGeometry(coneR, 24, -Math.PI * 5 / 6, (Math.PI * 2) / 3),
-          new THREE.MeshBasicMaterial({
-            color: 0xf97316,
-            transparent: true,
-            opacity: 0.26,
-            side: THREE.DoubleSide,
-            depthWrite: false,
-          })
-        );
-        cone.rotation.x = -Math.PI / 2;
-        cone.position.set(0, 0.09, 0);
-        const arcPts = [];
-        for (let k = 0; k <= 16; k++) {
-          const a = -Math.PI * 5 / 6 + (k / 16) * ((Math.PI * 2) / 3);
-          arcPts.push(new THREE.Vector3(Math.cos(a) * coneR, 0.11, -Math.sin(a) * coneR));
-        }
-        arcPts.unshift(new THREE.Vector3(0, 0.11, 0));
-        arcPts.push(new THREE.Vector3(0, 0.11, 0));
-        const arcLine = new THREE.Line(
-          new THREE.BufferGeometry().setFromPoints(arcPts),
-          new THREE.LineBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.78 })
-        );
-        const coneGrp = new THREE.Group();
-        coneGrp.add(cone, arcLine);
-        grp.add(coneGrp);
-        grp.userData.searchCone = coneGrp;
-        grp.userData.searchConeFill = cone;
-      }
       grp.userData.wheels = wheels;
       grp.userData.spinner = dish;
     } else if (petType === 'skye_wolf' || petType === 'fade_prowler') {
@@ -1387,17 +1381,16 @@ export class ElementalVFX {
       grp.add(torso, head, snout, tail);
       grp.userData.legs = legs;
       grp.userData.tail = tail;
-    } else if (petType === 'skye_hawk' || petType === 'gekko_dizzy') {
-      const isHawk = petType === 'skye_hawk';
+    } else if (petType === 'skye_hawk') {
       const bodyMat = new THREE.MeshStandardMaterial({
-        color: isHawk ? 0x22c55e : 0x38bdf8,
-        emissive: isHawk ? 0x84cc16 : 0x0284c7,
+        color: 0x22c55e,
+        emissive: 0x84cc16,
         emissiveIntensity: 0.75,
         roughness: 0.25,
       });
       const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), bodyMat);
       body.scale.set(0.85, 0.78, 1.35);
-      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.36, 5), new THREE.MeshBasicMaterial({ color: isHawk ? 0xfde047 : 0xe0f2fe }));
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.36, 5), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
       beak.rotation.x = Math.PI / 2;
       beak.position.set(0, 0, 0.62);
       const wings = [];
@@ -1409,7 +1402,33 @@ export class ElementalVFX {
       }
       grp.add(body, beak);
       grp.userData.wings = wings;
+    } else if (petType === 'gekko_dizzy') {
+      const fb = new THREE.Group();
+      const bodyMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: 0x0284c7,
+        emissiveIntensity: 0.75,
+        roughness: 0.25,
+      });
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), bodyMat);
+      body.scale.set(0.85, 0.78, 1.35);
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.36, 5), new THREE.MeshBasicMaterial({ color: 0xe0f2fe }));
+      beak.rotation.x = Math.PI / 2;
+      beak.position.set(0, 0, 0.62);
+      const wings = [];
+      for (const side of [-1, 1]) {
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.08, 0.42), bodyMat);
+        wing.position.set(side * 0.56, 0.08, 0);
+        fb.add(wing);
+        wings.push(wing);
+      }
+      fb.add(body, beak);
+      grp.add(fb);
+      grp.userData.fallback = fb;
+      grp.userData.wings = wings;
+      attachGekkoCreatureMesh(grp, 'gekko_dizzy', fb, false);
     } else if (petType === 'gekko_wingman') {
+      const fb = new THREE.Group();
       const yellowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xeab308, emissiveIntensity: 0.45, roughness: 0.35 });
       const bellyMat = new THREE.MeshStandardMaterial({ color: 0xa3e635, roughness: 0.45 });
       const torso = new THREE.Mesh(new THREE.SphereGeometry(0.48, 14, 12), yellowMat);
@@ -1423,23 +1442,27 @@ export class ElementalVFX {
       for (const sx of [-0.20, 0.20]) {
         const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.12, 0.38, 8), yellowMat);
         leg.position.set(sx, 0.20, 0);
-        grp.add(leg);
+        fb.add(leg);
         legs.push(leg);
         const eye = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), darkMat);
         eye.position.set(sx * 0.85, 0.88, 0.38);
-        grp.add(eye);
+        fb.add(eye);
       }
       const wings = [];
       for (const sx of [-0.52, 0.52]) {
         const w = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.24), yellowMat);
         w.position.set(sx, 0.72, 0);
-        grp.add(w);
+        fb.add(w);
         wings.push(w);
       }
-      grp.add(torso, crest, belly);
+      fb.add(torso, crest, belly);
+      grp.add(fb);
+      grp.userData.fallback = fb;
       grp.userData.legs = legs;
       grp.userData.wings = wings;
+      attachGekkoCreatureMesh(grp, 'gekko_wingman', fb, false);
     } else if (petType === 'gekko_thrash') {
+      const fb = new THREE.Group();
       const sharkMat = new THREE.MeshStandardMaterial({ color: 0x9333ea, emissive: 0x7e22ce, emissiveIntensity: 0.65, roughness: 0.25 });
       const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.36, 0.95, 8, 12), sharkMat);
       body.rotation.x = Math.PI / 2;
@@ -1452,8 +1475,11 @@ export class ElementalVFX {
       tail.position.set(0, 0.62, -0.82);
       const jaws = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.20, 0.32), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
       jaws.position.set(0, 0.52, 0.72);
-      grp.add(body, dorsal, tail, jaws);
+      fb.add(body, dorsal, tail, jaws);
+      grp.add(fb);
+      grp.userData.fallback = fb;
       grp.userData.tail = tail;
+      attachGekkoCreatureMesh(grp, 'gekko_thrash', fb, false);
     } else if (petType === 'yoru_clone') {
       const cloneMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, emissive: 0x3b82f6, emissiveIntensity: 0.85, transparent: true, opacity: 0.88, roughness: 0.28 });
       const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.20, 0.74, 12), cloneMat);
@@ -1538,6 +1564,39 @@ export class ElementalVFX {
       }
       grp.add(pod);
       grp.userData.petals = petals;
+    }
+
+    if (opts.showCone && (petType === 'boombot' || petType === 'gekko_wingman' || petType === 'fade_prowler' || petType === 'skye_wolf')) {
+      const coneR = opts.detectRange || 8.0;
+      const coneCol = petType === 'boombot' ? 0xf97316 : petType === 'gekko_wingman' ? 0xfacc15 : petType === 'skye_wolf' ? 0x22c55e : 0x6366f1;
+      const cone = new THREE.Mesh(
+        new THREE.CircleGeometry(coneR, 28, -Math.PI * 5 / 6, (Math.PI * 2) / 3),
+        new THREE.MeshBasicMaterial({
+          color: coneCol,
+          transparent: true,
+          opacity: 0.22,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        })
+      );
+      cone.rotation.x = -Math.PI / 2;
+      cone.position.set(0, 0.09, 0);
+      const arcPts = [];
+      for (let k = 0; k <= 18; k++) {
+        const a = -Math.PI * 5 / 6 + (k / 18) * ((Math.PI * 2) / 3);
+        arcPts.push(new THREE.Vector3(Math.cos(a) * coneR, 0.11, -Math.sin(a) * coneR));
+      }
+      arcPts.unshift(new THREE.Vector3(0, 0.11, 0));
+      arcPts.push(new THREE.Vector3(0, 0.11, 0));
+      const arcLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(arcPts),
+        new THREE.LineBasicMaterial({ color: petType === 'fade_prowler' ? 0xa5b4fc : 0xfef08a, transparent: true, opacity: 0.72 })
+      );
+      const coneGrp = new THREE.Group();
+      coneGrp.add(cone, arcLine);
+      grp.add(coneGrp);
+      grp.userData.searchCone = coneGrp;
+      grp.userData.searchConeFill = cone;
     }
 
     return grp;
@@ -2301,35 +2360,122 @@ export class ElementalVFX {
     }
   }
 
-  createTargetGlowOutline(height = 1.95, radius = 0.68, color = 0x38bdf8) {
-    const geo = new THREE.CylinderGeometry(radius, radius * 0.95, height, 10, 1, true);
-    const edges = new THREE.EdgesGeometry(geo);
-    geo.dispose();
-    const mat = new THREE.LineBasicMaterial({
-      color: 0xe0f2fe,
+  createTargetGlowOutline(height = 2.05, radius = 0.65, color = 0xff4655) {
+    const grp = new THREE.Group();
+    const hScale = height / 2.05;
+    const rScale = radius / 0.65;
+
+    const rimMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uColor: { value: new THREE.Color(color) },
+        uRimColor: { value: new THREE.Color(0xffb454) },
+        uTime: { value: 0 },
+      },
+      vertexShader: `
+        varying vec3 vNormalView;
+        varying vec3 vViewDir;
+        varying float vWorldY;
+        void main() {
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          vNormalView = normalize(normalMatrix * normal);
+          vViewDir = normalize(-mvPos.xyz);
+          vWorldY = (modelMatrix * vec4(position, 1.0)).y;
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        uniform vec3 uRimColor;
+        uniform float uTime;
+        varying vec3 vNormalView;
+        varying vec3 vViewDir;
+        varying float vWorldY;
+        void main() {
+          float ndv = clamp(abs(dot(normalize(vNormalView), normalize(vViewDir))), 0.0, 1.0);
+          float rim = pow(1.0 - ndv, 1.9);
+          float pulse = 0.76 + 0.24 * sin(uTime * 5.4);
+          float scan = 0.85 + 0.15 * sin(vWorldY * 18.0 - uTime * 8.0);
+          vec3 col = mix(uColor, uRimColor, clamp(rim * 0.85, 0.0, 1.0));
+          float alpha = clamp((0.16 + rim * 0.92) * pulse * scan, 0.0, 0.95);
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
       transparent: true,
-      opacity: 0.92,
       depthTest: false,
       depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.FrontSide,
     });
-    const line = new THREE.LineSegments(edges, mat);
-    line.position.y = height * 0.5;
-    line.renderOrder = 999;
-    const shellMat = new THREE.MeshBasicMaterial({
+
+    const silhouetteBody = new THREE.Group();
+    silhouetteBody.scale.set(rScale, hScale, rScale);
+
+    const addPart = (geo, x, y, z, rx = 0, rz = 0, order = 998) => {
+      const m = new THREE.Mesh(geo, rimMat);
+      m.position.set(x, y, z);
+      m.rotation.set(rx, 0, rz);
+      m.renderOrder = order;
+      silhouetteBody.add(m);
+    };
+
+    // Sculpted tactical humanoid silhouette (head, shoulders, torso, arms, legs)
+    addPart(new THREE.SphereGeometry(0.185, 14, 12), 0, 1.82, 0);
+    addPart(new THREE.CapsuleGeometry(0.24, 0.46, 6, 12), 0, 1.24, 0);
+    addPart(new THREE.CapsuleGeometry(0.085, 0.46, 4, 10), -0.31, 1.20, 0, 0, 0.14);
+    addPart(new THREE.CapsuleGeometry(0.085, 0.46, 4, 10), 0.31, 1.20, 0, 0, -0.14);
+    addPart(new THREE.CapsuleGeometry(0.105, 0.56, 4, 10), -0.14, 0.44, 0);
+    addPart(new THREE.CapsuleGeometry(0.105, 0.56, 4, 10), 0.14, 0.44, 0);
+
+    // Outer ground sonar pulse ring visible through walls
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xff6b5b,
+      transparent: true,
+      opacity: 0.78,
+      side: THREE.DoubleSide,
+      depthTest: false,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const sonarRing = new THREE.Mesh(new THREE.RingGeometry(0.68 * rScale, 0.88 * rScale, 32), ringMat);
+    sonarRing.rotation.x = -Math.PI / 2;
+    sonarRing.position.y = 0.08;
+    sonarRing.renderOrder = 997;
+
+    const innerRingMat = new THREE.MeshBasicMaterial({
       color,
       transparent: true,
-      opacity: 0.24,
-      side: THREE.BackSide,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
       depthTest: false,
       depthWrite: false,
+      blending: THREE.AdditiveBlending,
     });
-    const shell = new THREE.Mesh(new THREE.CapsuleGeometry(radius * 0.88, Math.max(0.4, height - radius * 1.6), 4, 10), shellMat);
-    shell.position.y = height * 0.5;
-    shell.renderOrder = 998;
-    const grp = new THREE.Group();
-    grp.add(shell, line);
+    const baseRing = new THREE.Mesh(new THREE.RingGeometry(0.42 * rScale, 0.54 * rScale, 28), innerRingMat);
+    baseRing.rotation.x = -Math.PI / 2;
+    baseRing.position.y = 0.07;
+    baseRing.renderOrder = 997;
+
+    grp.add(silhouetteBody, sonarRing, baseRing);
+    grp.userData.rimMat = rimMat;
+    grp.userData.sonarRing = sonarRing;
+    grp.userData.ringMat = ringMat;
+    grp.userData.baseRing = baseRing;
     grp.visible = false;
     return grp;
+  }
+
+  updateTargetGlowOutline(glowGrp, time = 0) {
+    if (!glowGrp || !glowGrp.visible) return;
+    const ud = glowGrp.userData;
+    if (ud?.rimMat?.uniforms?.uTime) {
+      ud.rimMat.uniforms.uTime.value = time;
+    }
+    if (ud?.sonarRing && ud?.ringMat) {
+      const p = (time * 1.35) % 1;
+      const sc = 0.92 + p * 0.55;
+      ud.sonarRing.scale.setScalar(sc);
+      ud.ringMat.opacity = (1 - p) * 0.78;
+    }
   }
 
   spawnKayoShockwavePulse(x, z, radius = 15.0) {
@@ -2626,22 +2772,44 @@ export class ElementalVFX {
     }
   }
 
-  spawnBreachRollingThunder(ox, oz, ux, uz, range = 32, width = 7.5, color = 0xfacc15) {
+  spawnBreachRollingThunder(ox, oz, ux, uz, range = 32, width = 24, color = 0xfacc15, opts = {}) {
     const waves = 5;
     const yaw = Math.atan2(ux, uz);
     const speed = 26;
     const totalDur = Math.max(0.8, range / speed);
+    const isNightfall = opts.style === 'fade_nightfall';
+    const poolTex = isNightfall ? this.tex.nightmarePool : this.tex.magmaPool;
+    const poolColor = isNightfall ? 0xffffff : (opts.poolColor ?? 0xf97316);
     for (let i = 0; i < waves; i++) {
       const crest = new THREE.Group();
       const waveBox = new THREE.Mesh(
         new THREE.BoxGeometry(width, 1.35, 1.6),
-        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false })
+        new THREE.MeshBasicMaterial({
+          color: isNightfall ? 0x7e22ce : color,
+          transparent: true,
+          opacity: isNightfall ? 0.56 : 0.62,
+          depthWrite: false,
+        })
       );
-      waveBox.userData.baseOp = 0.72;
+      waveBox.userData.baseOp = isNightfall ? 0.56 : 0.62;
       waveBox.position.y = 0.68;
+      if (isNightfall) {
+        const crimsonCore = new THREE.Mesh(
+          new THREE.BoxGeometry(width * 0.98, 0.58, 0.85),
+          new THREE.MeshBasicMaterial({
+            color: opts.secondaryColor ?? 0xef4444,
+            transparent: true,
+            opacity: 0.72,
+            depthWrite: false,
+          })
+        );
+        crimsonCore.userData.baseOp = 0.72;
+        crimsonCore.position.y = 0.36;
+        crest.add(crimsonCore);
+      }
       const dustRing = new THREE.Mesh(
-        new THREE.PlaneGeometry(width * 1.1, 2.8),
-        new THREE.MeshBasicMaterial({ map: this.tex.magmaPool, color: 0xf97316, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
+        new THREE.PlaneGeometry(width, 2.8),
+        new THREE.MeshBasicMaterial({ map: poolTex, color: poolColor, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
       );
       dustRing.userData.baseOp = 0.85;
       dustRing.rotation.x = -Math.PI / 2;
@@ -3018,5 +3186,146 @@ export class ElementalVFX {
     const end = new THREE.Vector3(toPos.x, (toPos.y || 0) + 1.15, toPos.z);
     this.spawnElementalBeam(start, end, 'nature', 0x4ade80, 0.11, 0.28);
     this.spawnImpactBurst(toPos.x, (toPos.y || 0) + 0.35, toPos.z, 1.35, 'heal', 0x86efac, 0.34);
+  }
+
+  spawnPhoenixRebirthTeleport(fromX, fromZ, toX, toZ) {
+    // 1. Departure ash & flame implosion at death/expiry spot
+    this.spawnImpactBurst(fromX, 0.45, fromZ, 3.0, 'fire', 0xf97316, 0.55);
+
+    // 2. Fiery return flame trail connecting departure -> anchor
+    const dist = Math.hypot(toX - fromX, toZ - fromZ);
+    if (dist > 0.35) {
+      const startVec = new THREE.Vector3(fromX, 1.15, fromZ);
+      const endVec = new THREE.Vector3(toX, 1.15, toZ);
+      this.spawnElementalBeam(startVec, endVec, 'fire', 0xf97316, 0.28, 0.52);
+      this.spawnElementalBeam(startVec, endVec, 'fire', 0xfde047, 0.12, 0.42);
+      const segs = Math.min(26, Math.max(6, Math.round(dist * 0.65)));
+      for (let i = 0; i <= segs; i++) {
+        const t = i / segs;
+        this._addParticle({
+          x: fromX + (toX - fromX) * t + (Math.random() - 0.5) * 0.45,
+          y: 0.75 + Math.sin(t * Math.PI) * 1.1 + (Math.random() - 0.5) * 0.35,
+          z: fromZ + (toZ - fromZ) * t + (Math.random() - 0.5) * 0.45,
+          vx: (Math.random() - 0.5) * 1.4,
+          vy: 1.6 + Math.random() * 2.2,
+          vz: (Math.random() - 0.5) * 1.4,
+          size: 0.95,
+          endSize: 0.12,
+          color: i % 2 === 0 ? 0xf97316 : 0xfde047,
+          map: this.tex.flame,
+          opacity: 0.94,
+          duration: 0.45 + Math.random() * 0.2,
+          gravity: -0.6,
+        });
+      }
+    }
+
+    // 3. Blazing Phoenix Rebirth burst + flame wings + rising fire column at the anchor
+    this.spawnImpactBurst(toX, 0.4, toZ, 4.2, 'fire', 0xf97316, 0.78);
+    this.spawnImpactBurst(toX, 0.6, toZ, 2.6, 'fire', 0xfef08a, 0.62);
+
+    const rebirthGrp = new THREE.Group();
+    rebirthGrp.position.set(toX, 0, toZ);
+
+    const pillarMat = new THREE.MeshBasicMaterial({
+      color: 0xf97316,
+      transparent: true,
+      opacity: 0.68,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.55, 8.5, 20, 1, true), pillarMat);
+    pillar.userData.baseOp = 0.68;
+    pillar.position.y = 4.25;
+
+    const innerPillarMat = new THREE.MeshBasicMaterial({
+      color: 0xfef08a,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const innerPillar = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.72, 9.2, 16, 1, true), innerPillarMat);
+    innerPillar.userData.baseOp = 0.85;
+    innerPillar.position.y = 4.6;
+
+    const wingShape = new THREE.Shape();
+    wingShape.moveTo(0, 0);
+    wingShape.bezierCurveTo(0.8, 1.3, 2.2, 1.9, 2.8, 0.85);
+    wingShape.bezierCurveTo(2.3, 0.15, 1.1, -0.35, 0, -0.2);
+    const wingGeo = new THREE.ShapeGeometry(wingShape);
+    const wingMat = new THREE.MeshBasicMaterial({
+      color: 0xfb923c,
+      transparent: true,
+      opacity: 0.92,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const wings = [];
+    for (const side of [-1, 1]) {
+      const wing = new THREE.Mesh(wingGeo, wingMat);
+      wing.userData.baseOp = 0.92;
+      wing.position.set(side * 0.28, 1.45, 0);
+      wing.rotation.y = side * 0.35;
+      if (side < 0) wing.scale.x = -1;
+      rebirthGrp.add(wing);
+      wings.push({ mesh: wing, side });
+    }
+
+    const groundRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.1, 2.2, 36),
+      new THREE.MeshBasicMaterial({
+        color: 0xfacc15,
+        transparent: true,
+        opacity: 0.95,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    groundRing.userData.baseOp = 0.95;
+    groundRing.rotation.x = -Math.PI / 2;
+    groundRing.position.y = 0.14;
+
+    rebirthGrp.add(pillar, innerPillar, groundRing);
+    this.scene.add(rebirthGrp);
+    this.effects.push({
+      mesh: rebirthGrp,
+      age: 0,
+      duration: 0.82,
+      onUpdate: (e, dt) => {
+        const p = Math.min(1, e.age / e.duration);
+        pillar.scale.set(1 + p * 0.55, 1 + p * 0.25, 1 + p * 0.55);
+        innerPillar.scale.set(1 + p * 0.3, 1 + p * 0.35, 1 + p * 0.3);
+        groundRing.scale.setScalar(1 + p * 2.1);
+        for (const w of wings) {
+          w.mesh.scale.set(w.side * (1 + p * 0.75), 1 + p * 0.65, 1);
+          w.mesh.position.y = 1.45 + p * 0.9;
+        }
+      },
+    });
+
+    for (let i = 0; i < 22; i++) {
+      const ang = (i / 22) * Math.PI * 2 + Math.random() * 0.25;
+      const spd = 2.0 + Math.random() * 4.5;
+      this._addParticle({
+        x: toX + Math.cos(ang) * 0.4,
+        y: 0.4 + Math.random() * 0.8,
+        z: toZ + Math.sin(ang) * 0.4,
+        vx: Math.cos(ang) * spd,
+        vy: 3.8 + Math.random() * 5.2,
+        vz: Math.sin(ang) * spd,
+        size: 1.35,
+        endSize: 0.18,
+        color: i % 3 === 0 ? 0xfde047 : 0xf97316,
+        map: this.tex.flame,
+        opacity: 0.95,
+        duration: 0.62 + Math.random() * 0.28,
+        gravity: -0.8,
+      });
+    }
   }
 }

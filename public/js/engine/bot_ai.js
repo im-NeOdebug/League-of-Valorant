@@ -35,7 +35,7 @@ function getBotAttackProfile(bot) {
 }
 
 export function updateBotAI(bot, game, dt) {
-  if (!bot.alive || bot.stasis || bot.stunUntil > game.time) return;
+  if (!bot.alive || bot.stasis || bot.knockup || bot.stunUntil > game.time) return;
 
   const now = game.time;
   const lane = ROLES_BY_SLOT[bot.slot % 5] || 'mid';

@@ -402,16 +402,19 @@ export function preloadRiftGLB(onProgress = null) {
 
 export const LANE_WAYPOINTS = {
   top: [
-    { x: -96, z: 88 }, { x: -105, z: 40 }, { x: -105, z: -35 },
-    { x: -100, z: -96 }, { x: -35, z: -103 }, { x: 40, z: -101 }, { x: 92, z: -92 },
+    { x: -93.5, z: 92.5 }, { x: -91, z: 91 }, { x: -98, z: 76 }, { x: -100, z: 60 }, { x: -105, z: 36 },
+    { x: -105, z: -35 }, { x: -100, z: -96 }, { x: -35, z: -105 }, { x: 9, z: -108 },
+    { x: 58, z: -100 }, { x: 76, z: -98 }, { x: 91.5, z: -91.5 }, { x: 93.5, z: -93.5 },
   ],
   mid: [
-    { x: -86, z: 86 }, { x: -48, z: 48 }, { x: 0, z: 0 },
-    { x: 48, z: -48 }, { x: 86, z: -86 },
+    { x: -93.5, z: 92.5 }, { x: -91, z: 91 }, { x: -82, z: 82 }, { x: -66, z: 75 }, { x: -48, z: 44 },
+    { x: -20, z: 20 }, { x: 0, z: 0 }, { x: 20, z: -20 }, { x: 48, z: -44 },
+    { x: 75, z: -66 }, { x: 82, z: -82 }, { x: 91.5, z: -91.5 }, { x: 93.5, z: -93.5 },
   ],
   bot: [
-    { x: -88, z: 96 }, { x: -35, z: 103 }, { x: 38, z: 103 },
-    { x: 100, z: 96 }, { x: 105, z: 38 }, { x: 105, z: -40 }, { x: 92, z: -92 },
+    { x: -93.5, z: 92.5 }, { x: -91, z: 91 }, { x: -76, z: 98 }, { x: -58, z: 100 }, { x: -9, z: 107 },
+    { x: 38, z: 105 }, { x: 78, z: 100 }, { x: 100, z: 78 }, { x: 105, z: 38 },
+    { x: 105, z: -36 }, { x: 100, z: -60 }, { x: 89, z: -78 }, { x: 91.5, z: -91.5 }, { x: 93.5, z: -93.5 },
   ],
 };
 
@@ -489,45 +492,45 @@ export const JUNGLE_CAMP_DEFS = [
   { id: 'baron', name: 'Baron Nashor', type: 'baron', x: -43, z: -53, homeYaw: 0.79, leashRadius: 20, hp: 9200, ad: 145, armor: 55, gold: 350, xp: 520, respawn: 300, buff: 'baron' },
 ];
 
-// Exact 22 League of Legends Summoner's Rift Turret Pedestals (verified pixel-accurate on Rift GLB)
+// Exact 22 League of Legends Summoner's Rift Turret Pedestals (centered on summoners_rift.glb sockets)
 export const TURRET_DEFS = [
-  { id: 'b_top_1', team: 'blue', lane: 'top', tier: 1, x: -109, z: -55, hp: 2500, req: null },
-  { id: 'b_top_2', team: 'blue', lane: 'top', tier: 2, x: -100, z: 12, hp: 2500, req: 'b_top_1' },
-  { id: 'b_top_3', team: 'blue', lane: 'top', tier: 3, x: -106, z: 44, hp: 2500, req: 'b_top_2' },
-  { id: 'b_mid_1', team: 'blue', lane: 'mid', tier: 1, x: -27, z: 15, hp: 2500, req: null },
-  { id: 'b_mid_2', team: 'blue', lane: 'mid', tier: 2, x: -41, z: 41, hp: 2500, req: 'b_mid_1' },
-  { id: 'b_mid_3', team: 'blue', lane: 'mid', tier: 3, x: -62, z: 60, hp: 2500, req: 'b_mid_2' },
-  { id: 'b_bot_1', team: 'blue', lane: 'bot', tier: 1, x: 50, z: 109, hp: 2500, req: null },
-  { id: 'b_bot_2', team: 'blue', lane: 'bot', tier: 2, x: -7, z: 106, hp: 2500, req: 'b_bot_1' },
-  { id: 'b_bot_3', team: 'blue', lane: 'bot', tier: 3, x: -46, z: 104, hp: 2500, req: 'b_bot_2' },
-  { id: 'b_nex_1', team: 'blue', lane: 'nexus', tier: 4, x: -96, z: 75, hp: 2500, reqAllOuterTurrets: 'blue' },
-  { id: 'b_nex_2', team: 'blue', lane: 'nexus', tier: 4, x: -76, z: 96, hp: 2500, reqAllOuterTurrets: 'blue' },
+  { id: 'b_top_1', team: 'blue', lane: 'top', tier: 1, x: -109.6, z: -51.4, hp: 2500, req: null },
+  { id: 'b_top_2', team: 'blue', lane: 'top', tier: 2, x: -100.9, z: 14.1, hp: 2500, req: 'b_top_1' },
+  { id: 'b_top_3', team: 'blue', lane: 'top', tier: 3, x: -106.4, z: 53.3, hp: 2500, req: 'b_top_2' },
+  { id: 'b_mid_1', team: 'blue', lane: 'mid', tier: 1, x: -26.85, z: 17.3, hp: 2500, req: null },
+  { id: 'b_mid_2', team: 'blue', lane: 'mid', tier: 2, x: -40.5, z: 44.2, hp: 2500, req: 'b_mid_1' },
+  { id: 'b_mid_3', team: 'blue', lane: 'mid', tier: 3, x: -64.1, z: 63.3, hp: 2500, req: 'b_mid_2' },
+  { id: 'b_bot_1', team: 'blue', lane: 'bot', tier: 1, x: 52.7, z: 110.4, hp: 2500, req: null },
+  { id: 'b_bot_2', team: 'blue', lane: 'bot', tier: 2, x: -8.7, z: 100.9, hp: 2500, req: 'b_bot_1' },
+  { id: 'b_bot_3', team: 'blue', lane: 'bot', tier: 3, x: -52.2, z: 105.1, hp: 2500, req: 'b_bot_2' },
+  { id: 'b_nex_1', team: 'blue', lane: 'nexus', tier: 4, x: -96.2, z: 88.9, hp: 2500, reqAllOuterTurrets: 'blue' },
+  { id: 'b_nex_2', team: 'blue', lane: 'nexus', tier: 4, x: -88.6, z: 97.0, hp: 2500, reqAllOuterTurrets: 'blue' },
 
-  { id: 'r_top_1', team: 'red', lane: 'top', tier: 1, x: -52, z: -109, hp: 2500, req: null },
-  { id: 'r_top_2', team: 'red', lane: 'top', tier: 2, x: 8, z: -106, hp: 2500, req: 'r_top_1' },
-  { id: 'r_top_3', team: 'red', lane: 'top', tier: 3, x: 46, z: -103, hp: 2500, req: 'r_top_2' },
-  { id: 'r_mid_1', team: 'red', lane: 'mid', tier: 1, x: 27, z: -16, hp: 2500, req: null },
-  { id: 'r_mid_2', team: 'red', lane: 'mid', tier: 2, x: 41, z: -42, hp: 2500, req: 'r_mid_1' },
-  { id: 'r_mid_3', team: 'red', lane: 'mid', tier: 3, x: 61, z: -61, hp: 2500, req: 'r_mid_2' },
-  { id: 'r_bot_1', team: 'red', lane: 'bot', tier: 1, x: 108, z: 54, hp: 2500, req: null },
-  { id: 'r_bot_2', team: 'red', lane: 'bot', tier: 2, x: 100, z: -12, hp: 2500, req: 'r_bot_1' },
-  { id: 'r_bot_3', team: 'red', lane: 'bot', tier: 3, x: 106, z: -45, hp: 2500, req: 'r_bot_2' },
-  { id: 'r_nex_1', team: 'red', lane: 'nexus', tier: 4, x: 75, z: -95, hp: 2500, reqAllOuterTurrets: 'red' },
-  { id: 'r_nex_2', team: 'red', lane: 'nexus', tier: 4, x: 95, z: -75, hp: 2500, reqAllOuterTurrets: 'red' },
+  { id: 'r_top_1', team: 'red', lane: 'top', tier: 1, x: -52.7, z: -110.4, hp: 2500, req: null },
+  { id: 'r_top_2', team: 'red', lane: 'top', tier: 2, x: 9.15, z: -102.0, hp: 2500, req: 'r_top_1' },
+  { id: 'r_top_3', team: 'red', lane: 'top', tier: 3, x: 52.35, z: -106.6, hp: 2500, req: 'r_top_2' },
+  { id: 'r_mid_1', team: 'red', lane: 'mid', tier: 1, x: 26.4, z: -19.0, hp: 2500, req: null },
+  { id: 'r_mid_2', team: 'red', lane: 'mid', tier: 2, x: 40.2, z: -46.15, hp: 2500, req: 'r_mid_1' },
+  { id: 'r_mid_3', team: 'red', lane: 'mid', tier: 3, x: 63.4, z: -65.0, hp: 2500, req: 'r_mid_2' },
+  { id: 'r_bot_1', team: 'red', lane: 'bot', tier: 1, x: 110.0, z: 49.5, hp: 2500, req: null },
+  { id: 'r_bot_2', team: 'red', lane: 'bot', tier: 2, x: 100.9, z: -14.1, hp: 2500, req: 'r_bot_1' },
+  { id: 'r_bot_3', team: 'red', lane: 'bot', tier: 3, x: 105.9, z: -54.1, hp: 2500, req: 'r_bot_2' },
+  { id: 'r_nex_1', team: 'red', lane: 'nexus', tier: 4, x: 88.65, z: -97.0, hp: 2500, reqAllOuterTurrets: 'red' },
+  { id: 'r_nex_2', team: 'red', lane: 'nexus', tier: 4, x: 96.2, z: -88.9, hp: 2500, reqAllOuterTurrets: 'red' },
 ];
 
 export const INHIB_DEFS = [
-  { id: 'b_in_top', team: 'blue', lane: 'top', x: -106, z: 62, req: 'b_top_3' },
-  { id: 'b_in_mid', team: 'blue', lane: 'mid', x: -72, z: 72, req: 'b_mid_3' },
-  { id: 'b_in_bot', team: 'blue', lane: 'bot', x: -62, z: 106, req: 'b_bot_3' },
-  { id: 'r_in_top', team: 'red', lane: 'top', x: 64, z: -106, req: 'r_top_3' },
-  { id: 'r_in_mid', team: 'red', lane: 'mid', x: 72, z: -72, req: 'r_mid_3' },
-  { id: 'r_in_bot', team: 'red', lane: 'bot', x: 106, z: -62, req: 'r_bot_3' },
+  { id: 'b_in_top', team: 'blue', lane: 'top', x: -106.4, z: 65.1, req: 'b_top_3' },
+  { id: 'b_in_mid', team: 'blue', lane: 'mid', x: -71.8, z: 71.3, req: 'b_mid_3' },
+  { id: 'b_in_bot', team: 'blue', lane: 'bot', x: -67.15, z: 105.1, req: 'b_bot_3' },
+  { id: 'r_in_top', team: 'red', lane: 'top', x: 65.6, z: -106.7, req: 'r_top_3' },
+  { id: 'r_in_mid', team: 'red', lane: 'mid', x: 70.9, z: -73.0, req: 'r_mid_3' },
+  { id: 'r_in_bot', team: 'red', lane: 'bot', x: 105.8, z: -66.45, req: 'r_bot_3' },
 ];
 
 export const NEXUS_DEFS = [
-  { id: 'blue_nexus', team: 'blue', x: -92, z: 92, hp: 5500 },
-  { id: 'red_nexus', team: 'red', x: 92, z: -92, hp: 5500 },
+  { id: 'blue_nexus', team: 'blue', x: -100.0, z: 97.9, hp: 5500 },
+  { id: 'red_nexus', team: 'red', x: 99.4, z: -99.4, hp: 5500 },
 ];
 
 export const FOUNTAIN_POS = {

@@ -1,10 +1,13 @@
 import * as THREE from 'three';
-import { AGENTS, getAgentPortraitDataURL } from '../config/agents.js';
+import { AGENTS, getAgentPortraitDataURL, renderAbilityIconHTML, preloadAbilityIcons } from '../config/agents.js';
 import { WEAPONS } from '../config/weapons.js';
 import { ITEM_MAP, SUMMONER_SPELLS } from '../config/items.js';
 import { formatKeyCode } from '../config/keybinds.js';
 import { MAP_HALF, BRUSH_ZONES } from '../engine/map.js';
 import { xpNeededForLevel } from '../engine/stats.js';
+
+const NON_VALORANT_AGENTS = new Set(['kirby', 'steve', 'mario', 'freddy']);
+const isValorantAgent = (agent) => !!agent && !agent.isCrossover && !NON_VALORANT_AGENTS.has(agent.id);
 
 export class HudUI {
   constructor(settings) {
@@ -12,11 +15,14 @@ export class HudUI {
     this.game = null;
     this.chatIsAll = false;
     this.annTimeout = null;
+    this._killSkullTimer = null;
     this.worldBars = new Map();
     this._projVec = new THREE.Vector3();
-    this._lastItemsSig = '';
+    this._lastItemsSig = null;
     this._lastTrinket = '';
     this._lastTeamSig = '';
+    this._lastAllySig = null;
+    this._lastEnemySig = null;
     this._lastBuffSig = '';
     this._lastObjSig = '';
     this._hitTarget = null;
@@ -26,6 +32,7 @@ export class HudUI {
     this._miniAvatarImgs = new Map();
     this._expandedMapPingType = 'default';
     this._mapTargeting = null;
+    preloadAbilityIcons();
     this._bindDomEvents();
   }
 
@@ -259,10 +266,17 @@ export class HudUI {
   init(game) {
     this.game = game;
     this.closeExpandedMap();
+    this.hideKillSkullBanner();
     this.worldBars.clear();
-    this._lastItemsSig = '';
+    this._lastItemsSig = null;
     this._lastTrinket = '';
     this._lastTeamSig = '';
+    this._lastAllySig = null;
+    this._lastEnemySig = null;
+    const allyPortraits = document.getElementById('hud-ally-portraits');
+    if (allyPortraits) allyPortraits.innerHTML = '';
+    const enemyPortraits = document.getElementById('hud-enemy-portraits');
+    if (enemyPortraits) enemyPortraits.innerHTML = '';
     this._lastBuffSig = '';
     this._lastObjSig = '';
     this._hitTarget = null;
@@ -285,8 +299,13 @@ export class HudUI {
 
     document.getElementById('hud-portrait').src = getAgentPortraitDataURL(p.agent);
     document.getElementById('hud-champ-name').textContent = p.agent.name;
-    document.getElementById('hud-passive-icon').textContent = p.agent.passive.icon;
-    document.getElementById('hud-passive').title = `${p.agent.passive.name}: ${p.agent.passive.desc}`;
+    document.getElementById('hud-passive-icon').innerHTML = renderAbilityIconHTML(p.agent.passive.icon, p.agent.passive.name);
+    const hudPassiveEl = document.getElementById('hud-passive');
+    if (hudPassiveEl) {
+      hudPassiveEl.title = `${p.agent.passive.name}: ${p.agent.passive.desc}`;
+      hudPassiveEl.onmouseenter = () => this._showTooltip(p.agent.passive.name, p.agent.passive.desc, p.agent.passive.icon);
+      hudPassiveEl.onmouseleave = () => this._hideTooltip();
+    }
 
     const modeLbl = game.mode === 'online' ? 'TRẬN TÙY CHỌN TRỰC TUYẾN' : game.mode === 'practice' ? 'PHÒNG TẬP' : '5V5 ĐẤU VỚI MÁY';
     document.getElementById('hud-mode-tag').textContent = modeLbl;
@@ -304,14 +323,14 @@ export class HudUI {
       slot.innerHTML = `
         <button class="ab-lvl-btn hidden" data-lvl="${key}">+</button>
         <div class="ab-duration-ring" id="ab-dur-${key}"></div>
-        <span class="ab-icon">${ab.icon}</span>
+        <span class="ab-icon">${renderAbilityIconHTML(ab.icon, ab.name)}</span>
         <span class="ab-mana" id="ab-mana-${key}"></span>
         <span class="ab-charges-badge hidden" id="ab-charges-${key}"></span>
         <span class="ab-key">${keyLabels[key]}</span>
         <div class="ab-pips" id="ab-pips-${key}"></div>
         <div class="cd-mask" id="ab-cd-${key}"></div>
       `;
-      slot.addEventListener('mouseenter', () => this._showTooltip(ab.name, ab.desc));
+      slot.addEventListener('mouseenter', () => this._showTooltip(ab.name, ab.desc, ab.icon));
       slot.addEventListener('mouseleave', () => this._hideTooltip());
       slot.querySelector('.ab-lvl-btn').addEventListener('click', (ev) => {
         ev.stopPropagation();
@@ -334,10 +353,13 @@ export class HudUI {
     if (chatBox) chatBox.innerHTML = '';
   }
 
-  _showTooltip(title, desc) {
+  _showTooltip(title, desc, icon = null) {
     const tt = document.getElementById('hud-tooltip');
     if (!tt) return;
-    tt.innerHTML = `<b style="color:#f0e6d2">${title}</b><div style="margin-top:4px;color:#cbd5e1">${desc}</div>`;
+    const iconHtml = icon
+      ? `<span class="hud-tooltip-icon-wrap">${renderAbilityIconHTML(icon, title, 'hud-tooltip-icon')}</span>`
+      : '';
+    tt.innerHTML = `<div class="hud-tooltip-head">${iconHtml}<b style="color:#f0e6d2">${title}</b></div><div style="margin-top:4px;color:#cbd5e1">${desc}</div>`;
     tt.classList.remove('hidden');
   }
 
@@ -393,6 +415,29 @@ export class HudUI {
     box.classList.remove('hidden');
     clearTimeout(this.annTimeout);
     this.annTimeout = setTimeout(() => box.classList.add('hidden'), 4200);
+  }
+
+  showKillSkullBanner(agent, multiKillCount = 1) {
+    if (!isValorantAgent(agent)) return;
+    const el = document.getElementById('hud-kill-skull');
+    if (!el) return;
+    clearTimeout(this._killSkullTimer);
+    el.dataset.multiKill = String(multiKillCount || 1);
+    el.classList.remove('hidden', 'show');
+    void el.offsetWidth;
+    el.classList.add('show');
+    this._killSkullTimer = setTimeout(() => {
+      this.hideKillSkullBanner();
+    }, 2400);
+  }
+
+  hideKillSkullBanner() {
+    clearTimeout(this._killSkullTimer);
+    this._killSkullTimer = null;
+    const el = document.getElementById('hud-kill-skull');
+    if (!el) return;
+    el.classList.remove('show');
+    el.classList.add('hidden');
   }
 
   addKillFeed(killer, victim, team) {
@@ -471,7 +516,7 @@ export class HudUI {
     if (!p) return;
     const now = g.time;
 
-    if (this._mapTargeting && (!p.alive || (p.stunUntil || 0) > now || (p.suppressUntil || 0) > now)) {
+    if (this._mapTargeting && (!p.alive || p.knockup || (p.stunUntil || 0) > now || (p.suppressUntil || 0) > now)) {
       this.closeExpandedMap();
     }
 
@@ -480,6 +525,8 @@ export class HudUI {
     document.getElementById('hud-match-time').textContent = `${mins}:${secs}`;
     document.getElementById('hud-blue-kills').textContent = g.blueKills;
     document.getElementById('hud-red-kills').textContent = g.redKills;
+    const scoreFrame = document.getElementById('val-score-frame');
+    if (scoreFrame) scoreFrame.classList.toggle('is-red-team', p.team === 'red');
     document.getElementById('hud-fps').textContent = `${g.fpsCounter.fps} FPS`;
     const ping = g.network?.pingMs || 0;
     const humanCount = g.champions.filter((c) => !c.isBot).length;
@@ -561,7 +608,7 @@ export class HudUI {
     // Brush Stealth / 3s Attack Reveal badge
     const brushPill = document.getElementById('brush-status-pill');
     const brushText = document.getElementById('brush-status-text');
-    const revLeft = (p.revealedUntil || 0) - now;
+    const revLeft = Math.max(p.revealedUntil || 0, p.brushRevealedUntil || 0) - now;
     if (revLeft > 0 && (p.brushId || p.skillStealthUntil > now)) {
       brushPill.classList.remove('hidden');
       brushPill.classList.add('revealed');
@@ -620,6 +667,8 @@ export class HudUI {
     document.getElementById('hud-shield-fill').style.left = `${hpPct}%`;
     document.getElementById('hud-shield-fill').style.width = `${shPct}%`;
     document.getElementById('hud-hp-text').textContent = `${Math.round(p.hp)} / ${p.maxHp}` + (p.shield > 0 ? ` (+${Math.round(p.shield)})` : '');
+    const hpRegenEl = document.getElementById('hud-hp-regen');
+    if (hpRegenEl) hpRegenEl.textContent = `+${(st.hpRegen || 0).toFixed(1)}`;
     const mpFill = document.getElementById('hud-mp-fill');
     if (mpFill) {
       mpFill.style.width = `${(p.mp / p.maxMp) * 100}%`;
@@ -628,8 +677,15 @@ export class HudUI {
     document.getElementById('hud-mp-text').textContent = p.agent?.usesEnergy
       ? `NỘI NĂNG ${Math.round(p.mp)} / ${p.maxMp}`
       : `${Math.round(p.mp)} / ${p.maxMp}`;
+    const mpRegenEl = document.getElementById('hud-mp-regen');
+    if (mpRegenEl) mpRegenEl.textContent = p.maxMp > 0 ? `+${(st.mpRegen || 0).toFixed(1)}` : '';
     const needXp = xpNeededForLevel(p.level);
-    document.getElementById('hud-xp-fill').style.width = needXp === Infinity ? '100%' : `${Math.min(100, (p.xp / needXp) * 100)}%`;
+    const xpRatio = needXp === Infinity ? 1 : Math.max(0, Math.min(1, p.xp / needXp));
+    document.getElementById('hud-xp-fill').style.width = `${xpRatio * 100}%`;
+    const xpArc = document.getElementById('hud-xp-arc');
+    if (xpArc) {
+      xpArc.style.strokeDashoffset = (188.5 * (1 - xpRatio)).toFixed(2);
+    }
 
     const spBanner = document.getElementById('skill-points-banner');
     spBanner.classList.toggle('hidden', p.skillPoints <= 0);
@@ -920,39 +976,44 @@ export class HudUI {
           : `[${formatKeyCode(this.settings.keybinds.reload)}] Nạp · Trái Bắn · Phải ADS`;
     }
 
-    // Team Portraits diffed + in-place HP updates (prevents image flicker!)
-    const teamBars = document.getElementById('hud-team-bars');
-    const ordered = [
-      ...g.champions.filter((c) => c.team === p.team),
-      ...g.champions.filter((c) => c.team !== p.team),
-    ];
-    const teamSig = ordered.map((c) => `${c.id}:${c.agent.id}`).join('|');
-    if (teamSig !== this._lastTeamSig) {
-      this._lastTeamSig = teamSig;
-      teamBars.innerHTML = ordered.map((c) => {
-        const col = c.team === 'blue' ? '#0ac8b9' : '#e84057';
-        return `<div class="team-mini-tile" data-cid="${c.id}" style="border-color:${col}">
-          <img src="${getAgentPortraitDataURL(c.agent)}" alt="${c.agent.name}"/>
-          <div class="team-mini-hp"><div style="width:100%;background:${col}"></div></div>
-          <div class="team-mini-dead hidden"></div>
-        </div>`;
-      }).join('');
-    }
-    for (const c of ordered) {
-      const tile = teamBars.querySelector(`[data-cid="${c.id}"]`);
-      if (!tile) continue;
-      const bar = tile.querySelector('.team-mini-hp > div');
-      if (bar) bar.style.width = `${(c.hp / c.maxHp) * 100}%`;
-      const dead = tile.querySelector('.team-mini-dead');
-      if (dead) {
-        if (!c.alive) {
-          dead.classList.remove('hidden');
-          dead.textContent = Math.max(1, Math.ceil(c.respawnAt - now));
-        } else {
-          dead.classList.add('hidden');
+    // R1: Valorant Top Bar Ally (left teal) & Enemy (right red) portraits diffed + in-place HP updates
+    const allies = g.champions.filter((c) => c.team === p.team);
+    const enemies = g.champions.filter((c) => c.team !== p.team);
+    const renderWingPortraits = (containerId, list, sigKey) => {
+      const wrap = document.getElementById(containerId);
+      if (!wrap) return;
+      const sig = list.map((c) => `${c.id}:${c.agent.id}:${c.isLocalPlayer ? 1 : 0}`).join('|');
+      if (sig !== this[sigKey]) {
+        this[sigKey] = sig;
+        wrap.innerHTML = list.map((c) => `<div class="val-champ-tile ${c.isLocalPlayer ? 'is-local' : ''}" data-cid="${c.id}" title="${c.agent.name} (${c.name})">
+          <div class="val-champ-avatar-wrap">
+            <img src="${getAgentPortraitDataURL(c.agent)}" alt="${c.agent.name}"/>
+            <div class="val-dead hidden"></div>
+          </div>
+          <div class="val-hp-capsule"><div class="val-hp-fill" style="width:100%"></div></div>
+        </div>`).join('');
+      }
+      for (const c of list) {
+        const tile = wrap.querySelector(`[data-cid="${c.id}"]`);
+        if (!tile) continue;
+        tile.classList.toggle('is-dead', !c.alive);
+        const bar = tile.querySelector('.val-hp-fill');
+        if (bar) bar.style.width = `${Math.max(0, Math.min(100, (c.hp / Math.max(1, c.maxHp)) * 100))}%`;
+        const dead = tile.querySelector('.val-dead');
+        if (dead) {
+          if (!c.alive) {
+            dead.classList.remove('hidden');
+            dead.textContent = Math.max(1, Math.ceil((c.respawnAt || now) - now));
+          } else {
+            dead.classList.add('hidden');
+          }
         }
       }
-    }
+    };
+    renderWingPortraits('hud-ally-portraits', allies, '_lastAllySig');
+    renderWingPortraits('hud-enemy-portraits', enemies, '_lastEnemySig');
+    const teamBars = document.getElementById('hud-team-bars');
+    if (teamBars && teamBars.childElementCount > 0) teamBars.innerHTML = '';
 
     const nowMs = performance.now();
     if (nowMs - this._lastMinimapDraw >= 50) {
@@ -1119,6 +1180,19 @@ export class HudUI {
       ctx.stroke();
     }
 
+    // Allied Stealth Wards
+    for (const w of g.entities.wards || []) {
+      if (w.team !== p.team || (w.until || 0) <= g.time) continue;
+      const pt = toMini(w.x, w.z);
+      ctx.fillStyle = '#34d399';
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 2.8 * Math.min(1.8, sc), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#064e3b';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+
     for (const c of g.champions) {
       if (!c.alive || !g.isUnitVisibleToTeam(c, p.team)) continue;
       const pt = toMini(c.pos.x, c.pos.z);
@@ -1146,6 +1220,24 @@ export class HudUI {
         ctx.lineWidth = 1;
         ctx.stroke();
       }
+    }
+
+    // Skye X Seekers (3 creatures shown as green dots for Skye & allies while alive)
+    for (const pr of g.abilities?.projectiles || []) {
+      if (pr.petType !== 'skye_seeker' || pr.team !== p.team) continue;
+      const pt = toMini(pr.x, pr.z);
+      const r = 4.2 * Math.min(1.85, sc);
+      ctx.fillStyle = 'rgba(34, 197, 94, 0.34)';
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, r * 1.7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#22c55e';
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#052e16';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
     }
 
     // Local player's own teleport destination dots (champion color)
@@ -1241,7 +1333,9 @@ export class HudUI {
     const wrap = document.getElementById('hit-target-hp');
     if (!wrap) return;
     const t = this._hitTarget;
-    if (!t || !t.alive || performance.now() > this._hitTargetUntil) {
+    const p = this.game?.localPlayer;
+    const hiddenByFog = t && t.isChampion && p && !this.game.isUnitVisibleToTeam(t, p.team);
+    if (!t || !t.alive || hiddenByFog || performance.now() > this._hitTargetUntil) {
       wrap.classList.add('hidden');
       if (!t?.alive || performance.now() > this._hitTargetUntil) this._hitTarget = null;
       return;

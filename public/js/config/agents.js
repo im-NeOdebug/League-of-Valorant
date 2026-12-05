@@ -21,6 +21,41 @@ export const AGENTS = [
 export const AGENT_MAP = Object.fromEntries(AGENTS.map((a) => [a.id, a]));
 
 const portraitCache = new Map();
+const abilityIconCache = new Map();
+let abilityIconsPreloaded = false;
+
+export function isAbilityIconImage(icon) {
+  return typeof icon === 'string' && (icon.startsWith('./') || icon.startsWith('/') || /\.(png|jpe?g|webp|svg)(\?.*)?$/i.test(icon));
+}
+
+export function renderAbilityIconHTML(icon, alt = '', cls = 'ab-icon-img') {
+  if (isAbilityIconImage(icon)) {
+    const safeAlt = String(alt || '').replace(/"/g, '&quot;');
+    return `<img class="${cls}" src="${icon}" alt="${safeAlt}" decoding="async" />`;
+  }
+  return icon || '';
+}
+
+export function preloadAbilityIcons() {
+  if (abilityIconsPreloaded) return abilityIconCache;
+  abilityIconsPreloaded = true;
+  const urls = new Set();
+  for (const ag of AGENTS) {
+    if (isAbilityIconImage(ag?.passive?.icon)) urls.add(ag.passive.icon);
+    for (const k of ['C', 'Q', 'E', 'X']) {
+      const ic = ag?.abilities?.[k]?.icon;
+      if (isAbilityIconImage(ic)) urls.add(ic);
+    }
+  }
+  for (const url of urls) {
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = url;
+    img.decode?.().catch(() => {});
+    abilityIconCache.set(url, img);
+  }
+  return abilityIconCache;
+}
 
 // Official HD Valorant Agent portraits cropped from user's sprite sheet & GLB studio renders
 const OFFICIAL_AVATAR_IDS = new Set([

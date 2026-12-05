@@ -67,6 +67,9 @@ export class AbilitySystem {
       if (st?.beaconMesh) this._disposeObject(st.beaconMesh);
     }
     this.tejoStrikes.clear();
+    for (const dc of this.delayedCasts) {
+      try { dc?.onCancel?.(); } catch (_) {}
+    }
     this.delayedCasts.length = 0;
     this.activeDashes.length = 0;
     this.isoDuel = null;
@@ -135,13 +138,18 @@ export class AbilitySystem {
   _disposeObject(obj) {
     if (!obj) return;
     this.game.scene.remove(obj);
-    obj.traverse((child) => {
-      if (child.geometry) child.geometry.dispose();
-      if (child.material) {
-        if (Array.isArray(child.material)) child.material.forEach((m) => m.dispose());
-        else child.material.dispose();
+    const disposeRec = (node) => {
+      if (!node || node.userData?.preserveSharedAssets) return;
+      if (node.geometry) node.geometry.dispose();
+      if (node.material) {
+        if (Array.isArray(node.material)) node.material.forEach((m) => m.dispose());
+        else node.material.dispose();
       }
-    });
+      if (node.children) {
+        for (const ch of node.children) disposeRec(ch);
+      }
+    };
+    disposeRec(obj);
   }
 
   hasActiveAnchor(unitId, slotKey) {
@@ -163,20 +171,52 @@ export class AbilitySystem {
     if (!unit || !unit.isChampion) return false;
     const now = this.game.time;
 
-    // Phoenix Run It Back (X)
+    // Phoenix Run It Back (X) — intercept lethal hit while anchor OR expiry return channel is active
     const phxAnchor = this.anchors.get(`${unit.id}_X`);
-    if (unit.agent.id === 'phoenix' && phxAnchor && phxAnchor.until > now) {
-      this._spawnRingVfx(unit.pos.x, 0, unit.pos.z, 3.0, 0xf97316, 0.5);
+    const phxPendingIdx = this.pendingTeleports.findIndex((tp) => tp.unit === unit && tp.isPhoenixReturn);
+    if (unit.agent.id === 'phoenix' && ((phxAnchor && phxAnchor.until > now) || phxPendingIdx >= 0)) {
+      const fromX = unit.pos.x;
+      const fromZ = unit.pos.z;
+      const pendingTp = phxPendingIdx >= 0 ? this.pendingTeleports[phxPendingIdx] : null;
+      const destX = phxAnchor ? phxAnchor.x : pendingTp.tx;
+      const destZ = phxAnchor ? phxAnchor.z : pendingTp.tz;
+      const healFrac = phxAnchor ? (phxAnchor.healOnReturn ?? 1.0) : (pendingTp?.healOnReturn ?? 1.0);
       unit.alive = true;
-      unit.pos.set(phxAnchor.x, 0, phxAnchor.z);
-      unit.hp = Math.round(unit.maxHp * (phxAnchor.healOnReturn || 0.6));
+      unit.velY = 0;
+      unit.knockup = null;
+      unit.burnUntil = 0;
+      unit.redBurnUntil = 0;
+      unit.liandryUntil = 0;
+      unit.stunUntil = 0;
+      unit.rootUntil = 0;
+      unit.suppressUntil = 0;
+      unit.fragileUntil = 0;
+      unit.pullLockUntil = 0;
+      unit.blindUntil = 0;
+      unit.nearsightUntil = 0;
+      unit.concussUntil = 0;
+      unit.tpChannelUntil = 0;
+      unit.chamberTpUntil = 0;
+      unit.tpDarknessActive = false;
+      unit.pos.set(destX, getGroundHeight(destX, destZ), destZ);
+      resolveCircleCollisions(unit.pos, unit.radius || 0.75, this.walls);
+      unit.pos.y = getGroundHeight(unit.pos.x, unit.pos.z);
+      unit.hp = healFrac >= 1 ? unit.maxHp : Math.max(1, Math.round(unit.maxHp * healFrac));
       unit.invulnUntil = now + 1.2;
-      this._disposeObject(phxAnchor.mesh);
-      this.anchors.delete(`${unit.id}_X`);
+      unit.phoenixTpFlashUntil = now + 0.55;
+      if (phxAnchor) {
+        this._disposeObject(phxAnchor.mesh);
+        this.anchors.delete(`${unit.id}_X`);
+      }
+      if (pendingTp) {
+        this._disposeObject(pendingTp.startRing);
+        this._disposeObject(pendingTp.destRing);
+        this.pendingTeleports.splice(phxPendingIdx, 1);
+      }
       this.clearAbilityActiveDuration(unit, 'X');
-      this._spawnRingVfx(unit.pos.x, 0, unit.pos.z, 3.2, 0xf97316, 0.6);
+      this.vfx.spawnPhoenixRebirthTeleport?.(fromX, fromZ, unit.pos.x, unit.pos.z);
       soundEngine.playAbility('blink', { agentId: 'phoenix', slotKey: 'X', isLocal: !!unit.isLocalPlayer, isEnemy: this._isEnemyUnit(unit), dist: this._distToLocal(unit), variantKey: 'X_return', skipVoice: this._isEnemyUnit(unit), forceVoice: !this._isEnemyUnit(unit) });
-      this.game.hud?.showAnnouncement('TÁI SINH!', `${unit.agent.name} đã hồi sinh tại điểm neo!`, unit.agent, null);
+      this.game.hud?.showAnnouncement('TÁI SINH!', `${unit.agent.name} đã hồi sinh tại điểm neo với đầy Máu!`, unit.agent, null);
       return true;
     }
 
@@ -302,6 +342,7 @@ export class AbilitySystem {
       dur = 0.65;
     } else if (
       (id === 'breach' && (slotKey === 'E' || slotKey === 'X')) ||
+      (id === 'fade' && slotKey === 'X') ||
       (id === 'harbor' && slotKey === 'X') ||
       (id === 'waylay' && slotKey === 'X') ||
       (id === 'mario' && slotKey === 'E') ||
@@ -433,6 +474,7 @@ export class AbilitySystem {
       tpDarkness: !!opts.tpDarkness,
       tpGold: !!opts.tpGold,
       yoruRift: !!opts.yoruRift,
+      isPhoenixReturn: !!opts.isPhoenixReturn,
       color,
       elem,
       startRing,
@@ -592,8 +634,12 @@ export class AbilitySystem {
             t.liandryOwner = attacker;
           }
         }
-        if (opts.cc && opts.ccDur) this._applyCC(attacker, t, opts.cc, opts.ccDur);
-        if (opts.reveal && t.isChampion) t.revealedUntil = Math.max(t.revealedUntil || 0, this.game.time + 5.0);
+        if (opts.knockup && (t.isChampion || t.isDummy)) {
+          this.applyKnockup(attacker, t, cx, cz, { landStunDur: 2.0, landSlowDur: 2.0 });
+        } else if (opts.cc && opts.ccDur) {
+          this._applyCC(attacker, t, opts.cc, opts.ccDur);
+        }
+        if (opts.reveal && (t.isChampion || t.isDummy)) t.revealedUntil = Math.max(t.revealedUntil || 0, this.game.time + 5.0);
         if (opts.knockback && t.isChampion) {
           const prevX = t.pos.x;
           const prevZ = t.pos.z;
@@ -613,9 +659,70 @@ export class AbilitySystem {
     return hits;
   }
 
+  applyKnockup(attacker, target, sourceX, sourceZ, opts = {}) {
+    if (!target || !target.alive || (target.immuneCCUntil || 0) > this.game.time) return false;
+    if (!target.isChampion && !target.isDummy) return false;
+    const now = this.game.time;
+    const GRAVITY = 21.0;
+    const KNOCKUP_HEIGHT = opts.height ?? 6.0;
+    const KNOCKUP_PUSH = opts.pushDist ?? 8.0;
+    const launchVelY = Math.sqrt(2 * GRAVITY * KNOCKUP_HEIGHT) + 0.15;
+    const estAirTime = (2 * launchVelY) / GRAVITY;
+
+    let dx = target.pos.x - sourceX;
+    let dz = target.pos.z - sourceZ;
+    let d = Math.hypot(dx, dz);
+    if (d < 0.05 && attacker?.yaw !== undefined) {
+      dx = -Math.sin(attacker.yaw);
+      dz = -Math.cos(attacker.yaw);
+      d = Math.hypot(dx, dz);
+    }
+    const dirX = d > 1e-4 ? dx / d : 0;
+    const dirZ = d > 1e-4 ? dz / d : 1;
+
+    target.recallTimer = 0;
+    target.dashingUntil = 0;
+    target.dashing3D = false;
+    target.hoverUntil = 0;
+    if (target.equippedAbility?.charging) target.equippedAbility.charging = false;
+    if (target.skyeHealChannel?.active) this.stopSkyeHealChannel(target);
+    for (let i = this.activeDashes.length - 1; i >= 0; i--) {
+      if (this.activeDashes[i]?.unit === target) this.activeDashes.splice(i, 1);
+    }
+
+    target.velY = Math.max(target.velY || 0, launchVelY);
+    target.knockup = {
+      dirX,
+      dirZ,
+      speed: KNOCKUP_PUSH / Math.max(0.25, estAirTime),
+      remainingDist: KNOCKUP_PUSH,
+      landStunDur: opts.landStunDur ?? 2.0,
+      landSlowDur: opts.landSlowDur ?? 2.0,
+      startedAt: now,
+      maxUntil: now + Math.max(2.4, estAirTime + 0.9),
+    };
+    return true;
+  }
+
+  _onKnockupLanded(target, ku) {
+    if (!target || !target.alive || !ku) return;
+    const stunDur = ku.landStunDur ?? 2.0;
+    const slowDur = ku.landSlowDur ?? 2.0;
+    this._applyCC(null, target, 'stun', stunDur);
+    this._applyCC(null, target, 'slow', slowDur);
+    this._spawnRingVfx(target.pos.x, 0.2, target.pos.z, 2.2, 0xfacc15, 0.4, 'electric');
+  }
+
   _applyCC(attacker, target, cc, dur) {
     if (!target || !target.alive || target.immuneCCUntil > this.game.time) return;
     const now = this.game.time;
+    if (cc === 'knockup') {
+      this.applyKnockup(attacker, target, attacker?.pos?.x ?? target.pos.x, attacker?.pos?.z ?? target.pos.z, {
+        landStunDur: dur || 2.0,
+        landSlowDur: dur || 2.0,
+      });
+      return;
+    }
     if (cc === 'stun') {
       target.stunUntil = Math.max(target.stunUntil || 0, now + dur);
     } else if (cc === 'root') {
@@ -660,8 +767,12 @@ export class AbilitySystem {
             t.liandryOwner = attacker;
           }
         }
-        if (opts.cc && opts.ccDur) this._applyCC(attacker, t, opts.cc, opts.ccDur);
-        if (opts.reveal && t.isChampion) t.revealedUntil = Math.max(t.revealedUntil || 0, this.game.time + 5.0);
+        if (opts.knockup && (t.isChampion || t.isDummy)) {
+          this.applyKnockup(attacker, t, cx, cz, { landStunDur: 2.0, landSlowDur: 2.0 });
+        } else if (opts.cc && opts.ccDur) {
+          this._applyCC(attacker, t, opts.cc, opts.ccDur);
+        }
+        if (opts.reveal && (t.isChampion || t.isDummy)) t.revealedUntil = Math.max(t.revealedUntil || 0, this.game.time + 5.0);
         if (opts.knockback && t.isChampion) {
           const prevX = t.pos.x;
           const prevZ = t.pos.z;
@@ -716,7 +827,7 @@ export class AbilitySystem {
   }
 
   castAbility(unit, slotKey, isRemote = false, opts = {}) {
-    if (!unit.alive || unit.stasis || unit.stunUntil > this.game.time || unit.suppressUntil > this.game.time) return false;
+    if (!unit.alive || unit.stasis || unit.knockup || unit.stunUntil > this.game.time || unit.suppressUntil > this.game.time) return false;
 
     const ab = unit.agent.abilities[slotKey];
     if (!ab) return false;
@@ -780,6 +891,7 @@ export class AbilitySystem {
           tpGold,
           tpTint: existingAnchor.tpTint || '',
           yoruRift: unit.agent?.id === 'yoru' && slotKey === 'E',
+          isPhoenixReturn: !!existingAnchor.isRecallBeacon,
           color: aColor,
           elem,
           shield,
@@ -799,13 +911,16 @@ export class AbilitySystem {
         if (unit.agent?.id === 'yoru' && slotKey === 'E') {
           this.vfx.spawnYoruTeleportRift?.(oldX, oldZ, unit.pos.x, unit.pos.z, aColor || 0x2563eb);
           unit.yoruTpFlashUntil = now + 0.36;
+        } else if (existingAnchor.isRecallBeacon) {
+          this.vfx.spawnPhoenixRebirthTeleport?.(oldX, oldZ, unit.pos.x, unit.pos.z);
+          unit.phoenixTpFlashUntil = now + 0.55;
         }
         if (shield) {
           unit.shield = (unit.shield || 0) + shield;
           unit.shieldUntil = now + 4.0;
         }
         if (healOnReturn) {
-          unit.hp = Math.min(unit.maxHp, unit.hp + Math.round(unit.maxHp * healOnReturn));
+          unit.hp = healOnReturn >= 1 ? unit.maxHp : Math.min(unit.maxHp, unit.hp + Math.round(unit.maxHp * healOnReturn));
         }
         applyArrivalBonuses();
         this._spawnRingVfx(unit.pos.x, 0, unit.pos.z, 2.5, aColor, 0.5, elem);
@@ -1268,7 +1383,7 @@ export class AbilitySystem {
           az = unit.pos.z + dir.z * 2.0;
         }
         const mesh = this.vfx.createThrownOrb(elem, color);
-        mesh.position.set(ax, 1.0, az);
+        mesh.position.set(ax, getGroundHeight(ax, az) + 1.0, az);
         this.game.scene.add(mesh);
         const anchorDur = p.duration || 12;
         this.anchors.set(`${unit.id}_${slotKey}`, {
@@ -1648,9 +1763,11 @@ export class AbilitySystem {
         eyeMesh.add(orb, pupil, ring);
         eyeMesh.position.set(ex, ey, ez);
         this.game.scene.add(eyeMesh);
-        this._spawnRingVfx(ex, 0.2, ez, p.blindRadius || 15.0, color, 0.5, 'shadow');
+        const blindRad = p.blindRadius || 40.0;
+        this._spawnRingVfx(ex, 0.2, ez, blindRad, color, 0.5, 'shadow');
+        const reticleMesh = this.vfx.createLandingReticle(ex, ez, blindRad, color);
+        if (reticleMesh?.material) reticleMesh.material.opacity = 0.42;
         const hitSet = new Set();
-        const blindRad = p.blindRadius || 15.0;
         const leerDur = p.duration || 2.5;
         for (const e of this.game.getEnemyTargets(unit.team)) {
           if (!e.alive || (!e.isChampion && !e.isDummy)) continue;
@@ -1668,7 +1785,7 @@ export class AbilitySystem {
           owner: unit, slotKey, team: unit.team, isReynaEye: true, alive: true,
           hp: p.hp || 2, maxHp: p.hp || 2, armor: 0, mr: 0,
           radius: 0.55, hitRadius: 0.75, hitHeight: 0.9,
-          pos: eyeMesh.position, mesh: eyeMesh, until: now + leerDur, blindRadius: blindRad,
+          pos: eyeMesh.position, mesh: eyeMesh, reticleMesh, until: now + leerDur, blindRadius: blindRad,
           dmg, dmgType: p.dmgType || 'magic', hitSet,
         });
         this.setAbilityActiveDuration(unit, slotKey, leerDur, now);
@@ -1730,16 +1847,26 @@ export class AbilitySystem {
         const ex = unit.pos.x + dir.x * dist;
         const ey = Math.max(1.8, unit.pos.y + 2.1);
         const ez = unit.pos.z + dir.z * dist;
-        const orb = this.vfx.createThrownOrb(elem, color);
+        const r = isFade ? (p.revealRadius || 40.0) : (p.radius || 40.0);
+        const orb = isFade
+          ? this.vfx.createThrownOrb(elem, color)
+          : this.vfx.createPetMesh('gekko_dizzy', color);
         orb.position.set(ex, ey, ez);
+        if (!isFade) orb.rotation.y = Math.atan2(dir.x, dir.z);
         this.game.scene.add(orb);
+        const reticle = this.vfx.createLandingReticle(ex, ez, r, color);
+        if (reticle?.material) reticle.material.opacity = 0.42;
         const hauntDur = p.duration || 6.0;
         if (isFade) this.setAbilityActiveDuration(unit, slotKey, p.delay || 0.5, now);
         this.delayedCasts.push({
           executeAt: now + (p.delay || 0.5),
+          onCancel: () => {
+            this._disposeObject(orb);
+            this._disposeObject(reticle);
+          },
           onExecute: () => {
             this._disposeObject(orb);
-            const r = isFade ? (p.revealRadius || 16.0) : (p.radius || 16.0);
+            this._disposeObject(reticle);
             if (isFade) this.setAbilityActiveDuration(unit, slotKey, hauntDur, this.game.time);
             if (!isFade) soundEngine.playAbility('flash', { agentId: unit.agent?.id, slotKey, isLocal: !!unit.isLocalPlayer, dist: this._distToLocal({ x: ex, z: ez }), skipVoice: true });
             this._spawnRingVfx(ex, 0.5, ez, r, color, 0.6, elem);
@@ -1748,15 +1875,15 @@ export class AbilitySystem {
               if (!t.alive || (!t.isChampion && !t.isDummy)) continue;
               if (!isFade && (t.yoruUltUntil || 0) > this.game.time) continue;
               if (Math.hypot(t.pos.x - ex, t.pos.z - ez) <= r) {
+                if (dmg > 0) {
+                  const res = applyDamage(unit, t, dmg, p.dmgType || 'magic', {});
+                  if (res.dealt > 0) this.game.onUnitDamaged(unit, t, res.dealt, res.crit, res.killed, false, { dmgType: p.dmgType || 'magic' });
+                }
                 if (isFade) {
                   t.revealedUntil = Math.max(t.revealedUntil || 0, this.game.time + hauntDur);
                   t.sovaGlowUntil = Math.max(t.sovaGlowUntil || 0, this.game.time + hauntDur);
                   if (t.isChampion) fadeSpotted++;
                 } else {
-                  if (dmg > 0) {
-                    const res = applyDamage(unit, t, dmg, p.dmgType || 'magic', {});
-                    if (res.dealt > 0) this.game.onUnitDamaged(unit, t, res.dealt, res.crit, res.killed, false, { dmgType: p.dmgType || 'magic' });
-                  }
                   this._applyCC(unit, t, 'blind', p.ccDur || 1.8);
                   this._spawnBeamVfx(new THREE.Vector3(ex, ey, ez), new THREE.Vector3(t.pos.x, 1.4, t.pos.z), 0x38bdf8, 0.14, 0.3, 'water');
                 }
@@ -1766,38 +1893,6 @@ export class AbilitySystem {
               const ctxInfo = this._audioCtx(unit, slotKey, ab, { variantKey: 'E_spotted', forceVoice: true });
               setTimeout(() => soundEngine.playChampionVoice(ctxInfo.agentId, slotKey, ctxInfo), 420);
             }
-          },
-        });
-        break;
-      }
-
-      case 'fade_nightfall': {
-        soundEngine.playAbility('generic', this._audioCtx(unit, slotKey, ab));
-        const castDelay = p.castDelay || 1.0;
-        const waveDur = (p.range || 28) / Math.max(1, p.speed || 6.0);
-        this.setAbilityActiveDuration(unit, slotKey, castDelay + waveDur, now);
-        const flatLen = Math.hypot(dir.x, dir.z) || 1;
-        const ux = dir.x / flatLen;
-        const uz = dir.z / flatLen;
-        const warnMesh = this.vfx.createLandingReticle(unit.pos.x + ux * 14, unit.pos.z + uz * 14, 4.0, 0x312e81);
-        this.delayedCasts.push({
-          executeAt: now + (p.castDelay || 1.0),
-          onExecute: () => {
-            this._disposeObject(warnMesh);
-            soundEngine.playAbility('explosion', this._audioCtx(unit, slotKey, ab, { skipVoice: true }));
-            const waveMesh = new THREE.Mesh(
-              new THREE.BoxGeometry((p.radius || 4.0) * 2, 2.2, 1.8),
-              new THREE.MeshBasicMaterial({ color: 0x1e1b4b, transparent: true, opacity: 0.82 })
-            );
-            waveMesh.position.set(unit.pos.x, 1.1, unit.pos.z);
-            waveMesh.rotation.y = Math.atan2(ux, uz);
-            this.game.scene.add(waveMesh);
-            this.movingWaves.push({
-              owner: unit, team: unit.team, x: unit.pos.x, z: unit.pos.z,
-              ux, uz, speed: p.speed || 6.0, dist: 0, maxRange: p.range || 28,
-              halfWidth: p.radius || 4.0, dmg, ccDur: p.ccDur || 6.0,
-              hitSet: new Set(), mesh: waveMesh,
-            });
           },
         });
         break;
@@ -1913,6 +2008,7 @@ export class AbilitySystem {
         break;
       }
 
+      case 'fade_nightfall':
       case 'line_cc': {
         const range = p.range || 24;
         const width = p.width || 5.0;
@@ -1923,8 +2019,9 @@ export class AbilitySystem {
         const oz = unit.pos.z;
         const isBreachFault = unit.agent?.id === 'breach' && slotKey === 'E';
         const isBreachRoll = unit.agent?.id === 'breach' && slotKey === 'X';
+        const isFadeNightfall = ab.kind === 'fade_nightfall' || (unit.agent?.id === 'fade' && slotKey === 'X');
         const isHarborCascade = unit.agent?.id === 'harbor' && slotKey === 'C';
-        const effectiveDelay = p.castDelay ?? ((isBreachFault || isBreachRoll) ? 0.45 : 0);
+        const effectiveDelay = p.castDelay ?? ((isBreachFault || isBreachRoll || isFadeNightfall) ? 0.45 : 0);
 
         let _lineVoicePlayed = false;
         const executeLineCC = () => {
@@ -1936,6 +2033,11 @@ export class AbilitySystem {
             this.vfx.spawnBreachFaultLine?.(ox, oz, ux, uz, range, width, color);
           } else if (isBreachRoll) {
             this.vfx.spawnBreachRollingThunder?.(ox, oz, ux, uz, range, width, color);
+          } else if (isFadeNightfall) {
+            this.vfx.spawnBreachRollingThunder?.(ox, oz, ux, uz, range, width, color, {
+              style: 'fade_nightfall',
+              secondaryColor: p.secondaryColor || 0xef4444,
+            });
           } else if (isHarborCascade) {
             this.vfx.spawnHarborCascadeWave?.(ox, oz, ux, uz, width, range, 1.2);
           } else {
@@ -1958,8 +2060,13 @@ export class AbilitySystem {
               if (perp <= width * 0.5 + (t.radius || 0.7)) {
                 const res = applyDamage(unit, t, dmg, p.dmgType || 'magic', {});
                 this.game.onUnitDamaged(unit, t, res.dealt, res.crit, res.killed);
-                if (p.cc) this._applyCC(unit, t, p.cc, p.ccDur || 2.0);
-                if (p.reveal && t.isChampion) t.revealedUntil = Math.max(t.revealedUntil || 0, tNow + 5.0);
+                if (p.knockup && (t.isChampion || t.isDummy)) {
+                  this.applyKnockup(unit, t, ox, oz, { landStunDur: 2.0, landSlowDur: 2.0 });
+                } else {
+                  if (p.cc) this._applyCC(unit, t, p.cc, p.ccDur || 2.0);
+                  if (p.fragile) this._applyCC(unit, t, 'fragile', p.ccDur || 6.0);
+                }
+                if (p.reveal && (t.isChampion || t.isDummy)) t.revealedUntil = Math.max(t.revealedUntil || 0, tNow + (p.revealDur || 5.0));
                 if (p.knockback && t.isChampion) {
                   const prevX = t.pos.x;
                   const prevZ = t.pos.z;
@@ -1996,7 +2103,7 @@ export class AbilitySystem {
           warnFill.rotation.x = -Math.PI / 2;
           const warnEdge = new THREE.LineSegments(
             new THREE.EdgesGeometry(planeGeo),
-            new THREE.LineBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.92 })
+            new THREE.LineBasicMaterial({ color: isFadeNightfall ? (p.secondaryColor || 0xef4444) : 0xfef08a, transparent: true, opacity: 0.92 })
           );
           warnEdge.rotation.x = -Math.PI / 2;
           warnGrp.add(warnFill, warnEdge);
@@ -2108,7 +2215,7 @@ export class AbilitySystem {
           });
           this.game.onUnitDamaged(unit, hit.target, res.dealt, res.crit, res.killed);
           this._spawnRingVfx(hit.point.x, hit.point.y, hit.point.z, 2.5, color, 0.35, elem);
-          if (p.reveal && hit.target.isChampion) hit.target.revealedUntil = now + 5.0;
+          if (p.reveal && (hit.target.isChampion || hit.target.isDummy)) hit.target.revealedUntil = Math.max(hit.target.revealedUntil || 0, now + 5.0);
           if (p.slowZone) {
             const zm = this.vfx.createElementalZone('cosmic', p.slowZone, color);
             zm.position.set(hit.point.x, 0, hit.point.z);
@@ -2242,31 +2349,42 @@ export class AbilitySystem {
         const spd = (p.speed || 15) * (opts.charge01 !== undefined ? (0.65 + 0.65 * Math.max(0.2, opts.charge01)) : 1.0);
         const spawnY = p.flying ? 1.85 : 0.25;
 
-        if (p.petType === 'boombot') {
-          const spawnX = unit.pos.x + aimX * 1.25;
-          const spawnZ = unit.pos.z + aimZ * 1.25;
-          const detectRange = Math.max(8.0, p.detectRange || 8.0);
-          const mesh = this.vfx.createPetMesh('boombot', color, { showCone: !!unit.isLocalPlayer, detectRange });
+        if (p.petType === 'boombot' || p.petType === 'gekko_wingman' || p.petType === 'fade_prowler' || p.petType === 'skye_wolf') {
+          const wallHit = raycastMapWalls(new THREE.Vector3(unit.pos.x, 0.9, unit.pos.z), new THREE.Vector3(aimX, 0, aimZ), 1.35);
+          const spawnOffset = wallHit !== null ? Math.max(0.15, wallHit - 0.65) : 1.25;
+          const spawnPos = new THREE.Vector3(unit.pos.x + aimX * spawnOffset, 0, unit.pos.z + aimZ * spawnOffset);
+          resolveCircleCollisions(spawnPos, 0.55, this.walls);
+          const spawnX = spawnPos.x;
+          const spawnZ = spawnPos.z;
+          const isBoomBot = p.petType === 'boombot';
+          const detectRange = Math.max(8.0, p.detectRange || (isBoomBot ? 8.0 : 15.0));
+          const mesh = this.vfx.createPetMesh(p.petType, color, { showCone: !!unit.isLocalPlayer, detectRange });
           mesh.position.set(spawnX, 0, spawnZ);
           mesh.rotation.y = Math.atan2(aimX, aimZ);
           this.game.scene.add(mesh);
-          loadRazeBoombotMesh()
-            .then((botMesh) => {
-              if (mesh.userData.fallback) mesh.userData.fallback.visible = false;
-              mesh.userData.wheels = [];
-              mesh.userData.spinner = null;
-              mesh.add(botMesh);
-            })
-            .catch(() => {});
+          if (isBoomBot) {
+            loadRazeBoombotMesh()
+              .then((botMesh) => {
+                if (mesh.userData.fallback) mesh.userData.fallback.visible = false;
+                mesh.userData.wheels = [];
+                mesh.userData.spinner = null;
+                mesh.add(botMesh);
+              })
+              .catch(() => {});
+          }
+          const maxHp = p.hp || (isBoomBot ? 250 : 200);
+          const triggerRadius = p.triggerRadius || (isBoomBot ? (p.explodeRadius || 1.0) : 1.4);
+          const effectRadius = isBoomBot ? ((p.explodeRadius || 1.0) + 0.65) : (p.radius || 4.8);
           this.boomBots.push({
-            id: `boombot_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            id: `${p.petType}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
             owner: unit,
             slotKey,
             team: unit.team,
+            petType: p.petType,
             isBoomBot: true,
             alive: true,
-            hp: 250,
-            maxHp: 250,
+            hp: maxHp,
+            maxHp,
             armor: 0,
             mr: 0,
             radius: 0.65,
@@ -2278,23 +2396,28 @@ export class AbilitySystem {
             vz: aimZ * spd,
             speed: spd,
             dist: 0,
-            maxRange: p.range || 32,
+            maxRange: p.range || 28,
             detectRange,
             chaseSpeedMult: p.chaseSpeedMult || 1.15,
-            explodeDelay: p.explodeDelay || 0.5,
+            explodeDelay: p.explodeDelay || (isBoomBot ? 0.5 : 0.45),
             jumpHeight: p.jumpHeight || 1.0,
-            explodeRadius: p.explodeRadius || 1.0,
+            explodeRadius: triggerRadius,
+            effectRadius,
             dmg,
+            dmgType: isBoomBot ? 'magic' : (p.dmgType || 'magic'),
+            cc: p.cc || null,
+            ccDur: p.ccDur || 1.8,
+            reveal: !!p.reveal,
             element: elem,
             color,
             homingTarget: null,
-            bounceWalls: true,
-            bouncesLeft: 3,
+            bounceWalls: !!p.bounceWalls,
+            bouncesLeft: p.bounceWalls ? 3 : 0,
             detonating: false,
             detonateElapsed: 0,
             animPhase: 0,
           });
-          this.setAbilityActiveDuration(unit, slotKey, (p.range || 32) / Math.max(1, spd), now);
+          this.setAbilityActiveDuration(unit, slotKey, (p.range || 28) / Math.max(1, spd), now);
           break;
         }
 
@@ -2588,10 +2711,10 @@ export class AbilitySystem {
             if (!t.alive) continue;
             const d = Math.hypot(t.pos.x - rx, t.pos.z - rz);
             if (p.globalReveal || d <= rad) {
-              if (t.isChampion) {
+              if (t.isChampion || t.isDummy) {
                 t.revealedUntil = Math.max(t.revealedUntil || 0, this.game.time + (p.duration || 6.0));
-                if (p.suppressDur) this._applyCC(unit, t, 'suppress', p.suppressDur);
-                reconHitCount++;
+                if (p.suppressDur && t.isChampion) this._applyCC(unit, t, 'suppress', p.suppressDur);
+                if (t.isChampion) reconHitCount++;
               }
               if (dmg > 0 && (!p.globalReveal || d <= 20 || t.isChampion)) {
                 const res = applyDamage(unit, t, dmg, dmgType, {});
@@ -2816,7 +2939,7 @@ export class AbilitySystem {
 
   fireSovaUltShot(unit) {
     const su = unit?.sovaUlt;
-    if (!su || !su.active || !unit.alive || su.shots <= 0) return false;
+    if (!su || !su.active || !unit.alive || unit.stasis || unit.knockup || (unit.stunUntil || 0) > this.game.time || (unit.suppressUntil || 0) > this.game.time || su.shots <= 0) return false;
     const now = this.game.time;
     if (now < su.nextShotAt) return false;
     su.nextShotAt = now + 0.45;
@@ -2845,7 +2968,7 @@ export class AbilitySystem {
           if (res.dealt > 0) {
             this.game.onUnitDamaged(unit, t, res.dealt, res.crit, res.killed, false, { dmgType: 'magic' });
           }
-          if (t.isChampion) t.revealedUntil = Math.max(t.revealedUntil || 0, now + 5.0);
+          if (t.isChampion || t.isDummy) t.revealedUntil = Math.max(t.revealedUntil || 0, now + 5.0);
           this._spawnRingVfx(t.pos.x, 0.8, t.pos.z, 2.2, su.color || 0x38bdf8, 0.35, 'electric');
         }
       }
@@ -2873,7 +2996,7 @@ export class AbilitySystem {
   }
 
   startSkyeHealChannel(unit) {
-    if (!unit || !unit.alive || unit.stasis || (unit.stunUntil || 0) > this.game.time || (unit.suppressUntil || 0) > this.game.time) {
+    if (!unit || !unit.alive || unit.stasis || unit.knockup || (unit.stunUntil || 0) > this.game.time || (unit.suppressUntil || 0) > this.game.time) {
       return false;
     }
     if (unit.skyeHealChannel?.active) return false;
@@ -2973,7 +3096,7 @@ export class AbilitySystem {
   }
 
   castSummonerSpell(unit, keySlot) {
-    if (!unit.alive || unit.stasis) return false;
+    if (!unit.alive || unit.stasis || unit.knockup || (unit.stunUntil || 0) > this.game.time || (unit.suppressUntil || 0) > this.game.time) return false;
     const spellId = keySlot === 'F' ? unit.spellF : unit.spellG;
     const now = this.game.time;
     const cdKey = `spell_${keySlot}`;
@@ -3135,7 +3258,7 @@ export class AbilitySystem {
         this.vfx.spawnChamberDissolve(u.pos, tp.color);
       }
 
-      if (!u.alive || u.stunUntil > now || u.suppressUntil > now) {
+      if (!tp.isPhoenixReturn && (!u.alive || u.knockup || u.stunUntil > now || u.suppressUntil > now)) {
         if (u.alive && u.agent?.id === 'omen' && tp.slotKey === 'X' && !this._isEnemyUnit(u)) {
           soundEngine.playChampionVoice('omen', 'X', {
             isLocal: !!u.isLocalPlayer,
@@ -3169,8 +3292,28 @@ export class AbilitySystem {
         if (u.agent?.id === 'yoru' || tp.yoruRift) {
           this.vfx.spawnYoruTeleportRift?.(oldX, oldZ, u.pos.x, u.pos.z, tp.color || 0x2563eb);
           u.yoruTpFlashUntil = now + 0.36;
+        } else if (tp.isPhoenixReturn) {
+          u.alive = true;
+          u.velY = 0;
+          u.knockup = null;
+          u.burnUntil = 0;
+          u.redBurnUntil = 0;
+          u.liandryUntil = 0;
+          u.stunUntil = 0;
+          u.rootUntil = 0;
+          u.suppressUntil = 0;
+          u.fragileUntil = 0;
+          u.pullLockUntil = 0;
+          u.blindUntil = 0;
+          u.nearsightUntil = 0;
+          u.concussUntil = 0;
+          u.invulnUntil = Math.max(u.invulnUntil || 0, now + 0.8);
+          u.phoenixTpFlashUntil = now + 0.55;
+          this.vfx.spawnPhoenixRebirthTeleport?.(oldX, oldZ, u.pos.x, u.pos.z);
+          this.clearAbilityActiveDuration(u, tp.slotKey || 'X');
+        } else {
+          this._spawnRingVfx(u.pos.x, 0.2, u.pos.z, 3.0, tp.color, 0.6, tp.elem);
         }
-        this._spawnRingVfx(u.pos.x, 0.2, u.pos.z, 3.0, tp.color, 0.6, tp.elem);
         const minDist = Math.min(this._distToLocal({ x: oldX, z: oldZ }), this._distToLocal(u));
         soundEngine.playAbility('blink', { agentId: u?.agent?.id, slotKey: tp.slotKey || undefined, isLocal: !!u?.isLocalPlayer, dist: minDist, skipVoice: true });
         u.tpChannelUntil = 0;
@@ -3188,7 +3331,7 @@ export class AbilitySystem {
           u.shieldUntil = now + 4.5;
         }
         if (tp.healOnReturn) {
-          u.hp = Math.min(u.maxHp, u.hp + Math.round(u.maxHp * tp.healOnReturn));
+          u.hp = tp.healOnReturn >= 1 ? u.maxHp : Math.min(u.maxHp, u.hp + Math.round(u.maxHp * tp.healOnReturn));
         }
         if (tp.aoedmg) {
           this._hitEnemyUnitsInRadius(u, u.pos.x, u.pos.z, tp.aoeRadius, tp.aoedmg, 'magic', { cc: 'blind', ccDur: 1.4 });
@@ -3282,7 +3425,7 @@ export class AbilitySystem {
 
     for (const [key, anc] of this.anchors.entries()) {
       if (anc.until <= now) {
-        if (anc.isRecallBeacon && anc.owner && anc.owner.alive) {
+        if (anc.isRecallBeacon && anc.owner) {
           if (!this._isEnemyUnit(anc.owner)) {
             soundEngine.playChampionVoice(anc.owner.agent?.id, 'X', {
               isLocal: !!anc.owner.isLocalPlayer,
@@ -3292,9 +3435,13 @@ export class AbilitySystem {
               force: true,
             });
           }
+          const tpDel = anc.tpDelay || 0.5;
+          this.setAbilityActiveDuration(anc.owner, 'X', tpDel, now);
           this._scheduleTeleport(anc.owner, anc.x, anc.z, {
-            tpDelay: anc.tpDelay || 0.5,
-            healOnReturn: anc.healOnReturn || 0.6,
+            slotKey: 'X',
+            isPhoenixReturn: true,
+            tpDelay: tpDel,
+            healOnReturn: anc.healOnReturn ?? 1.0,
             color: anc.color || 0xf97316,
             elem: 'fire',
           });
@@ -3582,6 +3729,7 @@ export class AbilitySystem {
         pr.mesh.rotation.y = Math.atan2(pr.vx, pr.vz);
         pr.animPhase = (pr.animPhase || 0) + dt * 12;
         const ud = pr.mesh.userData || {};
+        if (ud.mixer) ud.mixer.update(dt);
         if (ud.legs) ud.legs.forEach((l, idx) => { l.rotation.x = Math.sin(pr.animPhase + idx * Math.PI) * 0.55; });
         if (ud.wings) ud.wings.forEach((w, idx) => { w.rotation.z = (idx === 0 ? 1 : -1) * Math.sin(pr.animPhase * 1.4) * 0.45; });
         if (ud.wheels) ud.wheels.forEach((w) => { w.rotation.x += dt * 18; });
@@ -3620,8 +3768,8 @@ export class AbilitySystem {
               const res = applyDamage(pr.owner, t, pr.dmg, pr.dmgType, {});
               if (res.dealt > 0) this.game.onUnitDamaged(pr.owner, t, res.dealt, res.crit, res.killed, false, { dmgType: pr.dmgType });
               if (pr.cc) this._applyCC(pr.owner, t, pr.cc, pr.ccDur || 1.5);
-              if (pr.reveal && t.isChampion) t.revealedUntil = Math.max(t.revealedUntil || 0, now + 5.0);
-              if (pr.glowDur && t.isChampion) t.glowingUntil = Math.max(t.glowingUntil || 0, now + pr.glowDur);
+              if (pr.reveal && (t.isChampion || t.isDummy)) t.revealedUntil = Math.max(t.revealedUntil || 0, now + 5.0);
+              if (pr.glowDur && (t.isChampion || t.isDummy)) t.glowingUntil = Math.max(t.glowingUntil || 0, now + pr.glowDur);
               this._spawnRingVfx(t.pos.x, 0.8, t.pos.z, 1.8, pr.color, 0.32, pr.element || 'electric');
             } else {
               hitTarget = t;
@@ -3749,12 +3897,15 @@ export class AbilitySystem {
       }
     }
 
-    // 4b. Update Raze Boom Bot entities (4m/120deg cone search -> +15% speed chase -> 0.5s 1m jump detonate, or destroyed by gunfire)
+    // 4b. Update Boom Bot & Ground Hunter Pet entities (scan cone -> +15% speed chase -> 1m jump & short delay -> effect/dmg, or destroyed by gunfire)
     for (let i = this.boomBots.length - 1; i >= 0; i--) {
       const b = this.boomBots[i];
+      const petAgentId = b.owner?.agent?.id || 'raze';
+      const petSlot = b.slotKey || 'C';
+      const petElem = b.element || 'fire';
       if (!b.alive || b.hp <= 0) {
-        this._spawnRingVfx(b.pos.x, 0.4, b.pos.z, 2.2, b.color, 0.45, 'fire');
-        soundEngine.playAbility('explosion', { agentId: 'raze', slotKey: 'C', isLocal: !!b.owner?.isLocalPlayer, dist: this._distToLocal(b), skipVoice: true });
+        this._spawnRingVfx(b.pos.x, 0.4, b.pos.z, 2.2, b.color, 0.45, petElem);
+        soundEngine.playAbility('explosion', { agentId: petAgentId, slotKey: petSlot, isLocal: !!b.owner?.isLocalPlayer, dist: this._distToLocal(b), skipVoice: true });
         this._disposeObject(b.mesh);
         this.boomBots.splice(i, 1);
         if (b.slotKey && !this.boomBots.some((x) => x.owner === b.owner && x.slotKey === b.slotKey)) {
@@ -3763,15 +3914,24 @@ export class AbilitySystem {
         continue;
       }
 
+      const ud = b.mesh.userData || {};
       if (b.detonating) {
         b.detonateElapsed += dt;
         const frac = Math.min(1, b.detonateElapsed / b.explodeDelay);
         b.mesh.position.y = Math.sin(frac * Math.PI) * b.jumpHeight;
-        if (b.mesh.userData.spinner) b.mesh.userData.spinner.rotation.y += dt * 20;
+        if (ud.searchCone) ud.searchCone.visible = false;
+        if (ud.mixer) ud.mixer.update(dt);
+        if (ud.spinner) ud.spinner.rotation.y += dt * 20;
         if (b.detonateElapsed >= b.explodeDelay) {
-          this._hitEnemyUnitsInRadius(b.owner, b.pos.x, b.pos.z, b.explodeRadius + 0.65, b.dmg, 'magic', {});
-          this._spawnRingVfx(b.pos.x, 0.35, b.pos.z, Math.max(2.0, b.explodeRadius + 1.0), b.color, 0.55, 'fire');
-          soundEngine.playAbility('explosion', { agentId: 'raze', slotKey: 'C', isLocal: !!b.owner?.isLocalPlayer, dist: this._distToLocal(b), skipVoice: true });
+          const hitRad = b.effectRadius ?? (b.explodeRadius + 0.65);
+          this._hitEnemyUnitsInRadius(b.owner, b.pos.x, b.pos.z, hitRad, b.dmg, b.dmgType || 'magic', {
+            cc: b.cc,
+            ccDur: b.ccDur,
+            reveal: b.reveal,
+          });
+          this._spawnRingVfx(b.pos.x, 0.35, b.pos.z, Math.max(2.0, hitRad), b.color, 0.55, petElem);
+          const detSfx = (b.cc === 'nearsight' || b.cc === 'blind') ? 'flash' : 'explosion';
+          soundEngine.playAbility(detSfx, { agentId: petAgentId, slotKey: petSlot, isLocal: !!b.owner?.isLocalPlayer, dist: this._distToLocal(b), skipVoice: true });
           this._disposeObject(b.mesh);
           this.boomBots.splice(i, 1);
           if (b.slotKey && !this.boomBots.some((x) => x.owner === b.owner && x.slotKey === b.slotKey)) {
@@ -3803,15 +3963,15 @@ export class AbilitySystem {
         if (bestEnemy) {
           b.homingTarget = bestEnemy;
           b.speed *= b.chaseSpeedMult;
-          if (b.mesh.userData.searchConeFill?.material) {
-            b.mesh.userData.searchConeFill.material.color.setHex(0xef4444);
+          if (ud.searchConeFill?.material) {
+            ud.searchConeFill.material.color.setHex(0xef4444);
           }
-          this._spawnRingVfx(b.pos.x, 0.25, b.pos.z, 1.5, 0xef4444, 0.28, 'fire');
+          this._spawnRingVfx(b.pos.x, 0.25, b.pos.z, 1.5, 0xef4444, 0.28, petElem);
         }
       }
 
       if (b.homingTarget) {
-        if (!b.homingTarget.alive) {
+        if (!b.homingTarget.alive || (b.homingTarget.yoruUltUntil || 0) > now) {
           b.homingTarget = null;
         } else {
           const dx = b.homingTarget.pos.x - b.pos.x;
@@ -3822,7 +3982,7 @@ export class AbilitySystem {
           if (d <= b.explodeRadius + (b.homingTarget.radius || 0.7)) {
             b.detonating = true;
             b.detonateElapsed = 0;
-            soundEngine.playAbility('generic', { agentId: 'raze', slotKey: 'C', isLocal: !!b.owner?.isLocalPlayer, dist: this._distToLocal(b), skipVoice: true });
+            soundEngine.playAbility('generic', { agentId: petAgentId, slotKey: petSlot, isLocal: !!b.owner?.isLocalPlayer, dist: this._distToLocal(b), skipVoice: true });
             continue;
           }
         }
@@ -3831,7 +3991,7 @@ export class AbilitySystem {
       let nx = b.pos.x + b.vx * dt;
       let nz = b.pos.z + b.vz * dt;
       if (isPointInsideWall(nx, nz, 0.55, this.walls)) {
-        if (b.bouncesLeft > 0) {
+        if (b.bounceWalls && b.bouncesLeft > 0) {
           const blockX = isPointInsideWall(nx, b.pos.z, 0.55, this.walls);
           const blockZ = isPointInsideWall(b.pos.x, nz, 0.55, this.walls);
           if (blockX) b.vx = -b.vx;
@@ -3849,7 +4009,11 @@ export class AbilitySystem {
       b.dist += Math.hypot(nx - b.pos.x, nz - b.pos.z);
       b.pos.set(nx, 0, nz);
       b.mesh.rotation.y = Math.atan2(b.vx, b.vz);
-      const ud = b.mesh.userData || {};
+      b.animPhase = (b.animPhase || 0) + dt * 12;
+      if (ud.mixer) ud.mixer.update(dt);
+      if (ud.legs) ud.legs.forEach((l, idx) => { l.rotation.x = Math.sin(b.animPhase + idx * Math.PI) * 0.55; });
+      if (ud.wings) ud.wings.forEach((w, idx) => { w.rotation.z = (idx === 0 ? 1 : -1) * Math.sin(b.animPhase * 1.4) * 0.45; });
+      if (ud.tail) ud.tail.rotation.y = Math.sin(b.animPhase) * 0.45;
       if (ud.wheels) ud.wheels.forEach((w) => { w.rotation.x += dt * 18; });
       if (ud.spinner) ud.spinner.rotation.y += dt * 9;
 
@@ -3939,6 +4103,7 @@ export class AbilitySystem {
       const eye = this.reynaEyes[i];
       if (!eye.alive || eye.hp <= 0 || now >= eye.until) {
         this._disposeObject(eye.mesh);
+        if (eye.reticleMesh) this._disposeObject(eye.reticleMesh);
         this.reynaEyes.splice(i, 1);
         if (eye.slotKey && !this.reynaEyes.some((x) => x.owner === eye.owner && x.slotKey === eye.slotKey)) {
           this.clearAbilityActiveDuration(eye.owner, eye.slotKey);
@@ -3949,7 +4114,7 @@ export class AbilitySystem {
       for (const e of this.game.getEnemyTargets(eye.team)) {
         if (!e.alive || (!e.isChampion && !e.isDummy)) continue;
         const d = Math.hypot(e.pos.x - eye.pos.x, e.pos.z - eye.pos.z);
-        if (d <= (eye.blindRadius || 15.0)) {
+        if (d <= (eye.blindRadius || 40.0)) {
           e.nearsightUntil = Math.max(e.nearsightUntil || 0, now + 0.25);
           if (eye.dmg > 0 && eye.hitSet && !eye.hitSet.has(e.id)) {
             eye.hitSet.add(e.id);
@@ -4027,7 +4192,7 @@ export class AbilitySystem {
       }
       if (c.skyeHealChannel?.active) {
         const ch = c.skyeHealChannel;
-        const interrupted = c.stasis || (c.stunUntil || 0) > now || (c.suppressUntil || 0) > now;
+        const interrupted = c.stasis || !!c.knockup || (c.stunUntil || 0) > now || (c.suppressUntil || 0) > now;
         const releasedMouse = !ch.isAutoChannel && c.isLocalPlayer && (
           !this.game.mouseDownLeft ||
           this.game.shop?.isOpen?.() ||
@@ -4355,6 +4520,9 @@ export class AbilitySystem {
           this._spawnBeamVfx(muzzle, hitPt, 0x22d3ee, 0.09, 0.14, 'electric');
           this._spawnBeamVfx(muzzle, hitPt, 0xfacc15, 0.05, 0.14, 'electric');
           this.spawnImpactSpark(hitPt, 'unit', false);
+          if (tgt.isChampion || tgt.isDummy) {
+            tgt.revealedUntil = Math.max(tgt.revealedUntil || 0, now + 2.5);
+          }
           if (tgt.isChampion && dep.owner && !this._isEnemyUnit(dep.owner) && now - (dep._lastSpottedVoiceAt || -99) > 9.0) {
             dep._lastSpottedVoiceAt = now;
             soundEngine.playChampionVoice('killjoy', 'E', {
