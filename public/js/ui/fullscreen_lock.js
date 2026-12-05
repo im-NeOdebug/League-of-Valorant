@@ -23,6 +23,7 @@ const ESC_HOLD_MS = 1500;
 
 let _initialized = false;
 let _gameActive = false;
+let _isHostClient = false;
 let _escHoldTimer = null;
 
 export function isFullscreen() {
@@ -31,6 +32,10 @@ export function isFullscreen() {
 
 export function setGameActive(active) {
   _gameActive = !!active;
+}
+
+export function setHostClient(isHost) {
+  _isHostClient = !!isHost;
 }
 
 function lockKeyboard() {
@@ -138,6 +143,22 @@ function onKeyDownCapture(e) {
   }
 
   const fs = isFullscreen();
+  const keyLower = (e.key || '').toLowerCase();
+  const isSourceOrDevToolsShortcut =
+    e.code === 'F12' || e.key === 'F12' ||
+    ((e.ctrlKey || e.metaKey) && (
+      e.code === 'KeyU' || keyLower === 'u' ||
+      e.code === 'KeyS' || keyLower === 's' ||
+      (e.shiftKey && (
+        e.code === 'KeyI' || keyLower === 'i' ||
+        e.code === 'KeyJ' || keyLower === 'j'
+      ))
+    ));
+
+  if (!_isHostClient && isSourceOrDevToolsShortcut) {
+    e.preventDefault();
+    return;
+  }
 
   // Hold Escape for 1.5s to exit fullscreen; keep Escape propagating so game menus work
   if (e.code === 'Escape' || e.key === 'Escape') {
@@ -150,9 +171,12 @@ function onKeyDownCapture(e) {
     return;
   }
 
-  if (!fs && !_gameActive) return;
+  // On host client outside fullscreen, keep DevTools (F12, Ctrl+Shift+I/J) and View Source (Ctrl+U) unrestricted
+  if (_isHostClient && !fs && isSourceOrDevToolsShortcut) {
+    return;
+  }
 
-  const keyLower = (e.key || '').toLowerCase();
+  if (!fs && !_gameActive) return;
 
   if (e.ctrlKey || e.metaKey) {
     if (
@@ -189,6 +213,10 @@ function onBeforeUnload(e) {
 }
 
 function onLockedInteractionGuard(e) {
+  if (e.type === 'contextmenu' && !_isHostClient && !isEditableTarget(e.target)) {
+    e.preventDefault();
+    return;
+  }
   if (!isFullscreen()) return;
   if (isEditableTarget(e.target)) return;
   e.preventDefault();

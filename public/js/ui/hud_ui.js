@@ -307,7 +307,12 @@ export class HudUI {
       hudPassiveEl.onmouseleave = () => this._hideTooltip();
     }
 
-    const modeLbl = game.mode === 'online' ? 'TRẬN TÙY CHỌN TRỰC TUYẾN' : game.mode === 'practice' ? 'PHÒNG TẬP' : '5V5 ĐẤU VỚI MÁY';
+    const mapTag = (game.mapId || 'summoners_rift').replace(/_/g, ' ').toUpperCase();
+    const modeLbl = game.mode === 'online'
+      ? `TRẬN TÙY CHỌN TRỰC TUYẾN · ${mapTag}`
+      : game.mode === 'practice'
+        ? `PHÒNG TẬP · ${mapTag}`
+        : `5V5 ĐẤU VỚI MÁY · ${mapTag}`;
     document.getElementById('hud-mode-tag').textContent = modeLbl;
 
     const abWrap = document.getElementById('hud-abilities-container');
@@ -530,9 +535,10 @@ export class HudUI {
     document.getElementById('hud-fps').textContent = `${g.fpsCounter.fps} FPS`;
     const ping = g.network?.pingMs || 0;
     const humanCount = g.champions.filter((c) => !c.isBot).length;
+    const mapTag = (g.mapId || 'summoners_rift').replace(/_/g, ' ').toUpperCase();
     document.getElementById('hud-room-tag').textContent = g.roomId
-      ? `PHÒNG ${g.roomId} / ${humanCount} NGƯỜI CHƠI / ${ping} ms`
-      : `OFFLINE 5V5 / ${g.champions.length} TƯỚNG`;
+      ? `PHÒNG ${g.roomId} · ${mapTag} / ${humanCount} NGƯỜI CHƠI / ${ping} ms`
+      : `OFFLINE 5V5 · ${mapTag} / ${g.champions.length} TƯỚNG`;
 
     // Damage Direction Arc
     const arc = document.getElementById('dmg-dir-arc');

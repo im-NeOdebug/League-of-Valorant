@@ -1798,8 +1798,22 @@ export class EntityManager {
 
   serializeEntitiesForSync() {
     return {
-      turrets: this.turrets.map((t) => ({ id: t.id, hp: Math.round(t.hp), alive: t.alive, hasMinions: !!t.hasEnemyMinionsInRange })),
-      inhibs: this.inhibs.map((i) => ({ id: i.id, hp: Math.round(i.hp), alive: i.alive })),
+      waveCount: this.waveCount,
+      nextWaveTime: this.nextWaveTime,
+      turrets: this.turrets.map((t) => ({
+        id: t.id,
+        hp: Math.round(t.hp),
+        alive: t.alive,
+        hasMinions: !!t.hasEnemyMinionsInRange,
+        earlyBuffExpired: !!t.earlyBuffExpired,
+        platesTaken: t.platesTaken || 0,
+      })),
+      inhibs: this.inhibs.map((i) => ({
+        id: i.id,
+        hp: Math.round(i.hp),
+        alive: i.alive,
+        respawnAt: i.respawnAt || 0,
+      })),
       nexuses: this.nexuses.map((n) => ({ id: n.id, hp: Math.round(n.hp), alive: n.alive })),
       camps: this.camps.map((c) => ({
         id: c.id,
@@ -1810,6 +1824,7 @@ export class EntityManager {
         z: c.pos.z,
         resetting: !!c.resetting,
         lastDamagedAt: c.lastDamagedAt || -99,
+        respawnAt: c.respawnAt || 0,
       })),
       minions: this.minions.slice(0, 72).map((m) => ({
         id: m.id, team: m.team, mType: m.mType, lane: m.lane,
@@ -1819,29 +1834,47 @@ export class EntityManager {
   }
 
   applyEntitiesSync(snap) {
+    if (!snap) return;
+    if (typeof snap.waveCount === 'number') this.waveCount = snap.waveCount;
+    if (typeof snap.nextWaveTime === 'number') this.nextWaveTime = snap.nextWaveTime;
     for (const ts of snap.turrets || []) {
       const t = this.turrets.find((x) => x.id === ts.id);
       if (t) {
         t.hp = ts.hp;
         t.alive = ts.alive;
+        if (t.mesh) t.mesh.visible = !!t.alive;
         if (ts.hasMinions !== undefined) t.hasEnemyMinionsInRange = !!ts.hasMinions;
+        if (ts.earlyBuffExpired !== undefined) t.earlyBuffExpired = !!ts.earlyBuffExpired;
+        if (typeof ts.platesTaken === 'number') t.platesTaken = ts.platesTaken;
       }
     }
     for (const is of snap.inhibs || []) {
       const i = this.inhibs.find((x) => x.id === is.id);
-      if (i) { i.hp = is.hp; i.alive = is.alive; i.mesh.visible = is.alive; }
+      if (i) {
+        i.hp = is.hp;
+        i.alive = is.alive;
+        if (i.mesh) i.mesh.visible = !!i.alive;
+        if (typeof is.respawnAt === 'number') i.respawnAt = is.respawnAt;
+      }
     }
     for (const ns of snap.nexuses || []) {
       const n = this.nexuses.find((x) => x.id === ns.id);
-      if (n) { n.hp = ns.hp; n.alive = ns.alive; }
+      if (n) {
+        n.hp = ns.hp;
+        n.alive = ns.alive;
+        if (n.mesh) n.mesh.visible = !!n.alive;
+      }
     }
     for (const cs of snap.camps || []) {
       const c = this.camps.find((x) => x.id === cs.id);
       if (c) {
         if (typeof cs.maxHp === 'number' && cs.maxHp > 0) c.maxHp = cs.maxHp;
-        c.hp = cs.hp; c.alive = cs.alive; c.mesh.visible = cs.alive;
+        c.hp = cs.hp;
+        c.alive = cs.alive;
+        if (c.mesh) c.mesh.visible = !!c.alive;
         c.resetting = !!cs.resetting;
         c.lastDamagedAt = cs.lastDamagedAt ?? c.lastDamagedAt;
+        if (typeof cs.respawnAt === 'number') c.respawnAt = cs.respawnAt;
         if (cs.alive) {
           c.isMoving = Math.hypot(cs.x - c.pos.x, cs.z - c.pos.z) > 0.05;
           c.pos.set(cs.x, 0, cs.z);

@@ -99,6 +99,9 @@ export class GameEngine {
     this.ended = false;
     this.mode = 'bot';
     this.roomId = null;
+    this.mapId = 'summoners_rift';
+    this.matchId = null;
+    this.matchSeed = 0;
     this.isOnlineHost = false;
     this.firstBloodDone = false;
     this.blueKills = 0;
@@ -106,6 +109,7 @@ export class GameEngine {
     this.teamDrakeKills = { blue: 0, red: 0 };
     this.drakeRetired = false;
     this.teamBaronUntil = { blue: 0, red: 0 };
+    this._netUnsubscribers = [];
 
     this.champions = [];
     this.kirbyOrbs = [];
@@ -117,6 +121,7 @@ export class GameEngine {
     this.fireHoldTime = 0;
     this.lastNetSync = 0;
     this.lastWorldSync = 0;
+    this.lastProgressSync = 0;
     this.lastDamageAngle = 0;
     this.lastDamageTime = -99;
     this.activePings = [];
@@ -141,22 +146,67 @@ export class GameEngine {
     this._bindNetworkEvents();
   }
 
-  startMatch({ mode, roster, localPlayerId, isOnlineHost, roomId }) {
+  startMatch({
+    mode,
+    roster,
+    localPlayerId,
+    isOnlineHost,
+    roomId,
+    mapId = 'summoners_rift',
+    matchId = null,
+    seed = 0,
+    resumeState = null,
+  }) {
     this.mode = mode;
     this.isOnlineHost = isOnlineHost;
     this.roomId = roomId;
+    this.mapId = mapId || 'summoners_rift';
+    this.matchId = matchId || null;
+    this.matchSeed = seed || 0;
+    this.lastProgressSync = 0;
     this.practiceZeroCd = false;
-    const cdBtn = document.querySelector('#practice-toolbar button[data-pt="cd"]');
-    if (cdBtn) {
-      cdBtn.classList.remove('active');
-      cdBtn.textContent = 'Hồi chiêu 0s: TẮT';
-    }
+
     if (this.entities?.dummies?.length) {
       for (const dm of this.entities.dummies) {
         if (dm.mesh) this.scene.remove(dm.mesh);
       }
       this.entities.dummies = [];
     }
+
+    const mp = resumeState?.matchProgress || null;
+    const pp = resumeState?.playerProgress || null;
+
+    // 1. Restore matchProgress globals and entities/dummies BEFORE recalcStats(champ)
+    if (mp) {
+      if (typeof mp.time === 'number') this.time = Math.max(0, mp.time);
+      if (typeof mp.blueKills === 'number') this.blueKills = mp.blueKills;
+      if (typeof mp.redKills === 'number') this.redKills = mp.redKills;
+      if (typeof mp.firstBloodDone === 'boolean') this.firstBloodDone = mp.firstBloodDone;
+      if (mp.teamDrakeKills && typeof mp.teamDrakeKills === 'object') {
+        this.teamDrakeKills = {
+          blue: mp.teamDrakeKills.blue || 0,
+          red: mp.teamDrakeKills.red || 0,
+        };
+      }
+      if (typeof mp.drakeRetired === 'boolean') this.drakeRetired = mp.drakeRetired;
+      if (mp.teamBaronUntil && typeof mp.teamBaronUntil === 'object') {
+        this.teamBaronUntil = {
+          blue: mp.teamBaronUntil.blue || 0,
+          red: mp.teamBaronUntil.red || 0,
+        };
+      }
+      if (mp.entities && this.entities?.applyEntitiesSync) {
+        this.entities.applyEntitiesSync(mp.entities);
+      }
+      if (Array.isArray(mp.dummies) && this.entities?.spawnPracticeDummy) {
+        for (const dm of mp.dummies) {
+          if (typeof dm?.x === 'number' && typeof dm?.z === 'number') {
+            this.entities.spawnPracticeDummy(dm.x, dm.z);
+          }
+        }
+      }
+    }
+    this._matchStartAnnDone = this.time >= 1.2;
 
     const blueOffsets = [
       { x: -116.2, z: 116.2 }, { x: -117.4, z: 115.2 }, { x: -115.2, z: 117.4 }, { x: -117.3, z: 117.3 }, { x: -114.9, z: 114.9 },
@@ -166,8 +216,11 @@ export class GameEngine {
     ];
 
     for (const r of roster) {
-      const agent = AGENT_MAP[r.agentId] || AGENT_MAP.jett;
       const isLocal = r.id === localPlayerId;
+      const effectiveAgentId = (isLocal && mode === 'practice' && pp?.agentId && AGENT_MAP[pp.agentId])
+        ? pp.agentId
+        : r.agentId;
+      const agent = AGENT_MAP[effectiveAgentId] || AGENT_MAP.jett;
       const spawn = (r.team === 'blue' ? blueOffsets : redOffsets)[r.slot % 5];
       const mesh = createChampionMesh(agent, r.team);
       mesh.position.set(spawn.x, getGroundHeight(spawn.x, spawn.z), spawn.z);
@@ -235,27 +288,127 @@ export class GameEngine {
         brushRevealedUntil: 0,
         recallTimer: 0,
         damageLog: new Map(),
+        _matchTime: this.time,
+        drakeStacks: this.teamDrakeKills?.[r.team] || 0,
+        baronUntil: this.teamBaronUntil?.[r.team] || 0,
       };
+
+      const bSnap = champ.isBot && Array.isArray(mp?.bots) ? mp.bots.find((x) => x.id === champ.id) : null;
+      if (bSnap) {
+        if (typeof bSnap.level === 'number') champ.level = Math.max(1, Math.min(18, bSnap.level));
+        if (typeof bSnap.xp === 'number') champ.xp = Math.max(0, bSnap.xp);
+        if (typeof bSnap.gold === 'number') champ.gold = Math.max(0, bSnap.gold);
+        if (Array.isArray(bSnap.items)) champ.items = [...bSnap.items];
+        if (bSnap.gunId && WEAPONS[bSnap.gunId]) {
+          champ.gunId = bSnap.gunId;
+          champ.maxAmmo = WEAPONS[bSnap.gunId].mag;
+        }
+        if (typeof bSnap.kills === 'number') champ.kills = bSnap.kills;
+        if (typeof bSnap.deaths === 'number') champ.deaths = bSnap.deaths;
+        if (typeof bSnap.assists === 'number') champ.assists = bSnap.assists;
+        if (typeof bSnap.cs === 'number') champ.cs = bSnap.cs;
+        if (typeof bSnap.dmgDealt === 'number') champ.dmgDealt = bSnap.dmgDealt;
+        if (typeof bSnap.alive === 'boolean') champ.alive = bSnap.alive;
+        if (typeof bSnap.respawnAt === 'number') champ.respawnAt = bSnap.respawnAt;
+        if (typeof bSnap.x === 'number' && typeof bSnap.z === 'number') {
+          champ.pos.set(bSnap.x, typeof bSnap.y === 'number' ? bSnap.y : getGroundHeight(bSnap.x, bSnap.z), bSnap.z);
+        }
+        if (typeof bSnap.yaw === 'number') champ.yaw = bSnap.yaw;
+      }
+
+      // 2. Restore localPlayer fields BEFORE recalcStats(champ)
+      if (isLocal && pp) {
+        if (typeof pp.level === 'number') champ.level = Math.max(1, Math.min(18, pp.level));
+        if (typeof pp.xp === 'number') champ.xp = Math.max(0, pp.xp);
+        if (typeof pp.skillPoints === 'number') champ.skillPoints = Math.max(0, pp.skillPoints);
+        if (pp.skillRanks && typeof pp.skillRanks === 'object') {
+          champ.skillRanks = {
+            C: pp.skillRanks.C || 0,
+            Q: pp.skillRanks.Q || 0,
+            E: pp.skillRanks.E || 0,
+            X: pp.skillRanks.X || 0,
+          };
+        }
+        if (typeof pp.gold === 'number') champ.gold = Math.max(0, pp.gold);
+        if (Array.isArray(pp.items)) champ.items = [...pp.items];
+        if (pp.trinket) champ.trinket = pp.trinket;
+        if (pp.gunId && WEAPONS[pp.gunId]) {
+          champ.gunId = pp.gunId;
+          champ.maxAmmo = WEAPONS[pp.gunId].mag;
+        }
+        champ.ownedGuns = new Set(Array.isArray(pp.ownedGuns) && pp.ownedGuns.length ? pp.ownedGuns : ['spectre']);
+        if (typeof pp.ammo === 'number') champ.ammo = Math.max(0, Math.min(champ.maxAmmo, pp.ammo));
+        if (typeof pp.kills === 'number') champ.kills = pp.kills;
+        if (typeof pp.deaths === 'number') champ.deaths = pp.deaths;
+        if (typeof pp.assists === 'number') champ.assists = pp.assists;
+        if (typeof pp.cs === 'number') champ.cs = pp.cs;
+        if (typeof pp.dmgDealt === 'number') champ.dmgDealt = pp.dmgDealt;
+        if (typeof pp.alive === 'boolean') champ.alive = pp.alive;
+        if (typeof pp.respawnAt === 'number') champ.respawnAt = pp.respawnAt;
+        if (pp.pos && typeof pp.pos.x === 'number' && typeof pp.pos.z === 'number') {
+          const py = typeof pp.pos.y === 'number' ? pp.pos.y : getGroundHeight(pp.pos.x, pp.pos.z);
+          champ.pos.set(pp.pos.x, py, pp.pos.z);
+        }
+        if (typeof pp.yaw === 'number') champ.yaw = pp.yaw;
+        if (typeof pp.pitch === 'number') champ.pitch = pp.pitch;
+        if (pp.cooldowns && typeof pp.cooldowns === 'object') champ.cooldowns = { ...pp.cooldowns };
+        if (typeof pp.blueBuffUntil === 'number') champ.blueBuffUntil = pp.blueBuffUntil;
+        if (typeof pp.redBuffUntil === 'number') champ.redBuffUntil = pp.redBuffUntil;
+        if (typeof pp.practiceZeroCd === 'boolean') this.practiceZeroCd = pp.practiceZeroCd;
+      }
+
+      // 3. Call recalcStats(champ) and abilities.ensureCharges(champ)
       recalcStats(champ);
       this.abilities.ensureCharges(champ);
-      champ.hp = champ.maxHp;
-      champ.mp = champ.maxMp;
+
+      // 4. Clamp & restore hp, mp, shield, energy AFTER recalcStats(champ)
+      if (isLocal && pp) {
+        champ.hp = typeof pp.hp === 'number' ? Math.max(0, Math.min(champ.maxHp, pp.hp)) : champ.maxHp;
+        champ.mp = typeof pp.mp === 'number' ? Math.max(0, Math.min(champ.maxMp, pp.mp)) : champ.maxMp;
+        champ.shield = typeof pp.shield === 'number' ? Math.max(0, pp.shield) : 0;
+        if (champ.agent?.usesEnergy) {
+          champ.energy = typeof pp.energy === 'number'
+            ? Math.max(0, Math.min(champ.maxEnergy || champ.maxMp || 100, pp.energy))
+            : champ.mp;
+          champ.mp = champ.energy;
+        }
+      } else if (bSnap) {
+        champ.hp = typeof bSnap.hp === 'number' ? Math.max(0, Math.min(champ.maxHp, bSnap.hp)) : champ.maxHp;
+        champ.mp = typeof bSnap.mp === 'number' ? Math.max(0, Math.min(champ.maxMp, bSnap.mp)) : champ.maxMp;
+      } else {
+        champ.hp = champ.maxHp;
+        champ.mp = champ.maxMp;
+      }
+
       this.champions.push(champ);
       if (isLocal) this.localPlayer = champ;
     }
 
+    // 5. Equip viewmodel, init HUD & Shop, refresh practice toolbar
     if (this.localPlayer) {
       this._equipFirstPersonGun(this.localPlayer.gunId);
     }
 
     this.hud.init(this);
     this.shop.init(this);
+    const cdBtn = document.querySelector('#practice-toolbar button[data-pt="cd"]');
+    if (cdBtn) {
+      cdBtn.classList.toggle('active', !!this.practiceZeroCd);
+      cdBtn.textContent = this.practiceZeroCd ? 'Hồi chiêu 0s: BẬT' : 'Hồi chiêu 0s: TẮT';
+    }
+    const ptSelect = document.getElementById('pt-agent-select');
+    if (ptSelect && this.localPlayer?.agent?.id) {
+      ptSelect.value = this.localPlayer.agent.id;
+    }
+
     soundEngine.unlock();
     if (this.localPlayer?.agent?.id) soundEngine.preloadChampion(this.localPlayer.agent.id);
-    this._matchStartAnnDone = false;
     this._warmupMatchShaders();
     this.running = true;
     this._lastFrame = performance.now();
+    if (!resumeState) {
+      this.emitMatchProgress(true);
+    }
     this._loop(this._lastFrame);
   }
 
@@ -682,6 +835,7 @@ export class GameEngine {
     this._equipFirstPersonGun(p.gunId);
     this.hud.init(this);
     this.hud.showAnnouncement('ĐỔI TƯỚNG PHÒNG TẬP', `Đang điều khiển ${newAgent.name}`, newAgent, null);
+    this.emitMatchProgress(true);
   }
 
   _bindEvents() {
@@ -997,7 +1151,32 @@ export class GameEngine {
 
   _bindNetworkEvents() {
     if (!this.network) return;
-    this.network.on('player_state', (msg) => {
+    if (Array.isArray(this._netUnsubscribers) && this._netUnsubscribers.length) {
+      for (const unsub of this._netUnsubscribers) {
+        try { unsub(); } catch (_) {}
+      }
+      this._netUnsubscribers = [];
+    }
+    const sub = (type, fn) => {
+      const wrapped = (msg) => {
+        if (msg && msg.roomId && msg.roomId !== this.roomId) return;
+        fn(msg);
+      };
+      const unsub = this.network.on(type, wrapped);
+      if (typeof unsub === 'function') {
+        this._netUnsubscribers.push(unsub);
+      } else {
+        this._netUnsubscribers.push(() => this.network.off?.(type, wrapped));
+      }
+    };
+
+    sub('room_state', (msg) => {
+      const room = msg?.room;
+      if (!room || !this.roomId || room.roomId !== this.roomId) return;
+      this.isOnlineHost = room.hostId === this.network.clientId;
+    });
+
+    sub('player_state', (msg) => {
       const u = this.champions.find((c) => c.id === msg.senderId);
       if (!u || u.isLocalPlayer) return;
       u.pos.set(msg.x, msg.y, msg.z);
@@ -1031,7 +1210,7 @@ export class GameEngine {
       if (Array.isArray(msg.items)) u.items = msg.items;
     });
 
-    this.network.on('ability_event', (msg) => {
+    sub('ability_event', (msg) => {
       const u = this.champions.find((c) => c.id === msg.senderId);
       if (!u || u.isLocalPlayer) return;
       if (msg.pos) u.pos.set(msg.pos.x, msg.pos.y, msg.pos.z);
@@ -1050,7 +1229,7 @@ export class GameEngine {
       });
     });
 
-    this.network.on('shoot_event', (msg) => {
+    sub('shoot_event', (msg) => {
       const u = this.champions.find((c) => c.id === msg.senderId);
       if (!u || u.isLocalPlayer) return;
       this.abilities.vfx.spawnBulletTracer(
@@ -1066,7 +1245,7 @@ export class GameEngine {
       }
     });
 
-    this.network.on('damage_event', (msg) => {
+    sub('damage_event', (msg) => {
       if (this.localPlayer && this.localPlayer.alive && msg.targetId === this.localPlayer.id) {
         const atk = this.champions.find((c) => c.id === msg.senderId);
         if (atk) {
@@ -1078,7 +1257,7 @@ export class GameEngine {
       }
     });
 
-    this.network.on('ping_event', (msg) => {
+    sub('ping_event', (msg) => {
       if (this.localPlayer && msg.team === this.localPlayer.team) {
         const pt = msg.pingType || 'default';
         const pCols = { danger: 0xef4444, missing: 0xfacc15, omw: 0x22c55e, assist: 0x38bdf8, default: 0x0ac8b9 };
@@ -1089,17 +1268,17 @@ export class GameEngine {
       }
     });
 
-    this.network.on('chat_msg', (msg) => {
+    sub('chat_msg', (msg) => {
       this.hud.addChatMessage(msg.senderName, msg.text, msg.channel, msg.team);
     });
 
-    this.network.on('turret_fireball', (msg) => {
+    sub('turret_fireball', (msg) => {
       const tur = this.entities.turrets.find((t) => t.id === msg.turretId);
       const tgt = this.champions.find((c) => c.id === msg.targetId) || this.entities.minions.find((m) => m.id === msg.targetId);
       if (tur && tgt) this.entities.launchTurretFireball(tur, tgt, 0, 'physical', true);
     });
 
-    this.network.on('world_sync', (msg) => {
+    sub('world_sync', (msg) => {
       if (this.isOnlineHost) return;
       if (typeof msg.blueKills === 'number') this.blueKills = msg.blueKills;
       if (typeof msg.redKills === 'number') this.redKills = msg.redKills;
@@ -1118,6 +1297,92 @@ export class GameEngine {
         if (!n.alive && !this.ended) this._finishMatch(n.team === 'red' ? 'blue' : 'red');
       }
     });
+  }
+
+  emitMatchProgress() {
+    if (!this.network || !this.localPlayer || this.ended) return;
+    if (!this.matchId && !this.roomId) return;
+    this.lastProgressSync = this.time;
+    const p = this.localPlayer;
+    const playerProgress = {
+      agentId: p.agent?.id || 'jett',
+      level: p.level,
+      xp: Math.round(p.xp || 0),
+      skillPoints: p.skillPoints || 0,
+      skillRanks: { ...(p.skillRanks || { C: 0, Q: 0, E: 0, X: 0 }) },
+      gold: Math.floor(p.gold || 0),
+      items: Array.isArray(p.items) ? [...p.items] : [],
+      trinket: p.trinket || 'stealth_ward',
+      gunId: p.gunId || 'spectre',
+      ownedGuns: Array.from(p.ownedGuns || ['spectre']),
+      ammo: p.ammo ?? 30,
+      kills: p.kills || 0,
+      deaths: p.deaths || 0,
+      assists: p.assists || 0,
+      cs: p.cs || 0,
+      dmgDealt: Math.round(p.dmgDealt || 0),
+      alive: !!p.alive,
+      respawnAt: p.respawnAt || 0,
+      hp: Math.round(p.hp || 0),
+      mp: Math.round(p.mp || 0),
+      shield: Math.round(p.shield || 0),
+      energy: Math.round(p.energy || 0),
+      pos: { x: Number(p.pos.x.toFixed(2)), y: Number(p.pos.y.toFixed(2)), z: Number(p.pos.z.toFixed(2)) },
+      yaw: Number((p.yaw || 0).toFixed(4)),
+      pitch: Number((p.pitch || 0).toFixed(4)),
+      cooldowns: { ...(p.cooldowns || {}) },
+      blueBuffUntil: p.blueBuffUntil || 0,
+      redBuffUntil: p.redBuffUntil || 0,
+      practiceZeroCd: !!this.practiceZeroCd,
+    };
+
+    const includeMatchProgress = this.mode !== 'online' || this.isOnlineHost;
+    const payload = {
+      type: 'match_progress',
+      matchId: this.matchId,
+      roomId: this.roomId || null,
+      playerProgress,
+    };
+    if (includeMatchProgress) {
+      payload.matchProgress = {
+        time: Number((this.time || 0).toFixed(2)),
+        blueKills: this.blueKills || 0,
+        redKills: this.redKills || 0,
+        firstBloodDone: !!this.firstBloodDone,
+        teamDrakeKills: { ...(this.teamDrakeKills || { blue: 0, red: 0 }) },
+        drakeRetired: !!this.drakeRetired,
+        teamBaronUntil: { ...(this.teamBaronUntil || { blue: 0, red: 0 }) },
+        entities: this.entities?.serializeEntitiesForSync?.() || null,
+        bots: this.champions.filter((c) => c.isBot).map((b) => ({
+          id: b.id,
+          x: Number(b.pos.x.toFixed(1)),
+          y: Number(b.pos.y.toFixed(1)),
+          z: Number(b.pos.z.toFixed(1)),
+          yaw: Number((b.yaw || 0).toFixed(2)),
+          hp: Math.round(b.hp || 0),
+          maxHp: Math.round(b.maxHp || 1),
+          mp: Math.round(b.mp || 0),
+          level: b.level || 1,
+          xp: Math.round(b.xp || 0),
+          gold: Math.floor(b.gold || 0),
+          items: Array.isArray(b.items) ? [...b.items] : [],
+          alive: !!b.alive,
+          respawnAt: b.respawnAt || 0,
+          gunId: b.gunId || 'spectre',
+          kills: b.kills || 0,
+          deaths: b.deaths || 0,
+          assists: b.assists || 0,
+          cs: b.cs || 0,
+          dmgDealt: Math.round(b.dmgDealt || 0),
+        })),
+        dummies: (this.entities?.dummies || []).map((d) => ({
+          x: Number(d.pos.x.toFixed(2)),
+          z: Number(d.pos.z.toFixed(2)),
+          hp: Math.round(d.hp || 10000),
+        })),
+      };
+    }
+    this.network.send(payload);
   }
 
   applySettings(settings) {
@@ -2425,6 +2690,9 @@ export class GameEngine {
       }
     }
     victim.damageLog.clear();
+    if (victim.isLocalPlayer || killerUnit?.isLocalPlayer) {
+      this.emitMatchProgress();
+    }
   }
 
   respawnChampion(champ, x, z) {
@@ -2454,12 +2722,14 @@ export class GameEngine {
   grantXP(champ, amount) {
     if (champ.level >= 18) return;
     champ.xp += amount;
+    let leveledUp = false;
     while (champ.level < 18) {
       const need = xpNeededForLevel(champ.level);
       if (champ.xp >= need) {
         champ.xp -= need;
         champ.level++;
         champ.skillPoints++;
+        leveledUp = true;
         recalcStats(champ);
         champ.hp = Math.min(champ.maxHp, champ.hp + 85);
         champ.mp = Math.min(champ.maxMp, champ.mp + 45);
@@ -2470,6 +2740,9 @@ export class GameEngine {
       } else {
         break;
       }
+    }
+    if (leveledUp && champ.isLocalPlayer) {
+      this.emitMatchProgress();
     }
   }
 
@@ -2489,6 +2762,7 @@ export class GameEngine {
     if (!this.canLevelSkill(champ, key)) return false;
     champ.skillRanks[key]++;
     champ.skillPoints--;
+    if (champ.isLocalPlayer) this.emitMatchProgress();
     return true;
   }
 
@@ -2514,6 +2788,7 @@ export class GameEngine {
       if (champ.isLocalPlayer) {
         this._equipFirstPersonGun(gunId);
         soundEngine.playWeaponEquip(gunId);
+        this.emitMatchProgress();
       }
       return true;
     }
@@ -2538,6 +2813,7 @@ export class GameEngine {
       this._equipFirstPersonGun(gunId);
       soundEngine.playShopBuy('gun', false);
       this.hud?.update?.();
+      this.emitMatchProgress();
     }
     return true;
   }
@@ -2560,6 +2836,7 @@ export class GameEngine {
       if (champ.isLocalPlayer) {
         soundEngine.playShopBuy('item', false);
         this.hud?.update?.();
+        this.emitMatchProgress();
       }
       return true;
     }
@@ -2590,7 +2867,10 @@ export class GameEngine {
       };
       champ._matchTime = this.time;
       recalcStats(champ);
-      if (champ.isLocalPlayer) soundEngine.playShopBuy('item', false);
+      if (champ.isLocalPlayer) {
+        soundEngine.playShopBuy('item', false);
+        this.emitMatchProgress();
+      }
       return true;
     }
 
@@ -2625,6 +2905,7 @@ export class GameEngine {
     if (champ.isLocalPlayer) {
       soundEngine.playShopBuy('item', it.tier === 'legendary');
       this.hud?.update?.();
+      this.emitMatchProgress();
     }
     return true;
   }
@@ -2646,6 +2927,7 @@ export class GameEngine {
       }
     }
     this.hud?.update?.();
+    if (champ.isLocalPlayer) this.emitMatchProgress();
     return true;
   }
 
@@ -2712,6 +2994,7 @@ export class GameEngine {
     if (champ.isLocalPlayer) {
       soundEngine.playShopUndo();
       this.hud?.update?.();
+      this.emitMatchProgress();
     }
     return true;
   }
@@ -2735,6 +3018,7 @@ export class GameEngine {
     if (champ.isLocalPlayer) {
       soundEngine.playShopSell();
       this.hud?.update?.();
+      this.emitMatchProgress();
     }
     return true;
   }
@@ -2827,6 +3111,7 @@ export class GameEngine {
     else if (action === 'dummy') {
       this.entities.spawnPracticeDummy(p.pos.x - Math.sin(p.yaw) * 6, p.pos.z - Math.cos(p.yaw) * 6);
     } else if (action === 'wave') this.entities.spawnWave();
+    this.emitMatchProgress();
   }
 
   _resetUnitCooldowns(p) {
@@ -2923,6 +3208,10 @@ export class GameEngine {
           entities: this.entities.serializeEntitiesForSync(),
         });
       }
+    }
+
+    if (this.localPlayer && this.time - this.lastProgressSync >= 1.0) {
+      this.emitMatchProgress();
     }
 
     if (this._needsShaderCompile) {
@@ -3995,6 +4284,12 @@ export class GameEngine {
     window.removeEventListener('blur', this._onBlur);
     this.canvas.removeEventListener('contextmenu', this._onContextMenu);
     document.removeEventListener('pointerlockchange', this._onPointerLockChange);
+    if (Array.isArray(this._netUnsubscribers)) {
+      for (const unsub of this._netUnsubscribers) {
+        try { unsub(); } catch (_) {}
+      }
+      this._netUnsubscribers = [];
+    }
     if (this._onAssetAttached) window.removeEventListener('lov-asset-attached', this._onAssetAttached);
     if (window.__lovGame === this) window.__lovGame = null;
     this.renderer.dispose();
