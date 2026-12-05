@@ -2,6 +2,9 @@
 
 Journal maintained under the `universal-modder` workflow (`mod-any-game` / `asset-pipeline` / `game-automation` / `publish-mod`).
 
+## Phase 23 — Always Block Ctrl+R / F5 Page Reload (2026-12-05)
+- **Reload Guard (`public/js/ui/fullscreen_lock.js`)**: Updated `onKeyDownCapture` (`isReloadKey`) to call `e.preventDefault()` on `Ctrl/Meta+R`, `Ctrl+Shift+R`, `F5`, `Ctrl+F5`, and `BrowserRefresh` regardless of fullscreen or active-match state (still preserving event propagation), and made `onBeforeUnload` always prompt confirmation for toolbar/menu reloads. Verified via headless Edge CDP (`rPreventedNoFs: true`, `f5PreventedNoFs: true`, `CONSOLE_ERRORS: 0`).
+
 ## Phase 22 — Phoenix Energetic Young US Voice Re-Dub (2026-12-05)
 - **Voice Selection (`edge-tts`)**: Tested candidate `en-US` male Neural voices on a sample line (`en-US-AndrewMultilingualNeural`: `15,264` bytes, `en-US-BrianNeural`: `16,848` bytes, `en-US-RogerNeural`: `22,896` bytes) and selected `en-US-AndrewMultilingualNeural` with `rate='+22%'`, `pitch='+3Hz'`, `volume='+10%'` for an energetic, fast-paced, punchy young American delivery.
 - **Re-voiced 14 Phoenix MP3s (`public/assets/audio/champions/phoenix/*.mp3`, `public/js/engine/audio.js`)**:

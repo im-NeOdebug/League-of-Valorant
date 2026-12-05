@@ -129,6 +129,14 @@ function onKeyDownCapture(e) {
     return;
   }
 
+  // Always block reload shortcuts (Ctrl/Meta+R, Ctrl+Shift+R, F5, Ctrl+F5) regardless of fullscreen/game state
+  const isReloadKey = ((e.ctrlKey || e.metaKey) && (e.code === 'KeyR' || (e.key || '').toLowerCase() === 'r'))
+    || e.code === 'F5' || e.key === 'F5' || e.code === 'BrowserRefresh' || e.key === 'BrowserRefresh';
+  if (isReloadKey) {
+    e.preventDefault();
+    return;
+  }
+
   const fs = isFullscreen();
 
   // Hold Escape for 1.5s to exit fullscreen; keep Escape propagating so game menus work
@@ -176,10 +184,8 @@ function onKeyUpCapture(e) {
 }
 
 function onBeforeUnload(e) {
-  if (isFullscreen() || _gameActive) {
-    e.preventDefault();
-    e.returnValue = '';
-  }
+  e.preventDefault();
+  e.returnValue = '';
 }
 
 function onLockedInteractionGuard(e) {
