@@ -2,6 +2,13 @@
 
 Journal maintained under the `universal-modder` workflow (`mod-any-game` / `asset-pipeline` / `game-automation` / `publish-mod`).
 
+## Phase 21 — Fullscreen Keyboard Lock & Ctrl+Q/W Browser Shortcut Guard (2026-12-05)
+- **Fullscreen Interaction & Keyboard Lock (`public/js/ui/fullscreen_lock.js`, `public/css/styles.css`, `public/index.html`, `public/js/main.js`)**:
+  - Added `initFullscreenLock()` and `setGameActive(bool)` using the Fullscreen API (`requestFullscreen({ navigationUI: 'hide' })`) paired with the W3C Keyboard Lock API (`navigator.keyboard.lock()` on fullscreen entry, `unlock()` on exit) and `html.fs-locked` CSS rules (`user-select: none`, `overscroll-behavior: none`, preserving selection inside `<input>`/`<textarea>`).
+  - Intercepted `F11` in capture phase to toggle API fullscreen (enabling Keyboard Lock), blocked browser shortcuts (`Ctrl/Meta` + `Q/W/R/T/N/S/P/F/U/H/J/D/O/L/G/E/K/Tab/1-9/=/−`, `Ctrl+Shift+Q/W/I/J`, `Alt+ArrowLeft/Right`, `BrowserBack`, `F5`) via `e.preventDefault()` **without** `stopPropagation()` so in-game `Ctrl+Q/E/C/X` ability level-ups still fire, added `beforeunload` leave-page confirmation guard while fullscreen or in-match, blocked fullscreen `contextmenu`/`dragstart`/`selectstart`/`Ctrl+wheel` zoom outside inputs, and wired `1.5s` Escape-hold fullscreen exit alongside `#btn-fullscreen` (Settings) and `#btn-fullscreen-home` (Home).
+- **Verification**:
+  - Live `browser` subagent verified Practice Mode load with `0` console errors / `0` HTTP errors and confirmed in-game `Ctrl+Q` still levels up Q (`#ab-pips-Q` filled). Headless Microsoft Edge CDP verified `btn-fullscreen-home` sets `document.fullscreenElement === HTML`, adds `fs-locked`, sets `defaultPrevented === true` for `Ctrl+Q`, `Ctrl+W`, and `F11`, toggles fullscreen off on `F11`, and logged `0` console errors.
+
 ## Phase 20 — Valorant Top Bar, Kill Skull Banner, LoL Bottom HUD & Control Ward 3D GLB (2026-12-05)
 - **R1 — Valorant-Style Top Ally/Enemy Bar (`public/index.html`, `public/css/styles.css`, `public/js/ui/hud_ui.js`)**:
   - Replaced `.match-score-pill` with `#val-topbar` inside `.hud-top-center`: left translucent teal ally wing (`.val-wing-ally`, tactical reticle emblem, `#hud-ally-portraits`) and right translucent red enemy wing (`.val-wing-enemy`, `#hud-enemy-portraits`, `min-width: 240px` per wing for symmetric 0-enemy Practice Mode layout), displaying champion portraits, capsule HP bars, and `.val-dead` respawn countdowns.

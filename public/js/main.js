@@ -11,6 +11,7 @@ import { GameEngine } from './engine/game.js';
 import { LobbyUI } from './ui/lobby_ui.js';
 import { HudUI } from './ui/hud_ui.js';
 import { ShopUI } from './ui/shop_ui.js';
+import { initFullscreenLock, setGameActive } from './ui/fullscreen_lock.js';
 import { soundEngine } from './engine/audio.js';
 import { preloadRiftGLB } from './engine/map.js';
 import { preloadCommonModels, preloadAgentGLB } from './engine/models.js';
@@ -76,6 +77,7 @@ const hudUI = new HudUI(settings);
 const shopUI = new ShopUI();
 shopUI.prewarm();
 preloadAbilityIcons();
+initFullscreenLock();
 
 function showToast(msg) {
   const el = document.getElementById('toast-banner');
@@ -125,6 +127,7 @@ function launchMatch({ mode, roster, localPlayerId, isOnlineHost, roomId }) {
     },
   });
   activeGame.startMatch({ mode, roster, localPlayerId, isOnlineHost, roomId });
+  setGameActive(true);
 }
 
 const lobbyUI = new LobbyUI({
@@ -412,6 +415,7 @@ document.getElementById('btn-resume-game')?.addEventListener('click', () => {
 });
 
 function returnHome() {
+  setGameActive(false);
   if (activeGame) {
     activeGame.destroy();
     activeGame = null;
@@ -428,6 +432,7 @@ document.getElementById('btn-endgame-home')?.addEventListener('click', returnHom
 document.getElementById('btn-endgame-rematch')?.addEventListener('click', () => {
   if (!lastLaunchParams) return returnHome();
   if (lastLaunchParams.mode === 'online' && network.roomId) {
+    setGameActive(false);
     if (activeGame) { activeGame.destroy(); activeGame = null; }
     document.getElementById('modal-endgame')?.classList.add('hidden');
     if (network.isHost) network.send({ type: 'return_lobby' });

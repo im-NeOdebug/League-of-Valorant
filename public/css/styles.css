@@ -1939,3 +1939,22 @@ input, select { user-select: text; font-family: inherit; }
   .gun-title { font-size: 12.5px; }
   .gun-ammo { font-size: 15.5px; }
 }
+
+/* ==================== FULLSCREEN INTERACTION LOCK ==================== */
+html.fs-locked,
+html.fs-locked body {
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: none;
+}
+html.fs-locked input,
+html.fs-locked textarea {
+  user-select: text;
+  -webkit-user-select: text;
+}
+.fs-home-btn {
+  position: fixed;
+  top: 16px;
+  right: 18px;
+  z-index: 30;
+}
