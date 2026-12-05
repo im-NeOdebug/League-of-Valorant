@@ -2,6 +2,12 @@
 
 Journal maintained under the `universal-modder` workflow (`mod-any-game` / `asset-pipeline` / `game-automation` / `publish-mod`).
 
+## Phase 22 — Phoenix Energetic Young US Voice Re-Dub (2026-12-05)
+- **Voice Selection (`edge-tts`)**: Tested candidate `en-US` male Neural voices on a sample line (`en-US-AndrewMultilingualNeural`: `15,264` bytes, `en-US-BrianNeural`: `16,848` bytes, `en-US-RogerNeural`: `22,896` bytes) and selected `en-US-AndrewMultilingualNeural` with `rate='+22%'`, `pitch='+3Hz'`, `volume='+10%'` for an energetic, fast-paced, punchy young American delivery.
+- **Re-voiced 14 Phoenix MP3s (`public/assets/audio/champions/phoenix/*.mp3`, `public/js/engine/audio.js`)**:
+  - Regenerated all 14 manifest clips (`select`, `C_1..3`, `Q_1..3`, `E_1..3`, `X_ally_1`, `X_enemy_1`, `X_return_1..2`; sizes `9,792`–`13,536` bytes) with short, punchy original fire-themed lines (`<= 8` words).
+  - Updated Phoenix's audio mix profile in `public/js/engine/audio.js` to `{ style: 'clean', rate: 1.0, gain: 1.18, reverb: 0.12, mastered: true }` for punchier dry delivery, and verified `http://127.0.0.1:8080/assets/audio/champions/phoenix/select.mp3` returns `200` (`12,240` bytes).
+
 ## Phase 21 — Fullscreen Keyboard Lock & Ctrl+Q/W Browser Shortcut Guard (2026-12-05)
 - **Fullscreen Interaction & Keyboard Lock (`public/js/ui/fullscreen_lock.js`, `public/css/styles.css`, `public/index.html`, `public/js/main.js`)**:
   - Added `initFullscreenLock()` and `setGameActive(bool)` using the Fullscreen API (`requestFullscreen({ navigationUI: 'hide' })`) paired with the W3C Keyboard Lock API (`navigator.keyboard.lock()` on fullscreen entry, `unlock()` on exit) and `html.fs-locked` CSS rules (`user-select: none`, `overscroll-behavior: none`, preserving selection inside `<input>`/`<textarea>`).

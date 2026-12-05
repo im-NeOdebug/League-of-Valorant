@@ -84,7 +84,7 @@ const AGENT_VOICE_FX = {
   killjoy:   { style: 'radio',       rate: 1.0, gain: 1.12, reverb: 0.15, mastered: true },
   viper:     { style: 'mask',        rate: 1.0, gain: 1.16, reverb: 0.20, mastered: true },
   harbor:    { style: 'clean',       rate: 1.0, gain: 1.14, reverb: 0.22, mastered: true },
-  phoenix:   { style: 'clean',       rate: 1.0, gain: 1.14, reverb: 0.18, mastered: true },
+  phoenix:   { style: 'clean',       rate: 1.0, gain: 1.18, reverb: 0.12, mastered: true },
   jett:      { style: 'clean',       rate: 1.0, gain: 1.12, reverb: 0.16, mastered: true },
   raze:      { style: 'clean',       rate: 1.0, gain: 1.14, reverb: 0.18, mastered: true },
   neon:      { style: 'clean',       rate: 1.0, gain: 1.12, reverb: 0.16, mastered: true },
