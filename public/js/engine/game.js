@@ -1431,6 +1431,11 @@ export class GameEngine {
     if (this.abilities?.reynaEyes) {
       for (const eye of this.abilities.reynaEyes) if (eye.team !== team && eye.alive) res.push(eye);
     }
+    if (this.abilities?.deployables) {
+      for (const dep of this.abilities.deployables) {
+        if (dep.kind === 'kj_turret' && dep.team !== team && dep.alive) res.push(dep);
+      }
+    }
     if (team !== 'neutral') {
       for (const camp of this.entities.camps) if (camp.alive) res.push(camp);
       for (const dm of this.entities.dummies) if (dm.alive && team === 'blue') res.push(dm);

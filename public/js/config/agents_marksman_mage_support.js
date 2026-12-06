@@ -457,7 +457,7 @@ export const AGENTS_MARKSMAN_MAGE_SUPPORT = [
       },
       E: {
         name: 'Trụ Súng Tự Động (Turret)', icon: './assets/icons/abilities/killjoy/turret.png', cd: [16, 15, 14, 13, 12], mana: [55, 55, 55, 55, 55], maxRank: 5,
-        desc: 'Đặt trụ súng tồn tại 22s tự động bắn địch gây 22–46 (+20% AP) ST Phép mỗi phát.',
+        desc: 'Đặt trụ súng (100 + 20/cấp + 10% AP Máu) tồn tại 22s tự động bắn địch gây 22–46 (+20% AP) ST Phép mỗi phát.',
         kind: 'kj_turret', params: { fpProp: 'killjoy_turret', range: 14.0, coneDeg: 150, duration: 22, dmg: 22, dmgPerRank: 6, apRatio: 0.2, dmgType: 'magic', fireRate: 3.0, color: 0xfde047 },
       },
       X: {

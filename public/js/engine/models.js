@@ -131,6 +131,9 @@ export function preloadAgentGLB(agentId) {
   if (agentId === 'chamber') {
     loadTourDeForceMesh().catch(() => null);
   }
+  if (agentId === 'killjoy') {
+    loadKilljoyTurretGLB().catch(() => null);
+  }
   if (!GLB_AVAILABLE_AGENTS.has(agentId)) return Promise.resolve(null);
   return loadAgentGLTF(agentId).catch(() => null);
 }
@@ -180,6 +183,7 @@ export function preloadCommonModels() {
     loadGekkoDizzyMesh(false).catch(() => null),
     loadGekkoDizzyMesh(true).catch(() => null),
     loadSpecialGLTF('gekko/thrash.glb').catch(() => null),
+    loadKilljoyTurretGLB().catch(() => null),
   ]);
 }
 
@@ -1910,8 +1914,78 @@ export function createRazeShowstopperViewmodel(agentOrColors = null) {
 }
 
 // ==================== KILLJOY E TURRET (HÌNH 2) ====================
+function buildKilljoyTurretProto(gltf) {
+  const clone = SkeletonUtils.clone(gltf.scene);
+  clone.rotation.y = -Math.PI / 2;
+  clone.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(clone);
+  const sz = new THREE.Vector3();
+  const ctr = new THREE.Vector3();
+  box.getSize(sz);
+  box.getCenter(ctr);
+  const sc = 1.30 / Math.max(0.01, sz.y);
+  clone.scale.setScalar(sc);
+  clone.position.set(-ctr.x * sc, -box.min.y * sc, -ctr.z * sc);
+  clone.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = true;
+      o.receiveShadow = true;
+      if (o.material) {
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach((m) => {
+          if ('envMapIntensity' in m) m.envMapIntensity = 1.25;
+          if ('roughness' in m && m.roughness > 0.75) m.roughness = 0.6;
+        });
+      }
+    }
+  });
+  const wrap = new THREE.Group();
+  wrap.add(clone);
+  wrap.userData.preserveSharedAssets = true;
+  return wrap;
+}
+
+export function loadKilljoyTurretGLB() {
+  return getCachedSpecialProp('killjoy_turret_world', 'killjoy/turret.glb', buildKilljoyTurretProto);
+}
+
 export function createKilljoyTurretMesh(isPreview = false) {
   const grp = new THREE.Group();
+  grp.userData.preserveSharedAssets = true;
+
+  const applyInstance = (inst) => {
+    if (isPreview) {
+      inst.traverse((o) => {
+        if (o.isMesh && o.material) {
+          if (Array.isArray(o.material)) {
+            o.material = o.material.map((m) => {
+              const cm = m.clone();
+              cm.transparent = true;
+              cm.opacity = 0.58;
+              cm.depthWrite = false;
+              return cm;
+            });
+          } else {
+            const cm = o.material.clone();
+            cm.transparent = true;
+            cm.opacity = 0.58;
+            cm.depthWrite = false;
+            o.material = cm;
+          }
+        }
+      });
+    }
+    inst.userData.preserveSharedAssets = true;
+    grp.add(inst);
+    grp.userData.hasTurretGLB = true;
+  };
+
+  if (specialPropProtoCache.has('killjoy_turret_world')) {
+    applyInstance(SkeletonUtils.clone(specialPropProtoCache.get('killjoy_turret_world')));
+    return grp;
+  }
+
+  const fallbackGrp = new THREE.Group();
   const op = isPreview ? 0.58 : 1.0;
   const tr = isPreview;
   const mkMat = (hex, em = 0x000000, emI = 0) => new THREE.MeshStandardMaterial({
@@ -1925,7 +1999,7 @@ export function createKilljoyTurretMesh(isPreview = false) {
   const matYellow = mkMat(0xfacc15, isPreview ? 0xfacc15 : 0x713f12, isPreview ? 0.4 : 0.15);
   const matCyan = new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: tr, opacity: op });
 
-  // Bipedal legs + circular hip wheels
+  // Bipedal legs + circular hip wheels (fallback while GLB loads)
   for (const side of [-1, 1]) {
     const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.09, 14), matLight);
     wheel.rotation.z = Math.PI / 2;
@@ -1935,9 +2009,8 @@ export function createKilljoyTurretMesh(isPreview = false) {
     leg.rotation.x = -0.22;
     const foot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.26), matDark);
     foot.position.set(side * 0.22, 0.03, 0.16);
-    grp.add(wheel, leg, foot);
+    fallbackGrp.add(wheel, leg, foot);
   }
-  // Center turret body & gun head pointing +Z
   const torso = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.30, 0.36), matGrey);
   torso.position.set(0, 0.72, 0);
   const head = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.26, 0.68), matLight);
@@ -1951,16 +2024,32 @@ export function createKilljoyTurretMesh(isPreview = false) {
   barrel.position.set(0, 1.02, 0.56);
   const sensor = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), matCyan);
   sensor.position.set(0, 0.85, 0.42);
-  // Orange curved ammo feed belt
   const belt = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.045, 8, 14, Math.PI * 1.2), matOrange);
   belt.position.set(-0.18, 0.94, -0.06);
   belt.rotation.y = Math.PI / 2;
-  // Iconic yellow cylindrical canister on back
   const canisterBase = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.32, 14), matLight);
   canisterBase.position.set(0, 1.02, -0.34);
   const canisterTop = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.16, 0.26, 14), matYellow);
   canisterTop.position.set(0, 1.30, -0.34);
-  grp.add(torso, head, shroud, muzzleFrame, barrel, sensor, belt, canisterBase, canisterTop);
+  fallbackGrp.add(torso, head, shroud, muzzleFrame, barrel, sensor, belt, canisterBase, canisterTop);
+  grp.add(fallbackGrp);
+
+  loadKilljoyTurretGLB()
+    .then((inst) => {
+      if (fallbackGrp.parent === grp) {
+        grp.remove(fallbackGrp);
+        fallbackGrp.traverse((o) => {
+          if (o.isMesh) {
+            o.geometry?.dispose?.();
+            if (Array.isArray(o.material)) o.material.forEach((m) => m.dispose?.());
+            else o.material?.dispose?.();
+          }
+        });
+      }
+      applyInstance(inst);
+    })
+    .catch(() => {});
+
   return grp;
 }
 

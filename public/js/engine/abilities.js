@@ -753,7 +753,7 @@ export class AbilitySystem {
           this._applyCC(attacker, t, opts.cc, opts.ccDur);
         }
         if (opts.reveal && (t.isChampion || t.isDummy)) t.revealedUntil = Math.max(t.revealedUntil || 0, this.game.time + 5.0);
-        if (opts.knockback && t.isChampion) {
+        if (opts.knockback && (t.isChampion || t.isDummy)) {
           const prevX = t.pos.x;
           const prevZ = t.pos.z;
           const kdx = t.pos.x - cx;
@@ -889,7 +889,7 @@ export class AbilitySystem {
           this._applyCC(attacker, t, opts.cc, opts.ccDur);
         }
         if (opts.reveal && (t.isChampion || t.isDummy)) t.revealedUntil = Math.max(t.revealedUntil || 0, this.game.time + 5.0);
-        if (opts.knockback && t.isChampion) {
+        if (opts.knockback && (t.isChampion || t.isDummy)) {
           const prevX = t.pos.x;
           const prevZ = t.pos.z;
           const kdx = t.pos.x - cx;
@@ -899,7 +899,7 @@ export class AbilitySystem {
           t.pos.z += (kdz / kl) * 4.0;
           resolveSweptWallCollisions(prevX, prevZ, t.pos, t.radius || 0.75, this.walls);
         }
-        if (opts.pullCenter && t.isChampion) {
+        if (opts.pullCenter && (t.isChampion || t.isDummy)) {
           const prevX = t.pos.x;
           const prevZ = t.pos.z;
           t.pos.x += (cx - t.pos.x) * 0.55;
@@ -2003,7 +2003,7 @@ export class AbilitySystem {
                 if (isFade) {
                   t.revealedUntil = Math.max(t.revealedUntil || 0, this.game.time + hauntDur);
                   t.sovaGlowUntil = Math.max(t.sovaGlowUntil || 0, this.game.time + hauntDur);
-                  if (t.isChampion) fadeSpotted++;
+                  if (t.isChampion || t.isDummy) fadeSpotted++;
                 } else {
                   this._applyCC(unit, t, 'blind', p.ccDur || 1.8);
                   this._spawnBeamVfx(new THREE.Vector3(ex, ey, ez), new THREE.Vector3(t.pos.x, 1.4, t.pos.z), 0x38bdf8, 0.14, 0.3, 'water');
@@ -2027,14 +2027,21 @@ export class AbilitySystem {
         mesh.position.set(tgt.x, 0, tgt.z);
         mesh.rotation.y = tYaw;
         this.game.scene.add(mesh);
+        const maxHp = Math.round(100 + 20 * effRank + 0.10 * (unit.stats?.ap || 0));
         this.deployables.push({
+          id: `kj_turret_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+          name: 'Trụ Súng (Turret)',
           kind: 'kj_turret', owner: unit, slotKey, team: unit.team, x: tgt.x, z: tgt.z,
+          isDeployable: true, isKilljoyTurret: true,
+          alive: true, hp: maxHp, maxHp, armor: 0, mr: 0, radius: 0.72,
+          pos: mesh.position,
           yaw: tYaw, range: p.range || 14.0, cosHalfCone: Math.cos(((p.coneDeg || 150) * 0.5) * Math.PI / 180),
           dmg: (p.dmg || 22) + (p.dmgPerRank || 6) * (effRank - 1) + (p.apRatio || 0.2) * (unit.stats?.ap || 0),
           dmgType: p.dmgType || 'magic',
           nextFire: now + 0.4, interval: 1 / (p.fireRate || 3.0),
           until: now + (p.duration || 22), mesh, color,
         });
+        if (this.game) this.game._enemyTargetCacheFrame = -1;
         this.setAbilityActiveDuration(unit, slotKey, p.duration || 22, now);
         break;
       }
@@ -2188,7 +2195,7 @@ export class AbilitySystem {
                   if (p.fragile) this._applyCC(unit, t, 'fragile', p.ccDur || 6.0);
                 }
                 if (p.reveal && (t.isChampion || t.isDummy)) t.revealedUntil = Math.max(t.revealedUntil || 0, tNow + (p.revealDur || 5.0));
-                if (p.knockback && t.isChampion) {
+                if (p.knockback && (t.isChampion || t.isDummy)) {
                   const prevX = t.pos.x;
                   const prevZ = t.pos.z;
                   t.pos.x += ux * 5.0;
@@ -2834,10 +2841,10 @@ export class AbilitySystem {
             if (p.globalReveal || d <= rad) {
               if (t.isChampion || t.isDummy) {
                 t.revealedUntil = Math.max(t.revealedUntil || 0, this.game.time + (p.duration || 6.0));
-                if (p.suppressDur && t.isChampion) this._applyCC(unit, t, 'suppress', p.suppressDur);
-                if (t.isChampion) reconHitCount++;
+                if (p.suppressDur && (t.isChampion || t.isDummy)) this._applyCC(unit, t, 'suppress', p.suppressDur);
+                if (t.isChampion || t.isDummy) reconHitCount++;
               }
-              if (dmg > 0 && (!p.globalReveal || d <= 20 || t.isChampion)) {
+              if (dmg > 0 && (!p.globalReveal || d <= 20 || t.isChampion || t.isDummy)) {
                 const res = applyDamage(unit, t, dmg, dmgType, {});
                 this.game.onUnitDamaged(unit, t, res.dealt, res.crit, res.killed, false, { dmgType });
               }
@@ -3260,7 +3267,7 @@ export class AbilitySystem {
       soundEngine.playAbility('blink', spCtx);
     } else if (spellId === 'ignite') {
       const enemy = this.game.getEnemyTargets(unit.team)
-        .filter((t) => t.alive && t.isChampion && Math.hypot(t.pos.x - unit.pos.x, t.pos.z - unit.pos.z) <= 22)
+        .filter((t) => t.alive && (t.isChampion || t.isDummy) && Math.hypot(t.pos.x - unit.pos.x, t.pos.z - unit.pos.z) <= 22)
         .sort((a, b) => Math.hypot(a.pos.x - unit.pos.x, a.pos.z - unit.pos.z) - Math.hypot(b.pos.x - unit.pos.x, b.pos.z - unit.pos.z))[0];
       if (!enemy) return false;
       unit.cooldowns[cdKey] = now + 120;
@@ -3271,7 +3278,7 @@ export class AbilitySystem {
       soundEngine.playAbility('explosion', spCtx);
     } else if (spellId === 'smite') {
       const mob = this.game.getEnemyTargets(unit.team)
-        .filter((t) => t.alive && !t.isChampion && !t.isStructure && Math.hypot(t.pos.x - unit.pos.x, t.pos.z - unit.pos.z) <= 18)
+        .filter((t) => t.alive && !t.isChampion && !t.isDummy && !t.isStructure && Math.hypot(t.pos.x - unit.pos.x, t.pos.z - unit.pos.z) <= 18)
         .sort((a, b) => Math.hypot(a.pos.x - unit.pos.x, a.pos.z - unit.pos.z) - Math.hypot(b.pos.x - unit.pos.x, b.pos.z - unit.pos.z))[0];
       if (!mob) return false;
       unit.cooldowns[cdKey] = now + 60;
@@ -3644,7 +3651,7 @@ export class AbilitySystem {
       let directHit = false;
       if (!intercepted && tp.detonateOnHit && tp.elapsed > 0.12) {
         for (const e of this.game.getEnemyTargets(tp.team)) {
-          if (!e.alive || !e.isChampion) continue;
+          if (!e.alive || (!e.isChampion && !e.isDummy)) continue;
           if (Math.hypot(e.pos.x - tp.x, e.pos.z - tp.z) <= 1.2 + (e.radius || 0.7) && tp.y <= 2.4) {
             directHit = true;
             break;
@@ -3980,7 +3987,7 @@ export class AbilitySystem {
             const res = applyDamage(pr.owner, hitTarget, pr.dmg, pr.dmgType, {});
             this.game.onUnitDamaged(pr.owner, hitTarget, res.dealt, res.crit, res.killed, false, { dmgType: pr.dmgType });
             this._spawnRingVfx(hitTarget.pos.x, 0.4, hitTarget.pos.z, 3.0, pr.color, 0.45, pr.element || 'electric');
-            if (hitTarget.isChampion) {
+            if (hitTarget.isChampion || hitTarget.isDummy) {
               const prevX = hitTarget.pos.x;
               const prevZ = hitTarget.pos.z;
               const dx = pr.owner.pos.x - hitTarget.pos.x;
@@ -4184,7 +4191,7 @@ export class AbilitySystem {
           ccDur: stunDur,
         });
         for (const t of this.game.getEnemyTargets(cl.team)) {
-          if (!t.alive || !t.isChampion) continue;
+          if (!t.alive || (!t.isChampion && !t.isDummy)) continue;
           if (Math.hypot(t.pos.x - cl.pos.x, t.pos.z - cl.pos.z) <= cl.radiusDmg) {
             this._applyCC(cl.owner, t, 'blind', stunDur);
           }
@@ -4413,7 +4420,7 @@ export class AbilitySystem {
         this.vfx.spawnKayoShockwavePulse?.(c.pos.x, c.pos.z, kRad);
         soundEngine.playAbility('flash', { agentId: 'kayo', slotKey: 'X', isLocal: !!c.isLocalPlayer, dist: this._distToLocal(c), skipVoice: true });
         for (const e of this.game.getEnemyTargets(c.team)) {
-          if (!e.alive || !e.isChampion) continue;
+          if (!e.alive || (!e.isChampion && !e.isDummy)) continue;
           if (Math.hypot(e.pos.x - c.pos.x, e.pos.z - c.pos.z) <= kRad) {
             this._applyCC(c, e, 'suppress', 4.0);
           }
@@ -4604,7 +4611,8 @@ export class AbilitySystem {
       }
       for (const e of this.game.getEnemyTargets(tr.team)) {
         if (!e.alive || (!e.isChampion && !e.isDummy)) continue;
-        if (Math.hypot(e.pos.x - tr.x, e.pos.z - tr.z) <= 2.4) {
+        const trigRad = Math.max(2.4, tr.radius || 5.5) + (e.radius || 0.7);
+        if (Math.hypot(e.pos.x - tr.x, e.pos.z - tr.z) <= trigRad) {
           this._hitEnemyUnitsInRadius(tr.owner, tr.x, tr.z, tr.radius, tr.dmg, 'magic', { cc: tr.cc, ccDur: tr.ccDur, reveal: tr.reveal });
           this._spawnRingVfx(tr.x, 0, tr.z, tr.radius, tr.color || 0xfacc15, 0.55, tr.element || 'electric');
           if (tr.owner && !this._isEnemyUnit(tr.owner) && tr.slotKey) {
@@ -4631,9 +4639,15 @@ export class AbilitySystem {
 
     for (let i = this.deployables.length - 1; i >= 0; i--) {
       const dep = this.deployables[i];
-      if (dep.until <= now) {
+      const destroyed = dep.kind === 'kj_turret' && (!dep.alive || (dep.hp !== undefined && dep.hp <= 0));
+      if (dep.until <= now || destroyed) {
+        dep.alive = false;
+        if (destroyed) {
+          this._spawnRingVfx(dep.x, 0.4, dep.z, 2.2, 0xfacc15, 0.35, 'electric');
+        }
         this._disposeObject(dep.mesh);
         this.deployables.splice(i, 1);
+        if (this.game) this.game._enemyTargetCacheFrame = -1;
         if (dep.slotKey && dep.owner && !this.deployables.some((x) => x.owner === dep.owner && x.slotKey === dep.slotKey)) {
           this.clearAbilityActiveDuration(dep.owner, dep.slotKey);
         }
@@ -4671,7 +4685,7 @@ export class AbilitySystem {
           if (tgt.isChampion || tgt.isDummy) {
             tgt.revealedUntil = Math.max(tgt.revealedUntil || 0, now + 2.5);
           }
-          if (tgt.isChampion && dep.owner && !this._isEnemyUnit(dep.owner) && now - (dep._lastSpottedVoiceAt || -99) > 9.0) {
+          if ((tgt.isChampion || tgt.isDummy) && dep.owner && !this._isEnemyUnit(dep.owner) && now - (dep._lastSpottedVoiceAt || -99) > 9.0) {
             dep._lastSpottedVoiceAt = now;
             soundEngine.playChampionVoice('killjoy', 'E', {
               isLocal: !!dep.owner.isLocalPlayer,

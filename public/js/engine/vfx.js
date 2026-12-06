@@ -1148,50 +1148,140 @@ export class ElementalVFX {
       const spk = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 0.35, 6), new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x22d3ee, emissiveIntensity: 0.8, metalness: 0.7 }));
       spk.position.y = 0.2;
       grp.add(spk);
-    } else if (pStyle === 'kj_lockdown' || pStyle === 'kj_nanoswarm') {
-      const isLockdown = pStyle === 'kj_lockdown';
+    } else if (pStyle === 'kj_lockdown') {
+      const matGunmetal = new THREE.MeshStandardMaterial({ color: 0x1e2430, roughness: 0.42, metalness: 0.78 });
+      const matHazardYel = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.25, roughness: 0.34, metalness: 0.55 });
+      const matPlasmaViolet = new THREE.MeshStandardMaterial({ color: 0xa855f7, emissive: 0x9333ea, emissiveIntensity: 1.4, roughness: 0.2, metalness: 0.3 });
+      const matGlowYellow = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 1.2, roughness: 0.25, metalness: 0.2 });
+
+      // Tripod base & 3 splayed hydraulic legs
+      const baseHub = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.54, 0.24, 6), matGunmetal);
+      baseHub.position.y = 0.22;
+      grp.add(baseHub);
+      const baseTrim = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.06, 6), matHazardYel);
+      baseTrim.position.y = 0.33;
+      grp.add(baseTrim);
+
+      for (let i = 0; i < 3; i++) {
+        const ang = (i / 3) * Math.PI * 2;
+        const legGrp = new THREE.Group();
+        legGrp.rotation.y = ang;
+
+        const upperStrut = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.56), matGunmetal);
+        upperStrut.position.set(0, 0.26, 0.55);
+        upperStrut.rotation.x = 0.32;
+        legGrp.add(upperStrut);
+
+        const kneeJoint = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.18, 10), matHazardYel);
+        kneeJoint.rotation.z = Math.PI / 2;
+        kneeJoint.position.set(0, 0.18, 0.8);
+        legGrp.add(kneeJoint);
+
+        const lowerLeg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.24, 0.32), matGunmetal);
+        lowerLeg.position.set(0, 0.1, 0.94);
+        lowerLeg.rotation.x = 0.65;
+        legGrp.add(lowerLeg);
+
+        const footPad = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.08, 0.34), matGunmetal);
+        footPad.position.set(0, 0.04, 1.06);
+        legGrp.add(footPad);
+
+        // Armored pylon rib/fin along this leg azimuth
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.24, 0.24), matHazardYel);
+        fin.position.set(0, 1.15, 0.44);
+        fin.rotation.x = -0.06;
+        legGrp.add(fin);
+
+        const ribPlate = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.28, 0.27), matGunmetal);
+        ribPlate.position.set(0, 1.15, 0.45);
+        legGrp.add(ribPlate);
+
+        // Conductor prong on emitter crown
+        const prong = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.34, 0.11), matHazardYel);
+        prong.position.set(0, 2.05, 0.36);
+        prong.rotation.x = -0.42;
+        legGrp.add(prong);
+
+        grp.add(legGrp);
+      }
+
+      // Armored pylon body & glowing violet plasma energy core
+      const lowerCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 0.24, 12), matGunmetal);
+      lowerCollar.position.y = 0.48;
+      grp.add(lowerCollar);
+
+      const plasmaCore = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 1.15, 16), matPlasmaViolet);
+      plasmaCore.position.y = 1.15;
+      grp.add(plasmaCore);
+
+      const bandLow = new THREE.Mesh(new THREE.CylinderGeometry(0.41, 0.41, 0.11, 14), matGunmetal);
+      bandLow.position.y = 0.85;
+      const bandHigh = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.39, 0.11, 14), matGunmetal);
+      bandHigh.position.y = 1.45;
+      grp.add(bandLow, bandHigh);
+
+      // Emitter crown & glowing apex orb
+      const crownBase = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.44, 0.2, 12), matGunmetal);
+      crownBase.position.y = 1.82;
+      const crownTop = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 0.16, 12), matGunmetal);
+      crownTop.position.y = 1.96;
+      const crownTrim = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.04, 8, 20), matHazardYel);
+      crownTrim.rotation.x = Math.PI / 2;
+      crownTrim.position.y = 1.88;
+      const apexOrb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 14, 12), matGlowYellow);
+      apexOrb.position.y = 2.28;
+      grp.add(crownBase, crownTop, crownTrim, apexOrb);
+
+      // Spinning energy rings group
+      const spinGroup = new THREE.Group();
+      spinGroup.position.y = 1.65;
+      const pylonRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.92, 0.055, 8, 28),
+        matGlowYellow
+      );
+      pylonRing.rotation.x = Math.PI / 2;
+      const innerRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.68, 0.04, 8, 24),
+        matPlasmaViolet
+      );
+      innerRing.rotation.x = Math.PI / 2 + 0.32;
+      innerRing.rotation.z = 0.24;
+      spinGroup.add(pylonRing, innerRing);
+      grp.add(spinGroup);
+      grp.userData.spinMesh = spinGroup;
+
+      const domeGeo = new THREE.SphereGeometry(radius, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5);
+      const domeWire = new THREE.LineSegments(
+        new THREE.WireframeGeometry(domeGeo),
+        new THREE.LineBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.34 })
+      );
+      domeGeo.dispose();
+      const domeShell = new THREE.Mesh(
+        new THREE.SphereGeometry(radius, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false })
+      );
+      grp.add(domeWire, domeShell);
+    } else if (pStyle === 'kj_nanoswarm') {
       const core = new THREE.Mesh(
-        new THREE.CylinderGeometry(isLockdown ? 0.42 : 0.35, isLockdown ? 0.62 : 0.52, isLockdown ? 2.2 : 0.28, 12),
+        new THREE.CylinderGeometry(0.35, 0.52, 0.28, 12),
         new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xeab308, emissiveIntensity: 0.85, metalness: 0.75 })
       );
-      core.position.y = isLockdown ? 1.1 : 0.15;
+      core.position.y = 0.15;
       grp.add(core);
-      if (isLockdown) {
-        const pylonRing = new THREE.Mesh(
-          new THREE.TorusGeometry(0.85, 0.06, 8, 24),
-          new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.9 })
-        );
-        pylonRing.rotation.x = Math.PI / 2;
-        pylonRing.position.y = 1.65;
-        grp.add(pylonRing);
-        grp.userData.spinMesh = pylonRing;
-        const domeGeo = new THREE.SphereGeometry(radius, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5);
-        const domeWire = new THREE.LineSegments(
-          new THREE.WireframeGeometry(domeGeo),
-          new THREE.LineBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.34 })
-        );
-        domeGeo.dispose();
-        const domeShell = new THREE.Mesh(
-          new THREE.SphereGeometry(radius, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5),
-          new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false })
-        );
-        grp.add(domeWire, domeShell);
-      } else {
-        const nanobots = [];
-        const nMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-        for (let i = 0; i < 12; i++) {
-          const a = (i / 12) * Math.PI * 2;
-          const r = radius * (0.28 + (i % 4) * 0.16);
-          const bot = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), nMat);
-          bot.position.set(Math.cos(a) * r, 0.45 + (i % 3) * 0.22, Math.sin(a) * r);
-          bot.userData.ang = a;
-          bot.userData.rad = r;
-          bot.userData.phase = i * 0.7;
-          grp.add(bot);
-          nanobots.push(bot);
-        }
-        grp.userData.nanobots = nanobots;
+      const nanobots = [];
+      const nMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const r = radius * (0.28 + (i % 4) * 0.16);
+        const bot = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), nMat);
+        bot.position.set(Math.cos(a) * r, 0.45 + (i % 3) * 0.22, Math.sin(a) * r);
+        bot.userData.ang = a;
+        bot.userData.rad = r;
+        bot.userData.phase = i * 0.7;
+        grp.add(bot);
+        nanobots.push(bot);
       }
+      grp.userData.nanobots = nanobots;
     } else if (pStyle === 'breach_aftershock') {
       const core = new THREE.Mesh(
         new THREE.CylinderGeometry(0.4, 0.55, 1.4, 10),

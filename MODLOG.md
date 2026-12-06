@@ -2,6 +2,25 @@
 
 Journal maintained under the `universal-modder` workflow (`mod-any-game` / `asset-pipeline` / `game-automation` / `publish-mod`).
 
+## Phase 31 — Killjoy Turret Destructible Entity & GLB Model Upgrade (2026-12-06)
+- **Killjoy Turret GLB Asset (`public/assets/models/killjoy/turret.glb`, `public/js/engine/models.js`)**:
+  - Integrated uploaded `killjoy_turret__valorant.glb` (`1,977,968` bytes) at `public/assets/models/killjoy/turret.glb`, preloaded via `loadKilljoyTurretGLB()` in `preloadCommonModels()` and `preloadAgentGLB('killjoy')`.
+  - Updated `createKilljoyTurretMesh(isPreview)` to synchronously clone/attach the normalized `killjoy/turret.glb` prototype (`rotation.y = -Math.PI / 2` aligning barrel to local `+Z`, scaled cleanly to `1.30m` height grounded at `y = 0`, `preserveSharedAssets = true`, semi-transparent material clones for placement preview, with seamless fallback swap if still loading).
+- **Destructible Turret Entity (`public/js/engine/abilities.js`, `public/js/engine/game.js`, `public/js/config/agents_marksman_mage_support.js`)**:
+  - Updated `case 'kj_turret'` in `abilities.js` to spawn turrets as targetable entities (`isDeployable: true`, `isKilljoyTurret: true`, `alive: true`, `radius: 0.72`) with `maxHp = Math.round(100 + 20 * effRank + 0.10 * (unit.stats?.ap || 0))`, invalidating `_enemyTargetCacheFrame`.
+  - Included alive enemy `kj_turret` deployables in `GameEngine.getEnemyTargets(team)` so enemy basic attacks, weapon raycasts (`raycastTargets`), and abilities can damage them.
+  - Updated the `deployables` tick in `abilities.js` to destroy turrets cleanly at `hp <= 0` (`!dep.alive`) with a yellow electric burst, remove the mesh without disposing shared GLB buffers, and clear active ability duration.
+  - Updated Killjoy `E` description in `agents_marksman_mage_support.js` to document the turret HP scaling.
+- **Verification**: Verified via headless Microsoft Edge CDP on `http://127.0.0.1:8080/` (`verify_phase31.py` + close-up screenshot `verify_kj_turret_glb.png`): Rank 1 / AP `100` -> `hp: 130, maxHp: 130`; `inEnemyTargets: true`; `raycastHitTurret: true`; destroyed at `hp = 0` (`remainingAfterDestroy: 0, inTargetsAfterDestroy: false`); 2nd turret at Rank 5 / AP `200` -> `maxHp: 220`, `hasTurretGLB: true`; `CONSOLE_ERRORS: 0`.
+
+## Phase 30 — Practice Dummy Champion Treatment, Trap Triggering & Detailed Killjoy Lockdown Model (2026-12-06)
+- **Practice Dummy as Champion & Trap Trigger Radius (`public/js/engine/abilities.js`)**:
+  - Updated `this.traps` trigger radius from fixed `2.4` to `const trigRad = Math.max(2.4, tr.radius || 5.5) + (e.radius || 0.7)` so deployed champion traps (Chamber C, Deadlock Q, Veto Q, etc.) detonate properly when Practice Dummies (`isDummy`) or enemy champions are within detection range.
+  - Extended remaining champion-only checks (`isChampion || isDummy`) for AoE/beam/directional knockback and pull (`pullCenter`), Fade E `fadeSpotted` counter, Recon/KAY-O suppression/reveal counters, `ignite` targeting (and excluded `isDummy` from `smite`), `detonateOnHit` projectiles, Deadlock X hook pull (`isHook`), Yoru C clone blind, KAY/O X pulse suppress, and Killjoy E turret spotted voice (while keeping `recalcStats` strictly `isChampion`).
+- **Detailed Placed Killjoy X (Lockdown) 3D Model (`public/js/engine/vfx.js`)**:
+  - Upgraded `pStyle === 'kj_lockdown'` inside `createElementalZone()` into a multi-part procedural Lockdown device (`42` child nodes): hexagonal dark gunmetal base hub + yellow trim collar, 3 splayed hydraulic tripod legs (`120°` spacing) with upper struts, yellow knee joints, angled lower legs, and flat footpads, a glowing violet plasma energy core cylinder framed by 3 yellow-armored structural fins/ribs and 2 dark containment bands, a stepped metallic emitter crown with 3 conductor prongs and glowing apex orb, and a 2-ring spinning energy assembly (`spinGroup` on `grp.userData.spinMesh` rotating smoothly on tick) enclosed in the yellow wireframe/shell dome.
+- **Verification**: Verified via headless Microsoft Edge CDP on `http://127.0.0.1:8080/` (`castOk: true`, `trapTriggered: true`, `dmgDealt: 69`, `concussed: true`, `igniteOk: true`, `burned: true`, `kjCastOk: true`, `kjZoneFromCast: true`, `meshChildren: 42`, `hasSpinGroup: true`, `spinChildren: 2`, `spinRotated: true`, `CONSOLE_ERRORS: 0`).
+
 ## Phase 29 — White Shield Bar, Item Cooldown Borders, Refillable Charges, Global X Banner & Drake Visuals (2026-12-06)
 - **White Shield Bar (`public/js/ui/hud_ui.js`, `public/css/styles.css`)**: Updated HP/shield scaling (`denom = max(maxHp, hp + shield)`) and bright white `.shield-fill` (`rgba(255,255,255,.94)`) so the white shield bar always appears immediately to the right of the green HP bar, including at 100% HP.
 - **Item Cooldowns, Reverse Gold Ring & Refillable Charges (`public/js/config/items.js`, `public/js/engine/stats.js`, `public/js/engine/game.js`, `public/js/ui/hud_ui.js`, `public/css/styles.css`)**:
