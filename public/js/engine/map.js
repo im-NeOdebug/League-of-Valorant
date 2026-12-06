@@ -12,7 +12,17 @@ import {
 } from './map_nav.js';
 
 export const MAP_HALF = 120; // -120..+120 (240m x 240m Summoner's Rift)
+export const WATER_Y = -0.14;
 export const raycastMapWalls = raycastNavWalls;
+
+export function isPointInRiver(x, z) {
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
+  const s = (x + z) * Math.SQRT1_2;
+  const d = (x - z) * Math.SQRT1_2;
+  if (Math.abs(s) > 104.0 || Math.abs(d) > 12.2) return false;
+  if (s > -12.2 && s < 14.4) return false;
+  return !isWorldPointSolid(x, z);
+}
 
 const riftGltfLoader = new GLTFLoader();
 let riftPromiseCache = null;
@@ -23,6 +33,218 @@ const RIFT_CACHE_NAME = 'lov-map-cache-v3';
 const RIFT_GLB_URL = './assets/models/summoners_rift.glb?v=3';
 const RIFT_MINIMAP_URL = './assets/models/summoners_rift_minimap.jpg';
 const _foliageTexCache = {};
+let _terrainTexCache = null;
+
+function _hash2D(ix, iy, seed) {
+  let n = Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(seed, 1442695041);
+  n = (n ^ (n >>> 13)) | 0;
+  n = Math.imul(n, 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+}
+
+function _periodicValueNoise(u, v, period, seed) {
+  const x = u * period;
+  const y = v * period;
+  const x0 = Math.floor(x);
+  const y0 = Math.floor(y);
+  const fx = x - x0;
+  const fy = y - y0;
+  const sx = fx * fx * (3 - 2 * fx);
+  const sy = fy * fy * (3 - 2 * fy);
+  const ix0 = ((x0 % period) + period) % period;
+  const iy0 = ((y0 % period) + period) % period;
+  const ix1 = (ix0 + 1) % period;
+  const iy1 = (iy0 + 1) % period;
+  const v00 = _hash2D(ix0, iy0, seed);
+  const v10 = _hash2D(ix1, iy0, seed);
+  const v01 = _hash2D(ix0, iy1, seed);
+  const v11 = _hash2D(ix1, iy1, seed);
+  const a = v00 + (v10 - v00) * sx;
+  const b = v01 + (v11 - v01) * sx;
+  return a + (b - a) * sy;
+}
+
+function _periodicFbm(u, v, basePeriod, octaves, seed) {
+  let sum = 0;
+  let amp = 0.5;
+  let norm = 0;
+  let p = basePeriod;
+  for (let o = 0; o < octaves; o++) {
+    sum += _periodicValueNoise(u, v, p, seed + o * 97) * amp;
+    norm += amp;
+    amp *= 0.5;
+    p *= 2;
+  }
+  return sum / norm;
+}
+
+function _periodicStonePattern(u, v, cols, rows, seed) {
+  const gx = u * cols;
+  const gy = v * rows;
+  const ix = Math.floor(gx);
+  const iy = Math.floor(gy);
+  let bestD = 9;
+  let secondD = 9;
+  let cellId = 0;
+  for (let oy = -1; oy <= 1; oy++) {
+    for (let ox = -1; ox <= 1; ox++) {
+      const cx = ix + ox;
+      const cy = iy + oy;
+      const wx = ((cx % cols) + cols) % cols;
+      const wy = ((cy % rows) + rows) % rows;
+      const jx = cx + 0.22 + _hash2D(wx, wy, seed) * 0.56;
+      const jy = cy + 0.22 + _hash2D(wx, wy, seed + 31) * 0.56;
+      const dx = gx - jx;
+      const dy = gy - jy;
+      const dist = Math.hypot(dx, dy);
+      if (dist < bestD) {
+        secondD = bestD;
+        bestD = dist;
+        cellId = _hash2D(wx, wy, seed + 73);
+      } else if (dist < secondD) {
+        secondD = dist;
+      }
+    }
+  }
+  const edge = Math.min(1, Math.max(0, (secondD - bestD) * 4.2));
+  return { edge, cellId };
+}
+
+function getTerrainDetailTextures(anisotropy = 8) {
+  if (_terrainTexCache) {
+    _terrainTexCache.groundDetail.anisotropy = anisotropy;
+    _terrainTexCache.groundNormal.anisotropy = anisotropy;
+    _terrainTexCache.groundRough.anisotropy = anisotropy;
+    _terrainTexCache.cliffDetail.anisotropy = anisotropy;
+    _terrainTexCache.cliffNormal.anisotropy = anisotropy;
+    _terrainTexCache.cliffRough.anisotropy = anisotropy;
+    return _terrainTexCache;
+  }
+
+  const S = 512;
+  const gHeight = new Float32Array(S * S);
+  const cHeight = new Float32Array(S * S);
+
+  const gAlbData = new Uint8ClampedArray(S * S * 4);
+  const gNrmData = new Uint8ClampedArray(S * S * 4);
+  const gRghData = new Uint8ClampedArray(S * S * 4);
+
+  const cAlbData = new Uint8ClampedArray(S * S * 4);
+  const cNrmData = new Uint8ClampedArray(S * S * 4);
+  const cRghData = new Uint8ClampedArray(S * S * 4);
+
+  for (let y = 0; y < S; y++) {
+    const v = y / S;
+    for (let x = 0; x < S; x++) {
+      const u = x / S;
+      const idx = y * S + x;
+
+      // Ground: organic soil/pebble fBm + subtle worn cobblestone flagstone joints
+      const fbmLow = _periodicFbm(u, v, 8, 4, 1301);
+      const fbmHigh = _periodicFbm(u, v, 32, 3, 4729);
+      const grit = _hash2D(x, y, 9103);
+      const stone = _periodicStonePattern(u, v, 8, 8, 2213);
+      const pebble = Math.pow(Math.max(0, _periodicValueNoise(u, v, 48, 6113) - 0.52) * 2.08, 1.4);
+      const h =
+        fbmLow * 0.40 +
+        fbmHigh * 0.28 +
+        stone.edge * 0.18 +
+        stone.cellId * 0.06 +
+        pebble * 0.14 +
+        (grit - 0.5) * 0.06;
+      gHeight[idx] = h;
+
+      // Albedo detail centered around ~218..248 for clean GLB color multiplication
+      const seamDark = 0.84 + 0.16 * stone.edge;
+      const microTone = (0.86 + fbmLow * 0.16 + (fbmHigh - 0.5) * 0.14 + pebble * 0.10 + (grit - 0.5) * 0.08) * seamDark;
+      const rVal = Math.max(140, Math.min(255, Math.round(microTone * 234)));
+      const gVal = Math.max(140, Math.min(255, Math.round(microTone * 236)));
+      const bVal = Math.max(140, Math.min(255, Math.round(microTone * 230)));
+      const p4 = idx * 4;
+      gAlbData[p4] = rVal;
+      gAlbData[p4 + 1] = gVal;
+      gAlbData[p4 + 2] = bVal;
+      gAlbData[p4 + 3] = 255;
+
+      // Ground roughness variance encoded in 0..255 (mapped to 0.58..0.96 in shader)
+      const rghNorm = Math.max(0.05, Math.min(0.98, 0.72 - stone.edge * 0.28 + (1.0 - fbmHigh) * 0.34 - pebble * 0.22 + (grit - 0.5) * 0.10));
+      const rghByte = Math.round(rghNorm * 255);
+      gRghData[p4] = rghByte;
+      gRghData[p4 + 1] = rghByte;
+      gRghData[p4 + 2] = rghByte;
+      gRghData[p4 + 3] = 255;
+
+      // Cliff rock: fractured layered slate strata + sharp scree ridges
+      const strata = Math.sin((v * 6.0 + _periodicFbm(u, v, 6, 3, 8117) * 1.45) * Math.PI * 2.0) * 0.5 + 0.5;
+      const crack = _periodicStonePattern(u, v, 6, 10, 5501);
+      const scree = _periodicFbm(u, v, 24, 3, 7331);
+      const ch = strata * 0.26 + crack.edge * 0.36 + scree * 0.32 + (grit - 0.5) * 0.06;
+      cHeight[idx] = ch;
+
+      const cTone = (0.76 + 0.24 * crack.edge) * (0.88 + strata * 0.14 + (scree - 0.5) * 0.18 + (grit - 0.5) * 0.08);
+      cAlbData[p4] = Math.max(125, Math.min(255, Math.round(cTone * 228)));
+      cAlbData[p4 + 1] = Math.max(125, Math.min(255, Math.round(cTone * 232)));
+      cAlbData[p4 + 2] = Math.max(125, Math.min(255, Math.round(cTone * 235)));
+      cAlbData[p4 + 3] = 255;
+
+      const cRgh = Math.max(0.08, Math.min(0.98, 0.80 - crack.edge * 0.26 + (1.0 - scree) * 0.28));
+      const cRghByte = Math.round(cRgh * 255);
+      cRghData[p4] = cRghByte;
+      cRghData[p4 + 1] = cRghByte;
+      cRghData[p4 + 2] = cRghByte;
+      cRghData[p4 + 3] = 255;
+    }
+  }
+
+  // Compute periodic tangent-space normal maps via central differences
+  const fillNormalData = (heightArr, outData, strength) => {
+    for (let y = 0; y < S; y++) {
+      const ym = (y - 1 + S) & (S - 1);
+      const yp = (y + 1) & (S - 1);
+      for (let x = 0; x < S; x++) {
+        const xm = (x - 1 + S) & (S - 1);
+        const xp = (x + 1) & (S - 1);
+        const dx = (heightArr[y * S + xp] - heightArr[y * S + xm]) * strength;
+        const dy = (heightArr[yp * S + x] - heightArr[ym * S + x]) * strength;
+        const inv = 1.0 / Math.hypot(dx, dy, 1.0);
+        const nx = -dx * inv;
+        const ny = -dy * inv;
+        const nz = inv;
+        const p4 = (y * S + x) * 4;
+        outData[p4] = Math.round((nx * 0.5 + 0.5) * 255);
+        outData[p4 + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+        outData[p4 + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+        outData[p4 + 3] = 255;
+      }
+    }
+  };
+
+  fillNormalData(gHeight, gNrmData, 5.2);
+  fillNormalData(cHeight, cNrmData, 6.8);
+
+  const makeDataTex = (data, isSRGB) => {
+    const tex = new THREE.DataTexture(data, S, S, THREE.RGBAFormat);
+    tex.colorSpace = isSRGB ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.magFilter = THREE.LinearFilter;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.generateMipmaps = true;
+    tex.anisotropy = anisotropy;
+    tex.needsUpdate = true;
+    return tex;
+  };
+
+  _terrainTexCache = {
+    groundDetail: makeDataTex(gAlbData, true),
+    groundNormal: makeDataTex(gNrmData, false),
+    groundRough: makeDataTex(gRghData, false),
+    cliffDetail: makeDataTex(cAlbData, true),
+    cliffNormal: makeDataTex(cNrmData, false),
+    cliffRough: makeDataTex(cRghData, false),
+  };
+  return _terrainTexCache;
+}
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -335,30 +557,205 @@ async function fetchRiftBufferCached(onProgress) {
   return buf;
 }
 
+function _enhanceTerrainMaterial(mat, kind, terrainTex) {
+  const isCliff = kind === 'cliff';
+  const cacheKey = isCliff
+    ? 'rift-cliff-detail-v1'
+    : kind === 'shore'
+      ? 'rift-jungle-shore-v1'
+      : 'rift-ground-detail-v1';
+
+  const uDetail = isCliff ? terrainTex.cliffDetail : terrainTex.groundDetail;
+  const uNormal = isCliff ? terrainTex.cliffNormal : terrainTex.groundNormal;
+  const uRough = isCliff ? terrainTex.cliffRough : terrainTex.groundRough;
+
+  mat.customProgramCacheKey = () => cacheKey;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uDetailMap = { value: uDetail };
+    shader.uniforms.uDetailNormal = { value: uNormal };
+    shader.uniforms.uDetailRough = { value: uRough };
+    shader.uniforms.uWaterY = { value: WATER_Y };
+    shader.uniforms.uIsCliff = { value: isCliff ? 1.0 : 0.0 };
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec3 vWorldPos;
+varying vec3 vWorldNorm;
+`
+      )
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+vWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+vWorldNorm = normalize(mat3(modelMatrix) * objectNormal);
+`
+      );
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+uniform sampler2D uDetailMap;
+uniform sampler2D uDetailNormal;
+uniform sampler2D uDetailRough;
+uniform float uWaterY;
+uniform float uIsCliff;
+varying vec3 vWorldPos;
+varying vec3 vWorldNorm;
+
+float riftWetShoreFactor(vec3 wp) {
+  float s = (wp.x + wp.z) * 0.70710678;
+  float d = (wp.x - wp.z) * 0.70710678;
+  float bridgeCut = smoothstep(-15.4, -11.4, s) * (1.0 - smoothstep(13.8, 14.8, s));
+  float inCorridor = (1.0 - smoothstep(13.2, 18.5, abs(d))) * (1.0 - smoothstep(103.0, 112.0, abs(s))) * (1.0 - bridgeCut);
+  float edgeJit = sin(s * 0.45 + d * 0.35) * 0.014;
+  float wetH = smoothstep(uWaterY + 0.068 + edgeJit, uWaterY - 0.018 + edgeJit, wp.y);
+  return clamp(wetH * inCorridor, 0.0, 1.0);
+}
+`
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+float wetShore = riftWetShoreFactor(vWorldPos);
+vec2 uvMid = vWorldPos.xz * 0.36;
+vec2 uvMicro = vec2(vWorldPos.x * 0.8660254 - vWorldPos.z * 0.5, vWorldPos.x * 0.5 + vWorldPos.z * 0.8660254) * 1.42;
+vec3 detailCol = vec3(1.0);
+if (uIsCliff > 0.5) {
+  vec3 wTri = pow(abs(vWorldNorm), vec3(4.0));
+  wTri /= max(0.001, wTri.x + wTri.y + wTri.z);
+  vec3 cx1 = texture2D(uDetailMap, vWorldPos.yz * 0.24).rgb;
+  vec3 cy1 = texture2D(uDetailMap, vWorldPos.xz * 0.24).rgb;
+  vec3 cz1 = texture2D(uDetailMap, vWorldPos.xy * 0.24).rgb;
+  vec3 cx2 = texture2D(uDetailMap, vWorldPos.yz * 0.88).rgb;
+  vec3 cy2 = texture2D(uDetailMap, vWorldPos.xz * 0.88).rgb;
+  vec3 cz2 = texture2D(uDetailMap, vWorldPos.xy * 0.88).rgb;
+  vec3 cBlend = (cx1 * wTri.x + cy1 * wTri.y + cz1 * wTri.z) * 0.52 + (cx2 * wTri.x + cy2 * wTri.y + cz2 * wTri.z) * 0.48;
+  detailCol = clamp(cBlend * 1.18, 0.62, 1.24);
+} else {
+  vec3 dMacro = texture2D(uDetailMap, vWorldPos.xz * 0.12).rgb;
+  vec3 dMid = texture2D(uDetailMap, uvMid).rgb;
+  vec3 dMic = texture2D(uDetailMap, uvMicro).rgb;
+  vec3 combined = dMacro * 0.28 + dMid * 0.38 + dMic * 0.34;
+  float greenBias = clamp((diffuseColor.g - max(diffuseColor.r, diffuseColor.b)) * 4.5, 0.0, 1.0);
+  vec3 sharp = mix(combined * 1.14, combined * 1.10 + vec3(-0.02, 0.03, -0.02), greenBias);
+  detailCol = clamp(sharp, 0.68, 1.22);
+}
+diffuseColor.rgb *= detailCol;
+diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.48, 0.56, 0.60), wetShore * 0.88);
+`
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+float procRghSample = 0.5;
+if (uIsCliff > 0.5) {
+  vec3 wTriR = pow(abs(vWorldNorm), vec3(4.0));
+  wTriR /= max(0.001, wTriR.x + wTriR.y + wTriR.z);
+  procRghSample = texture2D(uDetailRough, vWorldPos.yz * 0.34).g * wTriR.x
+                + texture2D(uDetailRough, vWorldPos.xz * 0.34).g * wTriR.y
+                + texture2D(uDetailRough, vWorldPos.xy * 0.34).g * wTriR.z;
+} else {
+  float rA = texture2D(uDetailRough, vWorldPos.xz * 0.36).g;
+  float rB = texture2D(uDetailRough, vec2(vWorldPos.x * 0.8660254 - vWorldPos.z * 0.5, vWorldPos.x * 0.5 + vWorldPos.z * 0.8660254) * 1.42).g;
+  procRghSample = rA * 0.55 + rB * 0.45;
+}
+float procRough = mix(0.58, 0.96, clamp(procRghSample, 0.0, 1.0));
+roughnessFactor = clamp(mix(roughnessFactor, procRough, 0.88), 0.58, 0.96);
+roughnessFactor = mix(roughnessFactor, 0.21, wetShore);
+`
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+vec2 nTapA = vec2(0.0);
+vec2 nTapB = vec2(0.0);
+if (uIsCliff > 0.5) {
+  vec3 wTriN = pow(abs(vWorldNorm), vec3(4.0));
+  wTriN /= max(0.001, wTriN.x + wTriN.y + wTriN.z);
+  nTapA = (texture2D(uDetailNormal, vWorldPos.yz * 0.28).xy * wTriN.x
+         + texture2D(uDetailNormal, vWorldPos.xz * 0.28).xy * wTriN.y
+         + texture2D(uDetailNormal, vWorldPos.xy * 0.28).xy * wTriN.z) * 2.0 - 1.0;
+  nTapB = (texture2D(uDetailNormal, vWorldPos.yz * 0.92).xy * wTriN.x
+         + texture2D(uDetailNormal, vWorldPos.xz * 0.92).xy * wTriN.y
+         + texture2D(uDetailNormal, vWorldPos.xy * 0.92).xy * wTriN.z) * 2.0 - 1.0;
+} else {
+  nTapA = texture2D(uDetailNormal, vWorldPos.xz * 0.36).xy * 2.0 - 1.0;
+  nTapB = texture2D(uDetailNormal, vec2(vWorldPos.x * 0.8660254 - vWorldPos.z * 0.5, vWorldPos.x * 0.5 + vWorldPos.z * 0.8660254) * 1.42).xy * 2.0 - 1.0;
+}
+vec2 nComb = nTapA * 0.56 + nTapB * 0.44;
+float nStrength = (uIsCliff > 0.5 ? 0.52 : 0.42) * (1.0 - wetShore * 0.62);
+vec3 wNrm = normalize(vWorldNorm);
+vec3 tRef = abs(wNrm.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+vec3 tAxis1 = normalize(cross(tRef, wNrm));
+vec3 tAxis2 = cross(wNrm, tAxis1);
+vec3 worldPerturb = (tAxis1 * nComb.x + tAxis2 * nComb.y) * nStrength;
+vec3 viewPerturb = (viewMatrix * vec4(worldPerturb, 0.0)).xyz;
+normal = normalize(normal + viewPerturb);
+`
+      );
+  };
+}
+
 function _prepareRiftRoot(gltf, graphicsQuality = 'medium') {
   const riftRoot = gltf.scene.clone();
   const aniso = graphicsQuality === 'high' ? 8 : 4;
+  const terrainTex = getTerrainDetailTextures(aniso);
+  const convertedMats = new Map();
   riftRoot.traverse((child) => {
     child.matrixAutoUpdate = false;
     child.updateMatrix();
     if (!child.isMesh) return;
-    const mats = Array.isArray(child.material) ? child.material : [child.material];
-    for (const mat of mats) {
-      if (!mat) continue;
-      mat.transparent = false;
-      mat.depthWrite = true;
-      if (mat.alphaMap || mat.alphaTest > 0) {
-        mat.alphaTest = 0.5;
+    if (child.geometry && !child.geometry.attributes.normal) {
+      child.geometry.computeVertexNormals();
+    }
+    const upgradeMat = (srcMat) => {
+      if (!srcMat) return srcMat;
+      if (convertedMats.has(srcMat)) return convertedMats.get(srcMat);
+      const mName = srcMat.name || '';
+      const isAlphaShore = Boolean(srcMat.alphaMap || srcMat.alphaTest > 0 || mName.includes('chunk_jungle'));
+      const kind = mName.includes('Merged_cliff_rock')
+        ? 'cliff'
+        : isAlphaShore
+          ? 'shore'
+          : 'ground';
+      let outMat;
+      if (srcMat.isMeshStandardMaterial) {
+        outMat = srcMat.clone();
+      } else {
+        outMat = new THREE.MeshStandardMaterial({
+          name: mName,
+          map: srcMat.map || null,
+          alphaMap: srcMat.alphaMap || null,
+        });
       }
-      mat.fog = true;
-      mat.side = THREE.DoubleSide;
-      if (mat.color) mat.color.setRGB(0.64, 0.69, 0.67);
-      if ('roughness' in mat) mat.roughness = Math.max(mat.roughness ?? 0.7, 0.82);
-      if (mat.map) {
-        mat.map.anisotropy = aniso;
-        mat.map.needsUpdate = true;
+      outMat.transparent = false;
+      outMat.depthWrite = true;
+      if (isAlphaShore) {
+        outMat.alphaTest = 0.5;
       }
-      mat.needsUpdate = true;
+      outMat.fog = true;
+      outMat.side = THREE.DoubleSide;
+      outMat.flatShading = false;
+      outMat.color.setRGB(0.86, 0.91, 0.89);
+      outMat.metalness = 0.04;
+      outMat.roughness = 0.84;
+      outMat.envMapIntensity = 0.72;
+      if (outMat.map) {
+        outMat.map.anisotropy = aniso;
+        outMat.map.needsUpdate = true;
+      }
+      _enhanceTerrainMaterial(outMat, kind, terrainTex);
+      outMat.needsUpdate = true;
+      convertedMats.set(srcMat, outMat);
+      return outMat;
+    };
+    if (Array.isArray(child.material)) {
+      child.material = child.material.map(upgradeMat);
+    } else {
+      child.material = upgradeMat(child.material);
     }
     child.receiveShadow = graphicsQuality !== 'low';
   });
@@ -475,48 +872,51 @@ export const WALL_BOXES = [
 
 export const JUNGLE_CAMP_DEFS = [
   { id: 'blue_blue', name: 'Bùa Xanh (Xanh)', type: 'blue', x: -66, z: -8, homeYaw: -2.65, leashRadius: 15, hp: 1850, ad: 52, armor: 22, gold: 100, xp: 180, respawn: 110, buff: 'blue' },
-  { id: 'blue_gromp', name: 'Cóc Thành Tinh', type: 'gromp', x: -87, z: -21, homeYaw: 0.87, leashRadius: 15, hp: 1400, ad: 42, armor: 18, gold: 80, xp: 140, respawn: 85 },
-  { id: 'blue_wolves', name: 'Bầy Sói Hắc Ám', type: 'wolf', x: -63, z: 24, homeYaw: 2.35, leashRadius: 15, hp: 1150, ad: 38, armor: 15, gold: 75, xp: 130, respawn: 85 },
+  { id: 'blue_gromp', name: 'Cóc Thành Tinh', type: 'gromp', x: -88.5, z: -22.5, homeYaw: 0.87, leashRadius: 15, hp: 1400, ad: 42, armor: 18, gold: 80, xp: 140, respawn: 85 },
+  { id: 'blue_wolves', name: 'Bầy Sói Hắc Ám', type: 'wolf', x: -64.5, z: 15.0, homeYaw: -1.57, leashRadius: 15, hp: 1150, ad: 38, armor: 15, gold: 75, xp: 130, respawn: 85 },
   { id: 'blue_raptors', name: 'Chim Biến Dị', type: 'raptor', x: -7, z: 33, homeYaw: 0.04, leashRadius: 14, hp: 1100, ad: 38, armor: 15, gold: 75, xp: 130, respawn: 85 },
   { id: 'blue_red', name: 'Bùa Đỏ (Xanh)', type: 'red', x: 6, z: 54, homeYaw: -0.05, leashRadius: 15, hp: 1900, ad: 58, armor: 22, gold: 100, xp: 180, respawn: 110, buff: 'red' },
-  { id: 'blue_krugs', name: 'Người Đá Cổ Đại', type: 'krug', x: 21, z: 83, homeYaw: -3.01, leashRadius: 15, hp: 1300, ad: 40, armor: 24, gold: 85, xp: 135, respawn: 85 },
+  { id: 'blue_krugs', name: 'Người Đá Cổ Đại', type: 'krug', x: 22.0, z: 80.5, homeYaw: 0.25, leashRadius: 15, hp: 1300, ad: 40, armor: 24, gold: 85, xp: 135, respawn: 85 },
 
   { id: 'red_blue', name: 'Bùa Xanh (Đỏ)', type: 'blue', x: 66, z: 8, homeYaw: 0.49, leashRadius: 15, hp: 1850, ad: 52, armor: 22, gold: 100, xp: 180, respawn: 110, buff: 'blue' },
-  { id: 'red_gromp', name: 'Cóc Thành Tinh', type: 'gromp', x: 87, z: 21, homeYaw: -1.90, leashRadius: 15, hp: 1400, ad: 42, armor: 18, gold: 80, xp: 140, respawn: 85 },
-  { id: 'red_wolves', name: 'Bầy Sói Hắc Ám', type: 'wolf', x: 63, z: -24, homeYaw: -0.78, leashRadius: 15, hp: 1150, ad: 38, armor: 15, gold: 75, xp: 130, respawn: 85 },
+  { id: 'red_gromp', name: 'Cóc Thành Tinh', type: 'gromp', x: 88.5, z: 22.5, homeYaw: -2.27, leashRadius: 15, hp: 1400, ad: 42, armor: 18, gold: 80, xp: 140, respawn: 85 },
+  { id: 'red_wolves', name: 'Bầy Sói Hắc Ám', type: 'wolf', x: 64.5, z: -15.0, homeYaw: 1.57, leashRadius: 15, hp: 1150, ad: 38, armor: 15, gold: 75, xp: 130, respawn: 85 },
   { id: 'red_raptors', name: 'Chim Biến Dị', type: 'raptor', x: 6, z: -34, homeYaw: 2.85, leashRadius: 14, hp: 1100, ad: 38, armor: 15, gold: 75, xp: 130, respawn: 85 },
   { id: 'red_red', name: 'Bùa Đỏ (Đỏ)', type: 'red', x: -7, z: -56, homeYaw: 2.95, leashRadius: 15, hp: 1900, ad: 58, armor: 22, gold: 100, xp: 180, respawn: 110, buff: 'red' },
-  { id: 'red_krugs', name: 'Người Đá Cổ Đại', type: 'krug', x: -21, z: -85, homeYaw: -0.17, leashRadius: 15, hp: 1300, ad: 40, armor: 24, gold: 85, xp: 135, respawn: 85 },
+  { id: 'red_krugs', name: 'Người Đá Cổ Đại', type: 'krug', x: -22.5, z: -84.2, homeYaw: -2.95, leashRadius: 15, hp: 1300, ad: 40, armor: 24, gold: 85, xp: 135, respawn: 85 },
 
   { id: 'drake', name: 'Rồng Nguyên Tố', type: 'drake', x: 43, z: 53, homeYaw: -2.36, leashRadius: 17, hp: 4800, ad: 95, armor: 35, gold: 200, xp: 320, respawn: 180, buff: 'drake' },
   { id: 'baron', name: 'Baron Nashor', type: 'baron', x: -43, z: -53, homeYaw: 0.79, leashRadius: 20, hp: 9200, ad: 145, armor: 55, gold: 350, xp: 520, respawn: 300, buff: 'baron' },
 ];
 
+export const ISO_ARENA_Y = -60.0;
+export const ISO_ARENA_RADIUS = 35.0;
+
 // Exact 22 League of Legends Summoner's Rift Turret Pedestals (centered on summoners_rift.glb sockets)
 export const TURRET_DEFS = [
-  { id: 'b_top_1', team: 'blue', lane: 'top', tier: 1, x: -109.6, z: -51.4, hp: 2500, req: null },
-  { id: 'b_top_2', team: 'blue', lane: 'top', tier: 2, x: -100.9, z: 14.1, hp: 2500, req: 'b_top_1' },
-  { id: 'b_top_3', team: 'blue', lane: 'top', tier: 3, x: -106.4, z: 53.3, hp: 2500, req: 'b_top_2' },
-  { id: 'b_mid_1', team: 'blue', lane: 'mid', tier: 1, x: -26.85, z: 17.3, hp: 2500, req: null },
-  { id: 'b_mid_2', team: 'blue', lane: 'mid', tier: 2, x: -40.5, z: 44.2, hp: 2500, req: 'b_mid_1' },
-  { id: 'b_mid_3', team: 'blue', lane: 'mid', tier: 3, x: -64.1, z: 63.3, hp: 2500, req: 'b_mid_2' },
-  { id: 'b_bot_1', team: 'blue', lane: 'bot', tier: 1, x: 52.7, z: 110.4, hp: 2500, req: null },
-  { id: 'b_bot_2', team: 'blue', lane: 'bot', tier: 2, x: -8.7, z: 100.9, hp: 2500, req: 'b_bot_1' },
-  { id: 'b_bot_3', team: 'blue', lane: 'bot', tier: 3, x: -52.2, z: 105.1, hp: 2500, req: 'b_bot_2' },
-  { id: 'b_nex_1', team: 'blue', lane: 'nexus', tier: 4, x: -96.2, z: 88.9, hp: 2500, reqAllOuterTurrets: 'blue' },
-  { id: 'b_nex_2', team: 'blue', lane: 'nexus', tier: 4, x: -88.6, z: 97.0, hp: 2500, reqAllOuterTurrets: 'blue' },
+  { id: 'b_top_1', team: 'blue', lane: 'top', tier: 1, x: -109.6, z: -51.4, hp: 3500, req: null },
+  { id: 'b_top_2', team: 'blue', lane: 'top', tier: 2, x: -100.9, z: 14.1, hp: 3500, req: 'b_top_1' },
+  { id: 'b_top_3', team: 'blue', lane: 'top', tier: 3, x: -106.4, z: 53.3, hp: 3500, req: 'b_top_2' },
+  { id: 'b_mid_1', team: 'blue', lane: 'mid', tier: 1, x: -26.85, z: 17.3, hp: 3500, req: null },
+  { id: 'b_mid_2', team: 'blue', lane: 'mid', tier: 2, x: -40.5, z: 44.2, hp: 3500, req: 'b_mid_1' },
+  { id: 'b_mid_3', team: 'blue', lane: 'mid', tier: 3, x: -64.1, z: 63.3, hp: 3500, req: 'b_mid_2' },
+  { id: 'b_bot_1', team: 'blue', lane: 'bot', tier: 1, x: 52.7, z: 110.4, hp: 3500, req: null },
+  { id: 'b_bot_2', team: 'blue', lane: 'bot', tier: 2, x: -8.7, z: 100.9, hp: 3500, req: 'b_bot_1' },
+  { id: 'b_bot_3', team: 'blue', lane: 'bot', tier: 3, x: -52.2, z: 105.1, hp: 3500, req: 'b_bot_2' },
+  { id: 'b_nex_1', team: 'blue', lane: 'nexus', tier: 4, x: -96.2, z: 88.9, hp: 3500, reqAllOuterTurrets: 'blue' },
+  { id: 'b_nex_2', team: 'blue', lane: 'nexus', tier: 4, x: -88.6, z: 97.0, hp: 3500, reqAllOuterTurrets: 'blue' },
 
-  { id: 'r_top_1', team: 'red', lane: 'top', tier: 1, x: -52.7, z: -110.4, hp: 2500, req: null },
-  { id: 'r_top_2', team: 'red', lane: 'top', tier: 2, x: 9.15, z: -102.0, hp: 2500, req: 'r_top_1' },
-  { id: 'r_top_3', team: 'red', lane: 'top', tier: 3, x: 52.35, z: -106.6, hp: 2500, req: 'r_top_2' },
-  { id: 'r_mid_1', team: 'red', lane: 'mid', tier: 1, x: 26.4, z: -19.0, hp: 2500, req: null },
-  { id: 'r_mid_2', team: 'red', lane: 'mid', tier: 2, x: 40.2, z: -46.15, hp: 2500, req: 'r_mid_1' },
-  { id: 'r_mid_3', team: 'red', lane: 'mid', tier: 3, x: 63.4, z: -65.0, hp: 2500, req: 'r_mid_2' },
-  { id: 'r_bot_1', team: 'red', lane: 'bot', tier: 1, x: 110.0, z: 49.5, hp: 2500, req: null },
-  { id: 'r_bot_2', team: 'red', lane: 'bot', tier: 2, x: 100.9, z: -14.1, hp: 2500, req: 'r_bot_1' },
-  { id: 'r_bot_3', team: 'red', lane: 'bot', tier: 3, x: 105.9, z: -54.1, hp: 2500, req: 'r_bot_2' },
-  { id: 'r_nex_1', team: 'red', lane: 'nexus', tier: 4, x: 88.65, z: -97.0, hp: 2500, reqAllOuterTurrets: 'red' },
-  { id: 'r_nex_2', team: 'red', lane: 'nexus', tier: 4, x: 96.2, z: -88.9, hp: 2500, reqAllOuterTurrets: 'red' },
+  { id: 'r_top_1', team: 'red', lane: 'top', tier: 1, x: -52.7, z: -110.4, hp: 3500, req: null },
+  { id: 'r_top_2', team: 'red', lane: 'top', tier: 2, x: 9.15, z: -102.0, hp: 3500, req: 'r_top_1' },
+  { id: 'r_top_3', team: 'red', lane: 'top', tier: 3, x: 52.35, z: -106.6, hp: 3500, req: 'r_top_2' },
+  { id: 'r_mid_1', team: 'red', lane: 'mid', tier: 1, x: 26.4, z: -19.0, hp: 3500, req: null },
+  { id: 'r_mid_2', team: 'red', lane: 'mid', tier: 2, x: 40.2, z: -46.15, hp: 3500, req: 'r_mid_1' },
+  { id: 'r_mid_3', team: 'red', lane: 'mid', tier: 3, x: 63.4, z: -65.0, hp: 3500, req: 'r_mid_2' },
+  { id: 'r_bot_1', team: 'red', lane: 'bot', tier: 1, x: 110.0, z: 49.5, hp: 3500, req: null },
+  { id: 'r_bot_2', team: 'red', lane: 'bot', tier: 2, x: 100.9, z: -14.1, hp: 3500, req: 'r_bot_1' },
+  { id: 'r_bot_3', team: 'red', lane: 'bot', tier: 3, x: 105.9, z: -54.1, hp: 3500, req: 'r_bot_2' },
+  { id: 'r_nex_1', team: 'red', lane: 'nexus', tier: 4, x: 88.65, z: -97.0, hp: 3500, reqAllOuterTurrets: 'red' },
+  { id: 'r_nex_2', team: 'red', lane: 'nexus', tier: 4, x: 96.2, z: -88.9, hp: 3500, reqAllOuterTurrets: 'red' },
 ];
 
 export const INHIB_DEFS = [
@@ -725,14 +1125,15 @@ export function isPointInsideWall(x, z, radius = 0.7, dynamicWalls = [], y = 0) 
 
 export function resolveCircleCollisions(pos, radius = 0.75, dynamicWalls = [], prevPos = null) {
   const py = pos.y || 0;
-  const inFountainAlcove = py < 3.2 && resolveFountainAlcoveCollision(pos, radius);
-  if (!inFountainAlcove) {
+  const isUnderground = py < -5.0;
+  const inFountainAlcove = !isUnderground && py < 3.2 && resolveFountainAlcoveCollision(pos, radius);
+  if (!inFountainAlcove && !isUnderground) {
     const mapBound = 117.6 - radius;
     pos.x = Math.max(-mapBound, Math.min(mapBound, pos.x));
     pos.z = Math.max(-mapBound, Math.min(mapBound, pos.z));
   }
 
-  if (py < 3.2) {
+  if (!isUnderground && py < 3.2) {
     if (!inFountainAlcove) {
       resolveNavGridCollision(pos, radius);
     }
@@ -758,8 +1159,9 @@ export function resolveCircleCollisions(pos, radius = 0.75, dynamicWalls = [], p
 
   for (const dw of dynamicWalls) {
     if (!dw || !dw.solid) continue;
+    const minY = dw.baseY ?? 0;
     const wallH = dw.height ?? 5.0;
-    if (py >= wallH) continue;
+    if (py < minY - 0.1 || py >= minY + wallH) continue;
     const yaw = dw.yaw || 0;
     const local = worldToWallLocal(pos.x - dw.x, pos.z - dw.z, yaw);
     let lx = local.lx;
@@ -866,31 +1268,36 @@ export function buildGroundTextureAndMinimap() {
   ctx.fillStyle = '#244128';
   ctx.fillRect(0, 0, size, size);
 
-  for (let i = 0; i < 480; i++) {
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(28,58,34,0.36)' : 'rgba(56,88,43,0.28)';
+  const gRng = mulberry32(60413);
+  for (let i = 0; i < 680; i++) {
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(24,50,30,0.38)' : i % 2 === 0 ? 'rgba(56,88,43,0.30)' : 'rgba(72,102,52,0.20)';
     ctx.beginPath();
-    ctx.arc(Math.random() * size, Math.random() * size, 12 + Math.random() * 28, 0, Math.PI * 2);
+    ctx.arc(gRng() * size, gRng() * size, 6 + gRng() * 22, 0, Math.PI * 2);
     ctx.fill();
+  }
+  for (let i = 0; i < 1800; i++) {
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(18,32,20,0.28)' : 'rgba(98,128,74,0.20)';
+    ctx.fillRect(gRng() * size, gRng() * size, 1.5 + gRng() * 2.5, 1.5 + gRng() * 2.5);
   }
 
   // Diagonal River (Top-Left Baron -> Bottom-Right Dragon in true North-up coords!)
-  ctx.strokeStyle = '#185772';
-  ctx.lineWidth = toSc(24);
+  ctx.strokeStyle = '#144459';
+  ctx.lineWidth = toSc(25);
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(toPx(-115), toPx(-115));
   ctx.lineTo(toPx(115), toPx(115));
   ctx.stroke();
 
-  ctx.strokeStyle = '#257c9e';
-  ctx.lineWidth = toSc(14);
+  ctx.strokeStyle = '#1e5e78';
+  ctx.lineWidth = toSc(15);
   ctx.beginPath();
   ctx.moveTo(toPx(-115), toPx(-115));
   ctx.lineTo(toPx(115), toPx(115));
   ctx.stroke();
 
   // Lanes (Blue bottom-left (-102,+102) -> Red top-right (+102,-102))
-  ctx.strokeStyle = '#625843';
+  ctx.strokeStyle = '#5a513e';
   ctx.lineWidth = toSc(16);
   ctx.lineJoin = 'round';
   ctx.beginPath();
@@ -909,6 +1316,15 @@ export function buildGroundTextureAndMinimap() {
   ctx.moveTo(toPx(-102), toPx(102));
   ctx.lineTo(toPx(102), toPx(-102));
   ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(136,124,102,0.34)';
+  ctx.lineWidth = toSc(10);
+  ctx.setLineDash([4, 6]);
+  ctx.beginPath();
+  ctx.moveTo(toPx(-102), toPx(102));
+  ctx.lineTo(toPx(102), toPx(-102));
+  ctx.stroke();
+  ctx.setLineDash([]);
 
   // Base Stone Plazas (Blue bottom-left, Red top-right)
   ctx.fillStyle = '#2f3d52';
@@ -1548,37 +1964,228 @@ export function buildSummonersRiftScene(scene, graphicsQuality = 'medium') {
   ground.receiveShadow = true;
   fallbackEnvGroup.add(ground);
 
-  // Animated Flowing Dark-Fantasy Obsidian-Teal River Water Ribbon + Arcane Mist Glow
+  // Animated Flowing Dark-Fantasy Obsidian-Teal River Water Ribbon + Seamless Banks & Wake Ripples
+  const riverWakeUniform = {
+    value: Array.from({ length: 12 }, () => new THREE.Vector4(0, 0, -999, 0)),
+  };
+  const riverTimeUniform = { value: 0 };
+
   const riverMat = new THREE.MeshStandardMaterial({
     map: fTex.river,
-    color: 0x6ea8ad,
-    emissive: 0x092428,
-    emissiveIntensity: 0.35,
+    color: 0xffffff,
+    emissive: 0x06161c,
+    emissiveIntensity: 0.16,
     roughness: 0.18,
-    metalness: 0.42,
+    metalness: 0.24,
     transparent: true,
-    opacity: 0.84,
+    opacity: 0.88,
     side: THREE.DoubleSide,
     depthWrite: false,
   });
-  const riverRibbon = new THREE.Mesh(new THREE.PlaneGeometry(310, 18), riverMat);
+  riverMat.customProgramCacheKey = () => 'rift-river-v2';
+  riverMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = riverTimeUniform;
+    shader.uniforms.uWakePoints = riverWakeUniform;
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec3 vWorldPos;
+`
+      )
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+vWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+`
+      );
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+uniform float uTime;
+uniform vec4 uWakePoints[12];
+varying vec3 vWorldPos;
+
+float riverHash2(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+
+float riverNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  float a = riverHash2(i);
+  float b = riverHash2(i + vec2(1.0, 0.0));
+  float c = riverHash2(i + vec2(0.0, 1.0));
+  float d = riverHash2(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+float riverFbm(vec2 p) {
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 3; i++) {
+    v += a * riverNoise(p);
+    p = mat2(0.80, -0.60, 0.60, 0.80) * p * 2.03;
+    a *= 0.5;
+  }
+  return v;
+}
+
+float riverWaveHeight(vec2 xz, float t) {
+  vec2 warp = vec2(
+    riverNoise(xz * 0.13 + vec2(t * 0.09, -t * 0.07)),
+    riverNoise(xz * 0.13 + vec2(5.3 - t * 0.08, 2.1 + t * 0.08))
+  ) * 1.8;
+  vec2 p = xz + warp;
+  float w1 = sin(dot(p, vec2(0.833, 0.553)) * 0.82 - t * 1.05) * 0.32;
+  float w2 = cos(dot(p, vec2(0.391, 0.920)) * 1.31 - t * 1.38) * 0.24;
+  float w3 = sin(dot(p, vec2(0.951, -0.309)) * 2.17 - t * 1.75) * 0.15;
+  float w4 = cos(dot(p, vec2(-0.274, 0.962)) * 3.43 + t * 2.05) * 0.09;
+  float w5 = (riverNoise(xz * 0.52 - vec2(t * 0.16, t * 0.14)) - 0.5) * 0.34;
+  return w1 + w2 + w3 + w4 + w5;
+}
+`
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+float rS = (vWorldPos.x + vWorldPos.z) * 0.70710678;
+float rD = (vWorldPos.x - vWorldPos.z) * 0.70710678;
+float bankJit = (riverNoise(vec2(rS * 0.18, 1.7)) - 0.5) * 1.65;
+float dAbs = abs(rD + bankJit * 0.55);
+float bridgeCut = smoothstep(-15.6, -11.6, rS) * (1.0 - smoothstep(13.9, 14.7, rS));
+float endFade = 1.0 - smoothstep(106.0, 118.0, abs(rS));
+float bankFade = 1.0 - smoothstep(11.4, 15.5, dAbs);
+float waterMask = (1.0 - bridgeCut) * endFade * bankFade;
+if (waterMask < 0.005) discard;
+
+float eps = 0.18;
+float h0 = riverWaveHeight(vWorldPos.xz, uTime);
+float hX = riverWaveHeight(vWorldPos.xz + vec2(eps, 0.0), uTime);
+float hZ = riverWaveHeight(vWorldPos.xz + vec2(0.0, eps), uTime);
+vec2 gradXZ = vec2((hX - h0) / eps, (hZ - h0) / eps) * 0.095;
+
+float wakeCrest = 0.0;
+for (int i = 0; i < 12; i++) {
+  vec4 wp = uWakePoints[i];
+  float age = uTime - wp.z;
+  if (wp.w > 0.001 && age >= 0.0 && age < 1.45) {
+    vec2 delta = vWorldPos.xz - wp.xy;
+    float dist = length(delta);
+    float life = 1.0 - age / 1.45;
+    float env = wp.w * life * life * smoothstep(0.0, 0.06, age);
+    float r1 = 0.18 + age * 2.25;
+    float r2 = 0.08 + age * 1.42;
+    float d1 = (dist - r1) * 3.8;
+    float d2 = (dist - r2) * 4.5;
+    float g1 = exp(-(d1 * d1));
+    float g2 = exp(-(d2 * d2));
+    float b1 = g1 * sin((dist - r1) * 15.0);
+    float b2 = g2 * sin((dist - r2) * 17.0) * 0.65;
+    vec2 dirW = delta / max(dist, 0.001);
+    gradXZ += dirW * (b1 + b2) * env * 0.48;
+    wakeCrest += (g1 * (0.45 + 0.55 * max(0.0, cos((dist - r1) * 15.0))) + g2 * 0.45) * env;
+  }
+}
+
+float depthT = smoothstep(13.2, 3.0, dAbs);
+vec3 shallowCol = vec3(0.090, 0.216, 0.259);
+vec3 deepCol = vec3(0.039, 0.114, 0.149);
+vec3 baseWater = mix(shallowCol, deepCol, depthT);
+
+float flowSwirl = riverFbm(vWorldPos.xz * 0.18 - vec2(uTime * 0.08, uTime * 0.08));
+float subtleCaustic = riverFbm(vWorldPos.xz * 0.42 - vec2(uTime * 0.14, uTime * 0.11));
+float bankBand = (1.0 - smoothstep(9.2, 12.8, dAbs)) * smoothstep(7.4, 10.4, dAbs);
+float shoreFoam = bankBand * smoothstep(0.46, 0.78, subtleCaustic);
+
+vec3 wNorm = normalize(vec3(-gradXZ.x, 1.0, -gradXZ.y));
+vec3 viewDirW = normalize(cameraPosition - vWorldPos);
+float fresnel = pow(1.0 - clamp(dot(viewDirW, wNorm), 0.0, 1.0), 4.0);
+vec3 skyRefl = vec3(0.28, 0.44, 0.52);
+
+vec3 waterRgb = mix(baseWater * 0.88, baseWater * 1.18 + vec3(0.012, 0.035, 0.045), flowSwirl);
+waterRgb += vec3(0.035, 0.085, 0.105) * smoothstep(0.48, 0.82, subtleCaustic) * (1.0 - depthT * 0.75);
+waterRgb = mix(waterRgb, vec3(0.32, 0.52, 0.56), shoreFoam * 0.28);
+waterRgb = mix(waterRgb, skyRefl, fresnel * 0.24);
+waterRgb = mix(waterRgb, vec3(0.56, 0.82, 0.88), clamp(wakeCrest * 0.34, 0.0, 0.32));
+
+diffuseColor.rgb = waterRgb;
+diffuseColor.a = clamp(mix(0.48, 0.90, depthT) * waterMask + wakeCrest * 0.10 * waterMask, 0.0, 0.94);
+`
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+roughnessFactor = clamp(0.18 + abs(gradXZ.x) * 0.12 + abs(gradXZ.y) * 0.12 - clamp(wakeCrest * 0.05, 0.0, 0.06), 0.12, 0.28);
+`
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+vec3 waterViewPerturb = (viewMatrix * vec4(-gradXZ.x * 0.72, 0.0, -gradXZ.y * 0.72, 0.0)).xyz;
+normal = normalize(normal + waterViewPerturb);
+`
+      );
+  };
+
+  const riverRibbon = new THREE.Mesh(new THREE.PlaneGeometry(310, 38, 124, 16), riverMat);
   riverRibbon.rotation.x = -Math.PI / 2;
   riverRibbon.rotation.z = -Math.PI / 4;
-  riverRibbon.position.set(0, 0.02, 0);
+  riverRibbon.position.set(0, WATER_Y, 0);
   scene.add(riverRibbon);
 
   const riverMistMat = new THREE.MeshBasicMaterial({
     color: 0x2dd4bf,
     transparent: true,
-    opacity: 0.08,
+    opacity: 0.055,
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
     depthWrite: false,
   });
-  const riverMist = new THREE.Mesh(new THREE.PlaneGeometry(300, 11), riverMistMat);
+  riverMistMat.customProgramCacheKey = () => 'rift-river-mist-v1';
+  riverMistMat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec3 vWorldPos;
+`
+      )
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+vWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+`
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec3 vWorldPos;
+`
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+float mS = (vWorldPos.x + vWorldPos.z) * 0.70710678;
+float mD = (vWorldPos.x - vWorldPos.z) * 0.70710678;
+float mBridge = smoothstep(-15.6, -11.6, mS) * (1.0 - smoothstep(13.9, 14.7, mS));
+float mEnd = 1.0 - smoothstep(102.0, 114.0, abs(mS));
+float mBank = 1.0 - smoothstep(6.5, 11.5, abs(mD));
+diffuseColor.a *= (1.0 - mBridge) * mEnd * mBank;
+`
+      );
+  };
+  const riverMist = new THREE.Mesh(new THREE.PlaneGeometry(300, 20, 60, 4), riverMistMat);
   riverMist.rotation.x = -Math.PI / 2;
   riverMist.rotation.z = -Math.PI / 4;
-  riverMist.position.set(0, 0.04, 0);
+  riverMist.position.set(0, -0.115, 0);
   scene.add(riverMist);
 
   // Drake Pit, Baron Pit & 4 Buff Pit Runes with Dark Mossy Stone Trim (True North-up, centered cleanly inside pits!)
@@ -2174,34 +2781,70 @@ export function buildSummonersRiftScene(scene, graphicsQuality = 'medium') {
     }
   }
 
-  // Floating Iso 1v1 Arena high above the map (Y = 85) — hidden unless an Iso Ultimate duel is active
+  // Underground Iso 1v1 Domain underneath the main map (Y = -60, 35m radius purple dome)
   const isoArena = new THREE.Group();
-  isoArena.position.set(0, 85, 0);
+  isoArena.position.set(0, ISO_ARENA_Y, 0);
   isoArena.visible = false;
   const arenaFloor = new THREE.Mesh(
-    new THREE.CylinderGeometry(18, 18, 0.8, 32),
-    new THREE.MeshBasicMaterial({ color: 0x2e1065 })
+    new THREE.CylinderGeometry(ISO_ARENA_RADIUS, ISO_ARENA_RADIUS, 0.8, 64),
+    new THREE.MeshBasicMaterial({ color: 0x16082e })
   );
+  arenaFloor.position.y = -0.4;
   isoArena.add(arenaFloor);
-  const arenaRing = new THREE.Mesh(
-    new THREE.RingGeometry(16.5, 18.2, 48),
-    new THREE.MeshBasicMaterial({ color: 0xc084fc, side: THREE.DoubleSide })
+
+  for (const [rIn, rOut, col, op] of [
+    [10.0, 10.35, 0x9333ea, 0.55],
+    [22.0, 22.35, 0xa855f7, 0.50],
+    [ISO_ARENA_RADIUS - 1.0, ISO_ARENA_RADIUS, 0xc084fc, 0.92],
+  ]) {
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(rIn, rOut, 64),
+      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, side: THREE.DoubleSide })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.04;
+    isoArena.add(ring);
+  }
+
+  // Translucent 35m purple dome + crisp geometric lattice frame
+  const arenaDome = new THREE.Mesh(
+    new THREE.SphereGeometry(ISO_ARENA_RADIUS, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0x6d28d9, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false })
   );
-  arenaRing.rotation.x = -Math.PI / 2;
-  arenaRing.position.y = 0.45;
-  isoArena.add(arenaRing);
-  const arenaWalls = new THREE.Mesh(
-    new THREE.CylinderGeometry(18.2, 18.2, 12, 32, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0x7c3aed, transparent: true, opacity: 0.25, side: THREE.DoubleSide })
+  isoArena.add(arenaDome);
+  const arenaDomeGrid = new THREE.Mesh(
+    new THREE.SphereGeometry(ISO_ARENA_RADIUS - 0.15, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0xc084fc, wireframe: true, transparent: true, opacity: 0.25, depthWrite: false })
   );
-  arenaWalls.position.y = 6;
-  isoArena.add(arenaWalls);
+  isoArena.add(arenaDomeGrid);
   scene.add(isoArena);
 
-  return { minimapBase, grassMeshes, fountainAnimRefs: sanctuaryAnimRefs, isoArena, riverMat, riverMistMat, riverTex: fTex.river, drakeRune, baronRune, buffRunes, sun, cloudsGroup, skyDome, sunDisc, spores, brushFireflies, brazierAnim };
+  return {
+    minimapBase,
+    grassMeshes,
+    fountainAnimRefs: sanctuaryAnimRefs,
+    isoArena,
+    riverMat,
+    riverMistMat,
+    riverTex: fTex.river,
+    riverWakeUniform,
+    riverTimeUniform,
+    _wakeState: new Map(),
+    _wakeIdx: 0,
+    drakeRune,
+    baronRune,
+    buffRunes,
+    sun,
+    cloudsGroup,
+    skyDome,
+    sunDisc,
+    spores,
+    brushFireflies,
+    brazierAnim,
+  };
 }
 
-export function updateMapVisuals(mapRefs, time, localPlayer) {
+export function updateMapVisuals(mapRefs, time, localPlayer, champions = null) {
   if (!mapRefs) return;
   if (mapRefs.skyDome && localPlayer?.pos) {
     mapRefs.skyDome.position.set(localPlayer.pos.x, 0, localPlayer.pos.z);
@@ -2233,11 +2876,59 @@ export function updateMapVisuals(mapRefs, time, localPlayer) {
     }
     flameInst.instanceMatrix.needsUpdate = true;
   }
+  if (mapRefs.riverTimeUniform) {
+    mapRefs.riverTimeUniform.value = time;
+  }
+  if (mapRefs.riverWakeUniform && mapRefs._wakeState) {
+    const units = Array.isArray(champions) && champions.length > 0
+      ? champions
+      : (localPlayer ? [localPlayer] : []);
+    const wakeArr = mapRefs.riverWakeUniform.value;
+    for (let ui = 0; ui < units.length; ui++) {
+      const c = units[ui];
+      if (!c || !c.alive || !c.pos) continue;
+      const key = c.id || `u_${ui}`;
+      if (c.pos.y <= -2.0 || c.pos.y >= 0.45) {
+        mapRefs._wakeState.delete(key);
+        continue;
+      }
+      const inRiver = isPointInRiver(c.pos.x, c.pos.z);
+      if (!inRiver) {
+        mapRefs._wakeState.delete(key);
+        continue;
+      }
+      const prev = mapRefs._wakeState.get(key);
+      if (!prev) {
+        mapRefs._wakeState.set(key, { x: c.pos.x, z: c.pos.z, distAcc: 0 });
+        const slot = mapRefs._wakeIdx % wakeArr.length;
+        mapRefs._wakeIdx = (slot + 1) % wakeArr.length;
+        wakeArr[slot].set(c.pos.x, c.pos.z, time, 0.55);
+        continue;
+      }
+      const dx = c.pos.x - prev.x;
+      const dz = c.pos.z - prev.z;
+      const step = Math.hypot(dx, dz);
+      prev.x = c.pos.x;
+      prev.z = c.pos.z;
+      if (step > 6.0) {
+        prev.distAcc = 0;
+        continue;
+      }
+      prev.distAcc += step;
+      if (prev.distAcc >= 0.65) {
+        prev.distAcc = 0;
+        const speedNorm = Math.max(0.45, Math.min(0.95, (c.stats?.moveSpeed || 340) / 420));
+        const slot = mapRefs._wakeIdx % wakeArr.length;
+        mapRefs._wakeIdx = (slot + 1) % wakeArr.length;
+        wakeArr[slot].set(c.pos.x, c.pos.z, time, speedNorm);
+      }
+    }
+  }
   if (mapRefs.riverMat) {
-    mapRefs.riverMat.opacity = 0.78 + Math.sin(time * 1.4) * 0.06;
+    mapRefs.riverMat.opacity = 0.84 + Math.sin(time * 1.4) * 0.03;
   }
   if (mapRefs.riverMistMat) {
-    mapRefs.riverMistMat.opacity = 0.06 + Math.sin(time * 1.8) * 0.03;
+    mapRefs.riverMistMat.opacity = 0.045 + Math.sin(time * 1.8) * 0.02;
   }
   if (mapRefs.riverTex) {
     mapRefs.riverTex.offset.x = (time * 0.042) % 1.0;

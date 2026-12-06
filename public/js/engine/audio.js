@@ -67,9 +67,9 @@ const CHAMPION_VOICE_MANIFEST = {
 
 const AGENT_VOICE_FX = {
   kayo:      { style: 'robot',       rate: 1.0, gain: 1.16, reverb: 0.16, mastered: true },
-  freddy:    { style: 'animatronic', rate: 1.0, gain: 1.18, reverb: 0.22, mastered: true },
-  omen:      { style: 'shadow',      rate: 1.0, gain: 1.18, reverb: 0.34, mastered: true },
-  fade:      { style: 'shadow',      rate: 1.0, gain: 1.16, reverb: 0.28, mastered: true },
+  freddy:    { style: 'animatronic', rate: 1.01, gain: 1.18, reverb: 0.22, mastered: true },
+  omen:      { style: 'shadow',      rate: 1.01, gain: 1.18, reverb: 0.34, mastered: true },
+  fade:      { style: 'shadow',      rate: 1.01, gain: 1.16, reverb: 0.28, mastered: true },
   reyna:     { style: 'shadow',      rate: 1.0, gain: 1.14, reverb: 0.24, mastered: true },
   yoru:      { style: 'shadow',      rate: 1.0, gain: 1.14, reverb: 0.24, mastered: true },
   astra:     { style: 'cosmic',      rate: 1.0, gain: 1.14, reverb: 0.30, mastered: true },
@@ -78,18 +78,18 @@ const AGENT_VOICE_FX = {
   clove:     { style: 'cosmic',      rate: 1.0, gain: 1.12, reverb: 0.20, mastered: true },
   iso:       { style: 'cosmic',      rate: 1.0, gain: 1.12, reverb: 0.20, mastered: true },
   breach:    { style: 'radio',       rate: 1.0, gain: 1.16, reverb: 0.18, mastered: true },
-  brimstone: { style: 'radio',       rate: 1.0, gain: 1.18, reverb: 0.17, mastered: true },
+  brimstone: { style: 'radio',       rate: 1.01, gain: 1.18, reverb: 0.17, mastered: true },
   tejo:      { style: 'radio',       rate: 1.0, gain: 1.14, reverb: 0.16, mastered: true },
-  deadlock:  { style: 'radio',       rate: 1.0, gain: 1.14, reverb: 0.16, mastered: true },
+  deadlock:  { style: 'radio',       rate: 1.01, gain: 1.14, reverb: 0.16, mastered: true },
   killjoy:   { style: 'radio',       rate: 1.0, gain: 1.12, reverb: 0.15, mastered: true },
-  viper:     { style: 'mask',        rate: 1.0, gain: 1.16, reverb: 0.20, mastered: true },
-  harbor:    { style: 'clean',       rate: 1.0, gain: 1.14, reverb: 0.22, mastered: true },
+  viper:     { style: 'mask',        rate: 1.01, gain: 1.16, reverb: 0.20, mastered: true },
+  harbor:    { style: 'clean',       rate: 1.01, gain: 1.14, reverb: 0.22, mastered: true },
   phoenix:   { style: 'clean',       rate: 1.0, gain: 1.18, reverb: 0.12, mastered: true },
   jett:      { style: 'clean',       rate: 1.0, gain: 1.12, reverb: 0.16, mastered: true },
   raze:      { style: 'clean',       rate: 1.0, gain: 1.14, reverb: 0.18, mastered: true },
   neon:      { style: 'clean',       rate: 1.0, gain: 1.12, reverb: 0.16, mastered: true },
   sova:      { style: 'clean',       rate: 1.0, gain: 1.14, reverb: 0.20, mastered: true },
-  chamber:   { style: 'clean',       rate: 1.0, gain: 1.14, reverb: 0.20, mastered: true },
+  chamber:   { style: 'clean',       rate: 1.01, gain: 1.14, reverb: 0.20, mastered: true },
   sage:      { style: 'clean',       rate: 1.0, gain: 1.12, reverb: 0.22, mastered: true },
   skye:      { style: 'clean',       rate: 1.0, gain: 1.14, reverb: 0.18, mastered: true },
   gekko:     { style: 'clean',       rate: 1.0, gain: 1.12, reverb: 0.16, mastered: true },
@@ -148,6 +148,7 @@ class SoundEngine {
     this._lastPingVoiceAt = 0;
     this._lastChampVoiceAt = 0;
     this._lastChampVoiceSlot = null;
+    this._champEndAt = 0;
     this._lastRemoteVoiceAt = 0;
     this._lastDistantShotAt = 0;
     this._sfxScale = 1.0;
@@ -798,16 +799,17 @@ class SoundEngine {
     this._loadBuffer(`./assets/audio/announcer/${key}.mp3`).then((buf) => {
       if (!buf || !this.ctx) return;
       try { this._annSrc?.stop(); } catch (_) {}
-      const durMs = Math.max(800, Math.round(buf.duration * 1000));
-      this._annBusyUntil = performance.now() + durMs + 120;
-      this._annSrc = this._playVoiceBuffer(buf, { gain: 1.08, rate: 0.99, style: 'arena', isUlt: true });
+      const rate = 1.03;
+      const durMs = Math.max(600, Math.round((buf.duration / rate) * 1000));
+      this._annBusyUntil = performance.now() + durMs + 35;
+      this._annSrc = this._playVoiceBuffer(buf, { gain: 1.08, rate, style: 'arena', isUlt: true });
       clearTimeout(this._annTimer);
       this._annTimer = setTimeout(() => {
         if (this._annQueue.length > 0) {
           const next = this._annQueue.shift();
           this._playAnnouncerNow(next.key);
         }
-      }, durMs + 150);
+      }, durMs + 45);
     });
   }
 
@@ -952,15 +954,22 @@ class SoundEngine {
     const isUlt = s === 'X';
 
     if (isLocal) {
-      const minGap = this._lastChampVoiceSlot === s ? 1700 : 950;
-      if (!force && !isUlt && now - this._lastChampVoiceAt < minGap) return;
+      const minGap = this._lastChampVoiceSlot === s ? 1250 : 850;
+      if (!force && !isUlt) {
+        if (now - this._lastChampVoiceAt < minGap) return;
+        if (this._champEndAt > now + 180) return;
+      }
       this._lastChampVoiceAt = now;
       this._lastChampVoiceSlot = s;
       this._loadBuffer(url).then((buf) => {
         if (!buf || !this.ctx) return;
         try { this._champSrc?.stop(); } catch (_) {}
         const fx = AGENT_VOICE_FX[agentId] || { style: 'clean', rate: 1.0, gain: 1.14 };
-        this._champSrc = this._playVoiceBuffer(buf, { gain: fx.gain, rate: fx.rate, style: fx.style, reverb: fx.reverb, mastered: !!fx.mastered, isUlt });
+        const rate = fx.rate || 1.0;
+        const durMs = Math.round((buf.duration / rate) * 1000);
+        const src = this._playVoiceBuffer(buf, { gain: fx.gain, rate, style: fx.style, reverb: fx.reverb, mastered: !!fx.mastered, isUlt });
+        this._champSrc = src;
+        this._champEndAt = src ? (performance.now() + durMs) : 0;
       });
     } else {
       if (dist > 58) return;

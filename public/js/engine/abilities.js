@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { applyDamage, recalcStats, calcCooldown } from './stats.js';
-import { FOUNTAIN_POS, getGroundHeight, resolveCircleCollisions, resolveSweptWallCollisions, isPointInsideWall, raycastMapWalls, worldToWallLocal } from './map.js';
+import { FOUNTAIN_POS, ISO_ARENA_Y, ISO_ARENA_RADIUS, getGroundHeight, resolveCircleCollisions, resolveSweptWallCollisions, isPointInsideWall, raycastMapWalls, worldToWallLocal } from './map.js';
 import { soundEngine } from './audio.js';
 import { ElementalVFX, getAgentElement } from './vfx.js';
 import { createChampionMesh, animateChampionMesh, createKilljoyTurretMesh, loadMiksGrenadeMesh, loadRazeBoombotMesh } from './models.js';
@@ -72,7 +72,120 @@ export class AbilitySystem {
     }
     this.delayedCasts.length = 0;
     this.activeDashes.length = 0;
+    if (this.isoDuel) this.endIsoDuel('reset');
     this.isoDuel = null;
+  }
+
+  isUnitInIsoDuel(unit) {
+    return !!(this.isoDuel && unit && (this.isoDuel.caster === unit || this.isoDuel.target === unit));
+  }
+
+  _spawnIsoArenaWall({ x, z, width, halfDepth = 0.45, height = 6.2, createdAt, until, color = 0xa855f7 }) {
+    const grp = new THREE.Group();
+    // Fully opaque core: Kill Contract walls block all sight until they drop
+    const core = new THREE.Mesh(
+      new THREE.BoxGeometry(width, height, halfDepth * 2),
+      new THREE.MeshBasicMaterial({ color: 0x3b0f7a })
+    );
+    core.position.y = height * 0.5;
+    const frame = new THREE.Mesh(
+      new THREE.BoxGeometry(width + 0.08, height + 0.08, halfDepth * 2 + 0.08),
+      new THREE.MeshBasicMaterial({
+        color,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.9,
+      })
+    );
+    frame.position.y = height * 0.5;
+    grp.add(core, frame);
+    grp.position.set(x, ISO_ARENA_Y, z);
+    this.game.scene.add(grp);
+    this.walls.push({
+      x,
+      z,
+      yaw: 0,
+      width,
+      halfDepth,
+      height,
+      baseY: ISO_ARENA_Y,
+      solid: true,
+      blockBullets: true,
+      hp: Infinity,
+      createdAt,
+      until,
+      mesh: grp,
+      isIsoArenaWall: true,
+    });
+  }
+
+  _buildIsoArenaWalls(tNow) {
+    for (let i = this.walls.length - 1; i >= 0; i--) {
+      if (this.walls[i]?.isIsoArenaWall) {
+        this._disposeObject(this.walls[i].mesh);
+        this.walls.splice(i, 1);
+      }
+    }
+    // Valorant Kill Contract exact 3-wall Contingency layout (5s temporary barriers that dissolve into open duel):
+    // 2 barriers on Iso's side (left/right) + 1 single centered barrier on the opponent's side
+    const barrierEnd = tNow + 5.0;
+    this._spawnIsoArenaWall({ x: -6.8, z: -8, width: 10.5, createdAt: tNow, until: barrierEnd, color: 0xc084fc });
+    this._spawnIsoArenaWall({ x: 6.8, z: -8, width: 10.5, createdAt: tNow, until: barrierEnd, color: 0xc084fc });
+    this._spawnIsoArenaWall({ x: 0, z: 8, width: 13.0, createdAt: tNow, until: barrierEnd, color: 0xa855f7 });
+  }
+
+  endIsoDuel(reason = 'end') {
+    const d = this.isoDuel;
+    if (!d) return;
+    d._timeoutEnding = reason === 'timeout';
+    this.isoDuel = null;
+    this.clearAbilityActiveDuration(d.caster, 'X');
+    for (let i = this.walls.length - 1; i >= 0; i--) {
+      if (this.walls[i]?.isIsoArenaWall) {
+        this._disposeObject(this.walls[i].mesh);
+        this.walls.splice(i, 1);
+      }
+    }
+    if (this.game.mapRefs?.isoArena) {
+      this.game.mapRefs.isoArena.visible = false;
+    }
+
+    const casterName = d.caster?.agent?.name || d.caster?.name || 'Iso';
+    const targetName = d.target?.agent?.name || d.target?.name || 'Hình nhân';
+
+    if (reason === 'timeout') {
+      this.game.hud?.showAnnouncement('HẾT 60S — TỬ CHIẾN HÒA', `${casterName} & ${targetName} đều bị hạ gục!`, d.caster?.agent, d.target?.agent);
+      for (const u of [d.caster, d.target]) {
+        if (u?.alive) {
+          u.hp = 0;
+          u.shield = 0;
+          u.alive = false;
+          if (u.isDummy) {
+            const orig = u === d.caster ? d.cOrig : d.tOrig;
+            if (orig) u.pos.set(orig.x, getGroundHeight(orig.x, orig.z), orig.z);
+          } else {
+            this.game.handleChampionDeath(u, null);
+          }
+        }
+      }
+      return;
+    }
+
+    if (d.caster?.alive && d.cOrig) {
+      d.caster.pos.set(d.cOrig.x, getGroundHeight(d.cOrig.x, d.cOrig.z), d.cOrig.z);
+      d.caster.velY = 0;
+    }
+    if (d.target && d.tOrig && (d.target.alive || d.target.isDummy)) {
+      d.target.pos.set(d.tOrig.x, getGroundHeight(d.tOrig.x, d.tOrig.z), d.tOrig.z);
+      d.target.velY = 0;
+    }
+    if (reason === 'kill') {
+      const winner = d.caster?.alive ? d.caster : d.target?.alive ? d.target : null;
+      if (winner) {
+        const winName = winner.agent?.name || winner.name || 'Chiến binh';
+        this.game.hud?.showAnnouncement('CHIẾN THẮNG ĐẤU TRƯỜNG 1V1', `${winName} sống sót trở về chiến trường!`, winner.agent, null);
+      }
+    }
   }
 
   setAbilityActiveDuration(unit, slotKey, dur, start = this.game.time) {
@@ -750,9 +863,12 @@ export class AbilitySystem {
 
   _hitEnemyUnitsInRadius(attacker, cx, cz, radius, dmg, dmgType, opts = {}) {
     const targets = this.game.getEnemyTargets(attacker.team);
+    const attackerUnder = !!this.isUnitInIsoDuel(attacker) || ((attacker?.pos?.y ?? 0) < -5.0);
     let hits = 0;
     for (const t of targets) {
       if (!t.alive) continue;
+      const targetUnder = !!this.isUnitInIsoDuel(t) || ((t.pos?.y ?? 0) < -5.0);
+      if (attackerUnder !== targetUnder) continue;
       const dist = Math.hypot(t.pos.x - cx, t.pos.z - cz);
       if (dist <= radius + (t.radius || 0.7)) {
         const res = applyDamage(attacker, t, dmg, dmgType, opts);
@@ -828,6 +944,7 @@ export class AbilitySystem {
 
   castAbility(unit, slotKey, isRemote = false, opts = {}) {
     if (!unit.alive || unit.stasis || unit.knockup || unit.stunUntil > this.game.time || unit.suppressUntil > this.game.time) return false;
+    if (this.isUnitInIsoDuel(unit) && !opts.allowDuringDuel) return false;
 
     const ab = unit.agent.abilities[slotKey];
     if (!ab) return false;
@@ -1137,6 +1254,10 @@ export class AbilitySystem {
     }
 
     // Only reveal from brush when dealing damage to an enemy champion (handled in GameEngine.onUnitDamaged)
+
+    if (slotKey === 'X') {
+      this.game.hud?.showAnnouncement(ab.name, '', unit.agent, null);
+    }
 
     if (!isRemote && unit.isLocalPlayer && this.game.network?.roomId) {
       this.game.network.send({
@@ -2895,7 +3016,11 @@ export class AbilitySystem {
           onExecute: () => {
             if (!unit.alive) return;
             const tNow = this.game.time;
-            const enemy = this.game.champions
+            const candidates = [
+              ...this.game.champions,
+              ...(this.game.mode === 'practice' ? (this.game.entities?.dummies || []) : []),
+            ];
+            const enemy = candidates
               .filter((c) => {
                 if (c.team === unit.team || !c.alive) return false;
                 const vx = c.pos.x - castX;
@@ -2911,24 +3036,45 @@ export class AbilitySystem {
               this.setAbilityActiveDuration(unit, slotKey, 5.0, tNow);
               return;
             }
+            const duelDur = p.duration || 60.0;
+            const duelEndAt = tNow + duelDur;
             this.isoDuel = {
               caster: unit,
               target: enemy,
-              until: tNow + (p.duration || 9.0),
+              until: duelEndAt,
+              barrierUntil: tNow + 5.0,
               cOrig: { x: unit.pos.x, z: unit.pos.z },
               tOrig: { x: enemy.pos.x, z: enemy.pos.z },
             };
-            this.setAbilityActiveDuration(unit, slotKey, p.duration || 9.0, tNow);
-            unit.pos.set(-10, 85.4, 0);
-            unit.yaw = -Math.PI / 2;
-            enemy.pos.set(10, 85.4, 0);
-            enemy.yaw = Math.PI / 2;
+            for (const duelist of [unit, enemy]) {
+              duelist.equippedAbility = null;
+              duelist._minimapTargetState = null;
+              duelist.skyeHealChannel = null;
+              if (duelist.sovaUlt) duelist.sovaUlt.active = false;
+              if (duelist.chamberUlt) duelist.chamberUlt.active = false;
+              if (duelist.jettUlt) duelist.jettUlt.active = false;
+              if (duelist.razeUlt) duelist.razeUlt.active = false;
+              duelist.dashingUntil = 0;
+              duelist.velY = 0;
+              duelist.lastAttackedAllyTurretRangeUntil = 0;
+              for (const tur of (this.game.entities?.turrets || [])) {
+                if (tur.currentTarget === duelist) tur.currentTarget = null;
+              }
+            }
+            this._buildIsoArenaWalls(tNow);
+            this.setAbilityActiveDuration(unit, slotKey, duelDur, tNow);
+            unit.pos.set(0, ISO_ARENA_Y, -24);
+            unit.yaw = Math.PI;
+            enemy.pos.set(0, ISO_ARENA_Y, 24);
+            enemy.yaw = 0;
+            if (enemy.isDummy && enemy.mesh) enemy.mesh.rotation.y = Math.PI;
             unit.shield = (unit.shield || 0) + (p.shield || 150);
-            unit.shieldUntil = tNow + 9.0;
-            unit.buffs.push({ adBoost: p.adBoost || 0.2, until: tNow + 9.0 });
+            unit.shieldUntil = duelEndAt;
+            unit.buffs.push({ adBoost: p.adBoost || 0.2, until: duelEndAt });
             if (unit.ammo !== undefined) unit.ammo = unit.maxAmmo;
             recalcStats(unit);
-            this.game.hud?.showAnnouncement('KILL CONTRACT — ĐẤU TRƯỜNG 1V1', `${unit.agent.name} vs ${enemy.agent.name}`, unit.agent, enemy.agent);
+            const targetLabel = enemy.agent?.name || enemy.name || 'Hình nhân';
+            this.game.hud?.showAnnouncement('KILL CONTRACT — LÃNH ĐỊA ISO 35M', `${unit.agent.name} vs ${targetLabel} · KHÓA TẤT CẢ CHIÊU (60S)`, unit.agent, enemy.agent);
           },
         });
         break;
@@ -2938,6 +3084,7 @@ export class AbilitySystem {
   }
 
   fireSovaUltShot(unit) {
+    if (this.isUnitInIsoDuel(unit)) return false;
     const su = unit?.sovaUlt;
     if (!su || !su.active || !unit.alive || unit.stasis || unit.knockup || (unit.stunUntil || 0) > this.game.time || (unit.suppressUntil || 0) > this.game.time || su.shots <= 0) return false;
     const now = this.game.time;
@@ -3097,6 +3244,7 @@ export class AbilitySystem {
 
   castSummonerSpell(unit, keySlot) {
     if (!unit.alive || unit.stasis || unit.knockup || (unit.stunUntil || 0) > this.game.time || (unit.suppressUntil || 0) > this.game.time) return false;
+    if (this.isUnitInIsoDuel(unit)) return false;
     const spellId = keySlot === 'F' ? unit.spellF : unit.spellG;
     const now = this.game.time;
     const cdKey = `spell_${keySlot}`;
@@ -4555,20 +4703,24 @@ export class AbilitySystem {
 
     if (this.isoDuel) {
       const d = this.isoDuel;
-      if (now >= d.until || !d.caster.alive || !d.target.alive) {
-        if (d.caster.alive) d.caster.pos.set(d.cOrig.x, 0, d.cOrig.z);
-        if (d.target.alive) d.target.pos.set(d.tOrig.x, 0, d.tOrig.z);
-        this.clearAbilityActiveDuration(d.caster, 'X');
-        this.isoDuel = null;
-        if (this.game.mapRefs?.isoArena) this.game.mapRefs.isoArena.visible = false;
+      if (!d.caster.alive || !d.target.alive) {
+        this.endIsoDuel('kill');
+      } else if (now >= d.until) {
+        this.endIsoDuel('timeout');
       } else {
+        const maxArenaR = ISO_ARENA_RADIUS - 1.5;
         for (const u of [d.caster, d.target]) {
           const dist = Math.hypot(u.pos.x, u.pos.z);
-          if (dist > 16.5) {
-            u.pos.x = (u.pos.x / dist) * 16.5;
-            u.pos.z = (u.pos.z / dist) * 16.5;
+          if (dist > maxArenaR) {
+            u.pos.x = (u.pos.x / dist) * maxArenaR;
+            u.pos.z = (u.pos.z / dist) * maxArenaR;
           }
-          u.pos.y = 85.4;
+          if (u.pos.y < ISO_ARENA_Y) u.pos.y = ISO_ARENA_Y;
+          // Hard ceiling: no jump-spamming over the walls or out of the dome
+          if (u.pos.y > ISO_ARENA_Y + 2.2) {
+            u.pos.y = ISO_ARENA_Y + 2.2;
+            if ((u.velY || 0) > 0) u.velY = 0;
+          }
         }
       }
     }

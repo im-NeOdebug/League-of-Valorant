@@ -308,11 +308,12 @@ export function applyDamage(attacker, target, rawAmount, dmgType = 'physical', o
   target.lastCombatTime = now;
   if (attacker) {
     attacker.lastCombatTime = now;
-    if (target.isChampion) {
+    if (target.isChampion && attacker.isChampion && attacker.team !== target.team) {
       target.damageLog = target.damageLog || new Map();
       target.damageLog.set(attacker.id, now);
       target.lastAttacker = attacker;
-    } else if (target.isMonster) {
+      target.lastAttackerAt = now;
+    } else if (target.isMonster && attacker.isChampion) {
       target.lastAttacker = attacker;
     }
   }
@@ -322,14 +323,22 @@ export function applyDamage(attacker, target, rawAmount, dmgType = 'physical', o
     target.recallTimer = 0;
   }
 
-  // Sterak Lifeline passive
+  // Sterak Lifeline passive (90s CD; 5s full shield then decays)
   if (target.isChampion && target.items?.includes('sterak') && (!target.sterakCdUntil || target.sterakCdUntil <= now)) {
     if (target.hp - dmg < target.maxHp * 0.30) {
       const bonusHp = Math.max(200, target.maxHp - target.agent.baseStats.hp);
       const visMult = target.items?.includes('spirit_visage') ? 1.25 : 1.0;
-      target.shield = (target.shield || 0) + Math.round(bonusHp * 0.6 * visMult);
-      target.shieldUntil = now + 4.0;
-      target.sterakCdUntil = now + 60;
+      const sterakAmt = Math.round(bonusHp * 0.6 * visMult);
+      target.shield = (target.shield || 0) + sterakAmt;
+      target.sterakShield = (target.sterakShield || 0) + sterakAmt;
+      target.sterakShieldDecayStart = now + 5.0;
+      target.sterakShieldDecayRate = Math.max(1, sterakAmt / 3.0);
+      target.shieldUntil = Math.max(target.shieldUntil || 0, now + 8.5);
+      target.sterakCdUntil = now + 90;
+      if (target.cooldowns) {
+        target.cooldowns.item_sterak = now + 90;
+        target.cooldowns.item_sterak_dur = 90;
+      }
     }
   }
 
@@ -338,6 +347,7 @@ export function applyDamage(attacker, target, rawAmount, dmgType = 'physical', o
   if (target.shield > 0) {
     const abs = Math.min(target.shield, rem);
     target.shield -= abs;
+    if (target.sterakShield > 0) target.sterakShield = Math.max(0, Math.min(target.sterakShield, target.shield));
     rem -= abs;
   }
 

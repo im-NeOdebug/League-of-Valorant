@@ -95,8 +95,8 @@ export const AGENTS_MARKSMAN_MAGE_SUPPORT = [
       },
       X: {
         name: 'Hợp Đồng Tử Thần (Kill Contract)', icon: './assets/icons/abilities/iso/kill_contract.png', cd: [85, 70, 55], mana: [100, 100, 100], maxRank: 3,
-        desc: 'Kéo 1 tướng địch vào đấu trường 1v1 trong 9s, nhận 150 Lá chắn, +20% AD và hồi đầy đạn.',
-        kind: 'iso_duel', params: { width: 20.0, fpProp: 'iso_prism', range: 32, duration: 9.0, adBoost: 0.20, shield: 150, color: 0x9333ea },
+        desc: 'Kéo 1 tướng địch vào đấu trường 1v1 tối đa 60s (khóa mọi chiêu), nhận 150 Lá chắn, +20% AD và hồi đầy đạn; hết giờ cả hai cùng chết.',
+        kind: 'iso_duel', params: { width: 20.0, fpProp: 'iso_prism', range: 32, duration: 60.0, adBoost: 0.20, shield: 150, color: 0x9333ea },
       },
     },
   },

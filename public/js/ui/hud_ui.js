@@ -557,7 +557,9 @@ export class HudUI {
     const isoBox = document.getElementById('hud-iso-duel');
     if (g.abilities.isoDuel) {
       const d = g.abilities.isoDuel;
-      isoBox.textContent = `KILL CONTRACT / ${d.caster.agent.name} vs ${d.target.agent.name} / ${(d.until - now).toFixed(1)}s / CHỈ DÙNG SÚNG`;
+      const cName = d.caster?.agent?.name || d.caster?.name || 'Iso';
+      const tName = d.target?.agent?.name || d.target?.name || 'Hình nhân';
+      isoBox.textContent = `KILL CONTRACT / ${cName} vs ${tName} / ${Math.max(0, d.until - now).toFixed(1)}s / KHÓA TOÀN BỘ CHIÊU`;
       isoBox.classList.remove('hidden');
     } else {
       isoBox.classList.add('hidden');
@@ -667,8 +669,10 @@ export class HudUI {
     document.getElementById('st-ah').textContent = st.abilityHaste;
 
     document.getElementById('hud-level').textContent = p.level;
-    const hpPct = (p.hp / p.maxHp) * 100;
-    const shPct = Math.min(100 - hpPct, ((p.shield || 0) / p.maxHp) * 100);
+    const sh = Math.max(0, p.shield || 0);
+    const denom = Math.max(1, p.maxHp, p.hp + sh);
+    const hpPct = (p.hp / denom) * 100;
+    const shPct = (sh / denom) * 100;
     document.getElementById('hud-hp-fill').style.width = `${hpPct}%`;
     document.getElementById('hud-shield-fill').style.left = `${hpPct}%`;
     document.getElementById('hud-shield-fill').style.width = `${shPct}%`;
@@ -711,7 +715,9 @@ export class HudUI {
       const isNeonSprint = p.agent?.id === 'neon' && ((key === 'E' && !!p.neonSprintActive) || (key === 'X' && (p.neonUltUntil || 0) > now));
       const isFreddyQ = p.agent?.id === 'freddy' && key === 'Q' && (p.freddyQUntil || 0) > now;
       const isFreddyX = p.agent?.id === 'freddy' && key === 'X' && (p.freddyXUntil || 0) > now;
-      const isLockedActive = isFreddyQ || isFreddyX;
+      const isDuelLocked = !!g.abilities?.isUnitInIsoDuel?.(p);
+      const isLockedActive = !isDuelLocked && (isFreddyQ || isFreddyX);
+      slot.classList.toggle('skill-locked', isDuelLocked);
       const isYoruDormantC = p.agent?.id === 'yoru' && key === 'C' && !!g.abilities.hasDormantYoruClone?.(p.id, key);
       const isSkyeChannelC = p.agent?.id === 'skye' && key === 'C' && !!p.skyeHealChannel?.active;
       const isEquipped = p.equippedAbility?.slotKey === key && !isSovaUltSlot && !isSkyeChannelC;
@@ -729,7 +735,7 @@ export class HudUI {
             ? `${p.abilityCharges?.Q?.cur ?? 0}/8`
             : isSovaUltSlot
               ? `${p.sovaUlt.shots}v`
-              : isLockedActive
+              : (isLockedActive || isDuelLocked)
                 ? 'KHÓA'
                 : isSkyeChannelC
                   ? `${p.skyeHealChannel.remaining.toFixed(1)}s`
@@ -803,7 +809,9 @@ export class HudUI {
       }
     }
 
+    const spellsDuelLocked = !!g.abilities?.isUnitInIsoDuel?.(p);
     for (const [k, id] of [['spell_F', 'hud-spell-f'], ['spell_G', 'hud-spell-g'], ['ward', 'hud-ward-slot']]) {
+      if (k !== 'ward') document.getElementById(id)?.classList.toggle('skill-locked', spellsDuelLocked);
       const rem = (p.cooldowns[k] || 0) - now;
       const mask = document.querySelector(`#${id} .cd-mask`);
       if (mask) {
@@ -835,7 +843,7 @@ export class HudUI {
       const itemsGrid = document.getElementById('hud-items-grid');
       itemsGrid.innerHTML = Array.from({ length: 6 }, (_, i) => {
         const it = ITEM_MAP[p.items[i]];
-        return `<div class="hud-item-slot ${it ? 'has-item' : ''}" data-slot="${i}" ${it ? 'draggable="true"' : ''}>${it ? `<img class="item-icon-img hud" src="${it.img}" alt="${it.name}"/>` : ''}<small>${i + 1}</small></div>`;
+        return `<div class="hud-item-slot ${it ? 'has-item' : ''}" data-slot="${i}" ${it ? 'draggable="true"' : ''}>${it ? `<img class="item-icon-img hud" src="${it.img}" alt="${it.name}"/>` : ''}<div class="item-cd-ring"></div><span class="item-cd-txt"></span><span class="item-charges"></span><small>${i + 1}</small></div>`;
       }).join('');
       itemsGrid.querySelectorAll('.hud-item-slot').forEach((slotEl) => {
         const idx = Number(slotEl.dataset.slot);
@@ -868,6 +876,44 @@ export class HudUI {
         slotEl.addEventListener('mouseleave', () => this._hideTooltip());
       });
     }
+    const itemsGridSlots = document.querySelectorAll('#hud-items-grid .hud-item-slot');
+    itemsGridSlots.forEach((slotEl) => {
+      const idx = Number(slotEl.dataset.slot);
+      const itemId = p.items[idx];
+      const it = ITEM_MAP[itemId];
+      const cdRing = slotEl.querySelector('.item-cd-ring');
+      const cdTxt = slotEl.querySelector('.item-cd-txt');
+      const chBadge = slotEl.querySelector('.item-charges');
+      if (!it) {
+        slotEl.classList.remove('item-on-cd', 'item-depleted');
+        if (cdTxt) cdTxt.textContent = '';
+        if (chBadge) chBadge.textContent = '';
+        return;
+      }
+      if (itemId === 'refillable_pot') {
+        const ch = typeof p.refillableCharges === 'number' ? p.refillableCharges : 2;
+        slotEl.classList.remove('item-on-cd');
+        slotEl.classList.toggle('item-depleted', ch <= 0);
+        if (cdTxt) cdTxt.textContent = '';
+        if (chBadge) chBadge.textContent = String(ch);
+        return;
+      }
+      slotEl.classList.remove('item-depleted');
+      if (chBadge) chBadge.textContent = '';
+      const cdKey = `item_${itemId}`;
+      const cdUntil = itemId === 'sterak' ? Math.max(p.cooldowns[cdKey] || 0, p.sterakCdUntil || 0) : (p.cooldowns[cdKey] || 0);
+      const rem = cdUntil - now;
+      if (rem > 0) {
+        const dur = p.cooldowns[`${cdKey}_dur`] || it.cd || 60;
+        const deg = Math.max(0, Math.min(360, Math.round((rem / Math.max(1, dur)) * 360)));
+        slotEl.classList.add('item-on-cd');
+        if (cdRing) cdRing.style.setProperty('--cd-deg', `${deg}deg`);
+        if (cdTxt) cdTxt.textContent = `${Math.ceil(rem)}`;
+      } else {
+        slotEl.classList.remove('item-on-cd');
+        if (cdTxt) cdTxt.textContent = '';
+      }
+    });
 
     const isChamberUlt = !!p.chamberUlt?.active;
     const isJettUlt = !!p.jettUlt?.active;

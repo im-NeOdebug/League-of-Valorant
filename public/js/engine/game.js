@@ -4,12 +4,14 @@ import { WEAPONS } from '../config/weapons.js';
 import { ITEM_MAP, getEffectiveItemPurchase } from '../config/items.js';
 import {
   FOUNTAIN_POS,
+  ISO_ARENA_Y,
   getGroundHeight,
   raycastMapWalls,
   raycastSolidStructures,
   buildSummonersRiftScene,
   createRiftEnvironmentMap,
   updateMapVisuals,
+  isPointInRiver,
   getBrushIdAt,
   resolveCircleCollisions,
   resolveSweptWallCollisions,
@@ -68,6 +70,7 @@ export class GameEngine {
     });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, settings.graphics === 'high' ? 1.5 : 1.15));
+    this.audio = soundEngine;
     window.__lovGame = this;
     this.renderer.shadowMap.enabled = settings.graphics !== 'low';
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -757,14 +760,8 @@ export class GameEngine {
         this.abilities.tejoStrikes.delete(c.id);
       }
       const duel = this.abilities.isoDuel;
-      if (duel && (duel.caster === c || duel.target === c)) {
-        if (duel.caster && duel.caster !== c && duel.cOrig) {
-          duel.caster.pos.set(duel.cOrig.x, getGroundHeight(duel.cOrig.x, duel.cOrig.z), duel.cOrig.z);
-        }
-        if (duel.target && duel.target !== c && duel.tOrig) {
-          duel.target.pos.set(duel.tOrig.x, getGroundHeight(duel.tOrig.x, duel.tOrig.z), duel.tOrig.z);
-        }
-        this.abilities.isoDuel = null;
+      if (duel && !duel._timeoutEnding && (duel.caster === c || duel.target === c)) {
+        this.abilities.endIsoDuel?.('kill');
       }
       for (const list of [
         this.abilities.zones,
@@ -951,7 +948,7 @@ export class GameEngine {
           }, 180);
         }
       }
-      else if (e.code === kb.jump && !this.localPlayer.knockup && this.localPlayer.pos.y <= this._getSurfaceHeight(this.localPlayer.pos.x, this.localPlayer.pos.z, this.localPlayer.pos.y) + 0.12 && this.localPlayer.alive) {
+      else if (e.code === kb.jump && !this.localPlayer.knockup && this.localPlayer.pos.y <= this._getUnitFloorY(this.localPlayer) + 0.12 && this.localPlayer.alive) {
         this.localPlayer.velY = 8.1;
       } else {
         for (let i = 1; i <= 6; i++) {
@@ -1278,6 +1275,23 @@ export class GameEngine {
       if (tur && tgt) this.entities.launchTurretFireball(tur, tgt, 0, 'physical', true);
     });
 
+    sub('kill_event', (msg) => {
+      if (msg.kind === 'turret') {
+        const tur = this.entities.turrets.find((t) => t.id === msg.turretId);
+        if (tur?._destroyedAnnounced) return;
+        if (tur) tur._destroyedAnnounced = true;
+        const atk = msg.attackerId ? this.champions.find((c) => c.id === msg.attackerId) : null;
+        this._announceTurretDestroyed(msg.turretTeam, msg.lane, atk?.agent || null, msg.attackerName || atk?.agent?.name || null);
+      } else if (msg.kind === 'champion') {
+        const victim = this.champions.find((c) => c.id === msg.victimId);
+        if (victim && this.time - (victim._lastKillAnnouncedAt || -99) < 1.0) return;
+        if (victim) victim._lastKillAnnouncedAt = this.time;
+        const killer = msg.killerId ? this.champions.find((c) => c.id === msg.killerId) : null;
+        this.hud.showAnnouncement(msg.title || 'TƯỚNG ĐÃ BỊ HẠ GỤC', msg.sub || '', killer?.agent || null, victim?.agent || null);
+        this.hud.addKillFeed(msg.killerLabel || 'Trụ / Lính', msg.victimName || victim?.agent?.name || '', msg.feedTeam || 'red');
+      }
+    });
+
     sub('world_sync', (msg) => {
       if (this.isOnlineHost) return;
       if (typeof msg.blueKills === 'number') this.blueKills = msg.blueKills;
@@ -1425,6 +1439,11 @@ export class GameEngine {
     return res;
   }
 
+  _getUnitFloorY(c) {
+    if (this.abilities?.isUnitInIsoDuel?.(c)) return ISO_ARENA_Y;
+    return this._getSurfaceHeight(c.pos.x, c.pos.z, c.pos.y);
+  }
+
   _getSurfaceHeight(x, z) {
     return getGroundHeight(x, z);
   }
@@ -1515,6 +1534,20 @@ export class GameEngine {
   isUnitVisibleToTeam(unit, observerTeam) {
     if (!unit.alive) return false;
     if (unit.team === observerTeam) return true;
+
+    const duel = this.abilities?.isoDuel;
+    if (duel) {
+      const unitInDuel = duel.caster === unit || duel.target === unit;
+      if (unitInDuel) {
+        const opp = duel.caster === unit ? duel.target : duel.caster;
+        if (!(opp && opp.alive && opp.team === observerTeam)) return false;
+        // Kill Contract walls fully block sight until they drop
+        for (const w of this.abilities.walls) {
+          if (w?.isIsoArenaWall && this._segIntersectsWallXZ(opp.pos.x, opp.pos.z, unit.pos.x, unit.pos.z, w)) return false;
+        }
+        return true;
+      }
+    }
 
     const now = this.time;
     const isRevealed =
@@ -2298,6 +2331,7 @@ export class GameEngine {
         const dL = worldToWallLocal(dir.x, dir.z, yaw);
         const hw = (dw.width || 0) * 0.5;
         const hd = dw.halfDepth ?? (dw.solid ? 0.95 : 0.65);
+        const minY = dw.baseY ?? 0;
         const wallH = dw.height ?? 5.0;
 
         let tEnter = 0.05;
@@ -2328,11 +2362,11 @@ export class GameEngine {
         }
 
         if (Math.abs(dir.y) < 1e-8) {
-          if (origin.y < 0 || origin.y > wallH) continue;
+          if (origin.y < minY || origin.y > minY + wallH) continue;
         } else {
           const invY = 1 / dir.y;
-          let ty0 = (0 - origin.y) * invY;
-          let ty1 = (wallH - origin.y) * invY;
+          let ty0 = (minY - origin.y) * invY;
+          let ty1 = (minY + wallH - origin.y) * invY;
           if (ty0 > ty1) { const tmp = ty0; ty0 = ty1; ty1 = tmp; }
           tEnter = Math.max(tEnter, ty0);
           tExit = Math.min(tExit, ty1);
@@ -2340,7 +2374,7 @@ export class GameEngine {
         }
 
         const hy = origin.y + dir.y * tEnter;
-        if (tEnter >= 0.05 && tEnter < bestT && hy >= 0 && hy <= wallH) {
+        if (tEnter >= 0.05 && tEnter < bestT && hy >= minY && hy <= minY + wallH) {
           bestT = tEnter;
           wallHit = dw;
           blockHit = null;
@@ -2377,8 +2411,10 @@ export class GameEngine {
     }
 
     const targets = this.getEnemyTargets(team);
+    const originUnder = origin.y < -5.0;
     for (const tgt of targets) {
       if (!tgt.alive) continue;
+      if (originUnder !== ((tgt.pos?.y ?? 0) < -5.0)) continue;
       if (tgt.isStructure && !this.entities.isStructureVulnerable(tgt)) continue;
       const rad = tgt.hitRadius || (tgt.isStructure ? tgt.radius : (tgt.radius || 0.75) * 1.15);
       const height = tgt.hitHeight || (tgt.isTurret ? 9.5 : tgt.isNexus ? 6.5 : tgt.isInhib ? 4.0 : tgt.isChampion ? 2.25 : 2.0);
@@ -2467,10 +2503,18 @@ export class GameEngine {
       soundEngine.playDamageTaken();
     }
 
-    if (attacker?.isChampion && target.isChampion) {
+    if (attacker?.isChampion && target.isChampion && !this.abilities?.isUnitInIsoDuel?.(attacker) && (attacker.pos.y ?? 0) >= -5.0) {
       for (const tur of this.entities.turrets) {
         if (tur.alive && tur.team === target.team && isInTurretRange(tur, attacker.pos.x, attacker.pos.z)) {
           attacker.lastAttackedAllyTurretRangeUntil = this.time + 3.0;
+        }
+      }
+      if (attacker.team !== target.team && dealt > 0) {
+        for (const mn of this.entities.minions) {
+          if (mn.alive && mn.team === target.team && Math.hypot(attacker.pos.x - mn.pos.x, attacker.pos.z - mn.pos.z) <= 11.5) {
+            mn.aggroChamp = attacker;
+            mn.aggroChampUntil = this.time + 3.0;
+          }
         }
       }
     }
@@ -2578,8 +2622,21 @@ export class GameEngine {
         attacker.gold += 250;
         for (const ally of this.champions) if (ally.team === attacker.team && ally !== attacker) ally.gold += 100;
       }
-      soundEngine.playAnnouncer('turret_destroyed', { priority: 1 });
-      this.hud.showAnnouncement('TRỤ ĐÃ BỊ PHÁ HỦY!', `${target.team === 'blue' ? 'Đội Xanh' : 'Đội Đỏ'} mất trụ ${target.lane.toUpperCase()}`, attacker?.agent, null);
+      if (!target._destroyedAnnounced) {
+        target._destroyedAnnounced = true;
+        this._announceTurretDestroyed(target.team, target.lane, attacker?.agent || null, attacker?.agent?.name || null);
+        if (this.network?.roomId) {
+          this.network.send({
+            type: 'kill_event',
+            kind: 'turret',
+            turretId: target.id,
+            turretTeam: target.team,
+            lane: target.lane,
+            attackerId: attacker?.id || null,
+            attackerName: attacker?.agent?.name || null,
+          });
+        }
+      }
     } else if (target.isInhib) {
       target.respawnAt = this.time + 300;
       target.mesh.visible = false;
@@ -2588,6 +2645,39 @@ export class GameEngine {
     } else if (target.isNexus) {
       this._finishMatch(target.team === 'red' ? 'blue' : 'red');
     }
+  }
+
+  _announceTurretDestroyed(turretTeam, lane, attackerAgent = null, attackerName = null) {
+    const localTeam = this.localPlayer?.team || 'blue';
+    const isEnemyTurret = turretTeam !== localTeam;
+    const laneTxt = (lane || '').toUpperCase();
+    const title = isEnemyTurret ? 'Trụ địch bị đồng minh phá huỷ' : 'Trụ đồng minh đã bị phá huỷ';
+    const sub = attackerName
+      ? `${attackerName} đã phá hủy trụ ${laneTxt} ${isEnemyTurret ? 'địch' : 'đồng minh'}`
+      : `Trụ ${laneTxt} ${isEnemyTurret ? 'địch' : 'đồng minh'} đã sụp đổ`;
+    soundEngine.playAnnouncer('turret_destroyed', { priority: 1 });
+    this.hud.showAnnouncement(title, sub, attackerAgent, null);
+    this.hud.addKillFeed(attackerName || 'Lính / Công trình', `Trụ ${laneTxt}`, turretTeam === 'blue' ? 'red' : 'blue');
+  }
+
+  _resolveRecentChampionKiller(victim) {
+    let bestChamp = null;
+    let bestStamp = -Infinity;
+    if (victim?.damageLog) {
+      for (const [aid, tStamp] of victim.damageLog.entries()) {
+        if (this.time - tStamp <= 10.0 && tStamp > bestStamp) {
+          const cand = this.champions.find((c) => c.id === aid);
+          if (cand && cand.isChampion && cand.team !== victim.team) {
+            bestStamp = tStamp;
+            bestChamp = cand;
+          }
+        }
+      }
+    }
+    if (!bestChamp && victim?.lastAttacker?.isChampion && victim.lastAttacker.team !== victim.team && this.time - (victim.lastAttackerAt ?? -99) <= 10.0) {
+      bestChamp = victim.lastAttacker;
+    }
+    return bestChamp;
   }
 
   handleChampionDeath(victim, killer) {
@@ -2604,7 +2694,7 @@ export class GameEngine {
     if (victim.team === 'blue') this.redKills++;
     else this.blueKills++;
 
-    let killerUnit = killer && killer.isChampion ? killer : victim.lastAttacker;
+    let killerUnit = killer && killer.isChampion && killer.team !== victim.team ? killer : this._resolveRecentChampionKiller(victim);
     if (killerUnit && killerUnit.isChampion && killerUnit.team !== victim.team) {
       killerUnit.kills++;
       killerUnit.killStreak = (killerUnit.killStreak || 0) + 1;
@@ -2650,8 +2740,22 @@ export class GameEngine {
       else if (killerUnit.multiKillCount === 2) title = 'HẠ GỤC ĐÔI!';
       else if (hadBounty) title = 'CHẤM DỨT!';
 
+      victim._lastKillAnnouncedAt = this.time;
       this.hud.showAnnouncement(title, `${killerUnit.agent.name} đã hạ gục ${victim.agent.name}`, killerUnit.agent, victim.agent);
       this.hud.addKillFeed(killerUnit.agent.name, victim.agent.name, killerUnit.team);
+      if (this.network?.roomId && (this.isOnlineHost || killerUnit.isLocalPlayer || victim.isLocalPlayer)) {
+        this.network.send({
+          type: 'kill_event',
+          kind: 'champion',
+          title,
+          sub: `${killerUnit.agent.name} đã hạ gục ${victim.agent.name}`,
+          killerId: killerUnit.id,
+          victimId: victim.id,
+          killerLabel: killerUnit.agent.name,
+          victimName: victim.agent.name,
+          feedTeam: killerUnit.team,
+        });
+      }
       if (killerUnit.isLocalPlayer) {
         this.hud.showKillSkullBanner?.(killerUnit.agent, killerUnit.multiKillCount || 1);
       }
@@ -2684,12 +2788,30 @@ export class GameEngine {
       }
     } else {
       const killerLabel = killer?.isMonster ? killer.name : 'Trụ / Lính';
-      this.hud.addKillFeed(killerLabel, victim.agent.name, victim.team === 'blue' ? 'red' : 'blue');
+      const feedTeam = victim.team === 'blue' ? 'red' : 'blue';
+      victim._lastKillAnnouncedAt = this.time;
+      this.hud.showAnnouncement('TƯỚNG ĐÃ BỊ HẠ GỤC', `${killerLabel} đã hạ gục ${victim.agent.name}`, null, victim.agent);
+      this.hud.addKillFeed(killerLabel, victim.agent.name, feedTeam);
+      if (this.network?.roomId && (this.isOnlineHost || victim.isLocalPlayer)) {
+        this.network.send({
+          type: 'kill_event',
+          kind: 'champion',
+          title: 'TƯỚNG ĐÃ BỊ HẠ GỤC',
+          sub: `${killerLabel} đã hạ gục ${victim.agent.name}`,
+          killerId: null,
+          victimId: victim.id,
+          killerLabel,
+          victimName: victim.agent.name,
+          feedTeam,
+        });
+      }
       if (victim.isLocalPlayer) {
         soundEngine.playTakedown({ isLocalVictim: true });
       }
     }
     victim.damageLog.clear();
+    victim.lastAttacker = null;
+    victim.lastAttackerAt = -99;
     if (victim.isLocalPlayer || killerUnit?.isLocalPlayer) {
       this.emitMatchProgress();
     }
@@ -2707,6 +2829,8 @@ export class GameEngine {
     champ.mp = champ.maxMp;
     champ.ammo = champ.maxAmmo;
     champ.shield = 0;
+    champ.sterakShield = 0;
+    if (champ.items?.includes('refillable_pot')) champ.refillableCharges = 2;
     champ.respawnAt = 0;
     champ.aiWp = 1;
     champ.aiRetreating = false;
@@ -2892,6 +3016,7 @@ export class GameEngine {
       placedIdx = champ.items.length;
       champ.items.push(itemId);
     }
+    if (itemId === 'refillable_pot') champ.refillableCharges = 2;
     champ.lastShopUndo = {
       kind: 'item',
       itemId,
@@ -3041,7 +3166,9 @@ export class GameEngine {
       champ.hp = Math.min(champ.maxHp, champ.hp + 150);
       soundEngine.playAbility('heal', itCtx);
     } else if (it.active === 'refillable_pot') {
-      champ.cooldowns[cdKey] = now + (it.cd || 12);
+      if (typeof champ.refillableCharges !== 'number') champ.refillableCharges = 2;
+      if (champ.refillableCharges <= 0) return;
+      champ.refillableCharges -= 1;
       champ.hp = Math.min(champ.maxHp, champ.hp + 125);
       soundEngine.playAbility('heal', itCtx);
     } else if (it.active === 'control_ward') {
@@ -3051,17 +3178,23 @@ export class GameEngine {
       this.entities.placeWard(champ, champ.pos.x + dirX * 4, champ.pos.z + dirZ * 4);
       soundEngine.playAbility('generic', itCtx);
     } else if (it.active === 'zhonya') {
-      champ.cooldowns[cdKey] = now + (it.cd || 90);
+      const dur = it.cd || 150;
+      champ.cooldowns[cdKey] = now + dur;
+      champ.cooldowns[`${cdKey}_dur`] = dur;
       champ.stasisUntil = now + 2.5;
       soundEngine.playAbility('flash', itCtx);
     } else if (it.active === 'redemption') {
-      champ.cooldowns[cdKey] = now + (it.cd || 75);
+      const dur = it.cd || 75;
+      champ.cooldowns[cdKey] = now + dur;
+      champ.cooldowns[`${cdKey}_dur`] = dur;
       for (const a of this.getAllies(champ.team)) {
         if (Math.hypot(a.pos.x - champ.pos.x, a.pos.z - champ.pos.z) <= 14) a.hp = Math.min(a.maxHp, a.hp + 320);
       }
       soundEngine.playAbility('heal', itCtx);
     } else if (it.active === 'locket') {
-      champ.cooldowns[cdKey] = now + (it.cd || 60);
+      const dur = it.cd || 60;
+      champ.cooldowns[cdKey] = now + dur;
+      champ.cooldowns[`${cdKey}_dur`] = dur;
       for (const a of this.getAllies(champ.team)) {
         if (Math.hypot(a.pos.x - champ.pos.x, a.pos.z - champ.pos.z) <= 12) {
           a.shield = (a.shield || 0) + 280;
@@ -3174,7 +3307,7 @@ export class GameEngine {
     this._updateChampions(dt);
     this.abilities.update(dt);
     this.entities.update(dt);
-    updateMapVisuals(this.mapRefs, this.time, this.localPlayer);
+    updateMapVisuals(this.mapRefs, this.time, this.localPlayer, this.champions);
     this._updateCameraAndWeapon(dt);
     this.hud.update(dt);
 
@@ -3241,6 +3374,10 @@ export class GameEngine {
         continue;
       }
 
+      const prevRiverX = c.pos.x;
+      const prevRiverZ = c.pos.z;
+      const wasAirborneRiver = !!c._wasAirborneForRiver;
+
       if (now > 15) c.gold += 2.2 * dt;
       c.hp = Math.min(c.maxHp, c.hp + (c.stats?.hpRegen || 2) * dt);
       if (!c.agent?.usesEnergy) {
@@ -3250,6 +3387,7 @@ export class GameEngine {
       const fountain = FOUNTAIN_POS[c.team];
       const inFountain = Math.hypot(c.pos.x - fountain.x, c.pos.z - fountain.z) <= 14.5;
       if (inFountain) {
+        if (c.items?.includes('refillable_pot')) c.refillableCharges = 2;
         if (Math.hypot(c.pos.x - fountain.x, c.pos.z - fountain.z) <= 9.5) {
           c.hp = Math.min(c.maxHp, c.hp + c.maxHp * 0.14 * dt);
           if (!c.neonSprintActive) {
@@ -3336,7 +3474,15 @@ export class GameEngine {
         c.energy = c.mp;
       }
 
-      if (c.shield > 0 && c.shieldUntil > 0 && now >= c.shieldUntil) c.shield = 0;
+      if (c.sterakShield > 0 && now >= (c.sterakShieldDecayStart || 0)) {
+        const dec = Math.min(c.sterakShield, (c.sterakShieldDecayRate || 100) * dt);
+        c.sterakShield -= dec;
+        c.shield = Math.max(0, (c.shield || 0) - dec);
+      }
+      if (c.shield > 0 && c.shieldUntil > 0 && now >= c.shieldUntil) {
+        c.shield = 0;
+        c.sterakShield = 0;
+      }
       c.stasis = (c.stasisUntil || 0) > now;
       c.invuln = (c.invulnUntil || 0) > now;
 
@@ -3432,7 +3578,7 @@ export class GameEngine {
       }
 
       const floorY = this.abilities.isoDuel && (c === this.abilities.isoDuel.caster || c === this.abilities.isoDuel.target)
-        ? 85.4
+        ? ISO_ARENA_Y
         : this._getSurfaceHeight(c.pos.x, c.pos.z, c.pos.y);
       if (((c.dashingUntil || 0) > now && c.dashing3D) || (c.hoverUntil || 0) > now) {
         c.velY = 0;
@@ -3463,13 +3609,40 @@ export class GameEngine {
         }
       }
 
+      const inIsoDuel = !!this.abilities?.isUnitInIsoDuel?.(c);
+      const isAirNowRiver = c.pos.y > floorY + 0.35;
+      const inRiverNow = !inIsoDuel && c.pos.y > -2.0 && c.pos.y <= floorY + 0.35 && isPointInRiver(c.pos.x, c.pos.z);
+      if (wasAirborneRiver && !isAirNowRiver && inRiverNow) {
+        const camD = this.localPlayer ? Math.hypot(c.pos.x - this.localPlayer.pos.x, c.pos.z - this.localPlayer.pos.z) : 0;
+        if (camD <= 55) this.abilities?.vfx?.spawnRiverStep?.(c.pos.x, c.pos.z, 0, 0, 0.85);
+        c._riverStepDist = 0;
+      }
+      c._wasAirborneForRiver = isAirNowRiver;
+      if (c.isMoving && inRiverNow) {
+        const rDx = c.pos.x - prevRiverX;
+        const rDz = c.pos.z - prevRiverZ;
+        const rStep = Math.hypot(rDx, rDz);
+        if (rStep > 0.001 && rStep < 4.0) {
+          c._riverStepDist = (c._riverStepDist || 0) + rStep;
+          if (c._riverStepDist >= 0.95) {
+            c._riverStepDist = 0;
+            const camD = this.localPlayer ? Math.hypot(c.pos.x - this.localPlayer.pos.x, c.pos.z - this.localPlayer.pos.z) : 0;
+            if (camD <= 55) {
+              this.abilities?.vfx?.spawnRiverStep?.(c.pos.x, c.pos.z, rDx / rStep, rDz / rStep, 0.6);
+            }
+          }
+        }
+      } else if (!inRiverNow) {
+        c._riverStepDist = 0;
+      }
+
       c.brushId = getBrushIdAt(c.pos.x, c.pos.z);
 
       c.mesh.rotation.y = c.yaw + Math.PI;
       c.mesh.scale.setScalar((c.agent?.id === 'steve' && (c.steveUltUntil || 0) > now) ? 1.2 : 1.0);
       const visibleToLocal = this.localPlayer ? this.isUnitVisibleToTeam(c, this.localPlayer.team) : true;
       const distToCam = this.localPlayer ? Math.hypot(c.pos.x - this.localPlayer.pos.x, c.pos.z - this.localPlayer.pos.z) : 0;
-      const inRange80 = distToCam <= 80;
+      const inRange80 = distToCam <= 80 || (!!this.abilities?.isUnitInIsoDuel?.(c) && !!this.abilities?.isUnitInIsoDuel?.(this.localPlayer));
       if (c.glowOutline) {
         const isEnemyToLocal = !this.localPlayer || c.team !== this.localPlayer.team;
         const isGlowing = !c.isLocalPlayer && isEnemyToLocal && c.alive && ((c.glowingUntil || 0) > now || (c.revealedUntil || 0) > now || (c.sovaGlowUntil || 0) > now);

@@ -93,7 +93,23 @@ export function updateBotAI(bot, game, dt) {
   let moveTarget = null;
   let shootTarget = null;
 
-  if (bot.aiRetreating) {
+  const duel = game.abilities?.isoDuel;
+  const botInDuel = !!(duel && (duel.caster === bot || duel.target === bot));
+
+  if (botInDuel) {
+    const opp = duel.caster === bot ? duel.target : duel.caster;
+    if (opp && opp.alive) {
+      const oppDist = Math.hypot(opp.pos.x - bot.pos.x, opp.pos.z - bot.pos.z);
+      // Walls block sight: only shoot once the opponent is actually visible
+      shootTarget = game.isUnitVisibleToTeam(opp, bot.team) ? opp : null;
+      if (now >= (duel.barrierUntil || 0)) {
+        if (oppDist > Math.min(engageDist, 20)) moveTarget = opp.pos;
+      } else {
+        // Peek laterally around the 3 Valorant Contingency barriers while they stand
+        moveTarget = { x: Math.sin(now * 2.2) * 9, z: bot.pos.z };
+      }
+    }
+  } else if (bot.aiRetreating) {
     moveTarget = fountain;
   } else if (dangerousTurret) {
     // Back away directly out of enemy turret range
@@ -107,6 +123,7 @@ export function updateBotAI(bot, game, dt) {
   } else {
     const enemies = game.getEnemyTargets(bot.team).filter((e) => {
       if (!e.alive) return false;
+      if (game.abilities?.isUnitInIsoDuel?.(e)) return false;
       if (e.isChampion && !game.isUnitVisibleToTeam(e, bot.team)) return false;
       if (e.isStructure && !game.entities.isStructureVulnerable(e)) return false;
       return true;
@@ -214,7 +231,7 @@ export function updateBotAI(bot, game, dt) {
     bot.yaw = Math.atan2(-dx, -dz);
     bot.pitch = 0;
 
-    if (shootTarget.isChampion && now >= (bot.aiNextSkill || 0)) {
+    if (!botInDuel && shootTarget.isChampion && now >= (bot.aiNextSkill || 0)) {
       bot.aiNextSkill = now + 2.4;
       for (const k of ['X', 'Q', 'E', 'C']) {
         if (game.abilities.castAbility(bot, k)) break;

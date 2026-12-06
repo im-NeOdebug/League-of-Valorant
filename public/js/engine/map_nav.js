@@ -65,6 +65,7 @@ export function resolveNavGridCollision(pos, radius = 0.75) {
 }
 
 export function raycastNavWalls(origin, dir, maxRange) {
+  if (origin.y < -5.0) return null;
   const step = 0.4;
   for (let t = step; t <= maxRange; t += step) {
     const hy = origin.y + dir.y * t;

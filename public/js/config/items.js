@@ -159,9 +159,10 @@ export const ITEMS = [
       "support"
     ],
     "active": "refillable_pot",
-    "cd": 12,
+    "cd": 0,
+    "charges": 2,
     "stats": {},
-    "desc": "Kích hoạt [Phím 1-6] (hồi 12s): Hồi 125 Máu tức thì, có thể tái sử dụng suốt trận.",
+    "desc": "Kích hoạt [Phím 1-6] (2 tích trữ): Hồi 125 Máu tức thì, nạp lại đầy khi về bệ đá cổ.",
     "name": "Thuốc Tái Sử Dụng",
     "cost": 150,
     "img": "./assets/items/refillable_pot.png",
@@ -801,7 +802,7 @@ export const ITEMS = [
       "armor": 45
     },
     "active": "zhonya",
-    "cd": 90,
+    "cd": 150,
     "passiveName": "Ngưng Đọng",
     "desc": "Kích hoạt [Phím 1-6]: Ngưng đọng bất tử 2.5 giây (không thể di chuyển/tấn công).",
     "name": "Đồng Hồ Cát Zhonya",
@@ -1066,8 +1067,9 @@ export const ITEMS = [
       "ad": 45
     },
     "passive": "sterak",
+    "cd": 90,
     "passiveName": "Bảo Hiểm Ma Pháp",
-    "desc": "Nội tại Bảo Hiểm: Dưới 30% máu nhận lá chắn bằng 60% Máu cộng thêm.",
+    "desc": "Nội tại Bảo Hiểm (90s hồi chiêu): Dưới 30% máu nhận lá chắn bằng 60% Máu cộng thêm trong 5s rồi giảm dần.",
     "name": "Móng Vuốt Sterak",
     "cost": 3200,
     "img": "./assets/items/sterak.png",

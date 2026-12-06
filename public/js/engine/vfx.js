@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { attachGekkoCreatureMesh } from './models.js';
+import { WATER_Y } from './map.js';
 
 const AGENT_ELEMENTS = {
   phoenix: 'fire',
@@ -418,7 +419,7 @@ export class ElementalVFX {
     if (pSmoke) pSmoke.visible = false;
   }
 
-  _addParticle({ x, y, z, vx = 0, vy = 0, vz = 0, gravity = 0, drag = 0.98, size = 0.8, endSize = null, color = 0xffffff, map = null, opacity = 0.9, duration = 0.6, additive = true }) {
+  _addParticle({ x, y, z, vx = 0, vy = 0, vz = 0, gravity = 0, drag = 0.98, size = 0.8, endSize = null, color = 0xffffff, map = null, opacity = 0.9, duration = 0.6, additive = true, minY = 0.08 }) {
     let sp = this._freeParticles.pop();
     if (!sp) {
       if (this.particles.length >= this.maxParticles) {
@@ -455,6 +456,7 @@ export class ElementalVFX {
       vx, vy, vz,
       gravity,
       drag,
+      minY,
       startSize: size,
       endSize: endSize !== null ? endSize : size * 0.35,
       baseOpacity: opacity,
@@ -2236,7 +2238,7 @@ export class ElementalVFX {
       p.vx *= p.drag;
       p.vz *= p.drag;
       p.sprite.position.x += p.vx * dt;
-      p.sprite.position.y = Math.max(0.08, p.sprite.position.y + p.vy * dt);
+      p.sprite.position.y = Math.max(p.minY ?? 0.08, p.sprite.position.y + p.vy * dt);
       p.sprite.position.z += p.vz * dt;
       const frac = p.age / p.duration;
       const sc = p.startSize + (p.endSize - p.startSize) * frac;
@@ -3327,5 +3329,51 @@ export class ElementalVFX {
         gravity: -0.8,
       });
     }
+  }
+
+  spawnRiverStep(x, z, dirX = 0, dirZ = 0, intensity = 0.6) {
+    const count = intensity >= 0.75 ? 5 : 3;
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 0.45 + Math.random() * 0.75;
+      this._addParticle({
+        x: x + (Math.random() - 0.5) * 0.28,
+        y: WATER_Y + 0.03,
+        z: z + (Math.random() - 0.5) * 0.28,
+        vx: Math.cos(ang) * spd - dirX * 0.32,
+        vy: 0.9 + Math.random() * 0.6,
+        vz: Math.sin(ang) * spd - dirZ * 0.32,
+        gravity: 7.8,
+        drag: 0.94,
+        size: 0.04 + Math.random() * 0.03,
+        endSize: 0.015,
+        color: i % 2 === 0 ? 0xdff7fc : 0x9fe3ee,
+        map: this.tex.softGlow,
+        opacity: Math.min(0.40, 0.22 + intensity * 0.16),
+        duration: 0.28 + Math.random() * 0.06,
+        additive: false,
+        minY: WATER_Y,
+      });
+    }
+
+    const ringOp = Math.min(0.28, 0.16 + intensity * 0.11);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.16, 0.24, 24),
+      new THREE.MeshBasicMaterial({
+        color: 0xbfeef7,
+        transparent: true,
+        opacity: ringOp,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      })
+    );
+    ring.userData.baseOp = ringOp;
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(x, WATER_Y + 0.025, z);
+    this.scene.add(ring);
+    this.effects.push({ mesh: ring, age: 0, duration: 0.50, expand: 1.8 });
   }
 }

@@ -6,6 +6,7 @@ import {
   NEXUS_DEFS,
   JUNGLE_CAMP_DEFS,
   LANE_WAYPOINTS,
+  ISO_ARENA_Y,
   resolveCircleCollisions,
   resolveSweptWallCollisions,
   getGroundHeight,
@@ -76,6 +77,566 @@ function loadFireballGLB() {
     monsterGltfLoader.load(`./assets/models/vfx_turret_fireball.glb?${ENT_ASSET_VER}`, resolve, undefined, reject);
   });
   return fireballGlbPromise;
+}
+
+// ==================== HIGH-RES PROCEDURAL PBR TEXTURES FOR TURRETS ====================
+let turretPbrCache = null;
+const turretTeamMaterialCache = new Map();
+
+function _pbrHash2(ix, iy, seed) {
+  let h = (ix * 374761393 + iy * 668265263 + seed * 1442695041) | 0;
+  h = ((h ^ (h >>> 13)) * 1274126177) | 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function _pbrPeriodicNoise(u, v, period, seed) {
+  const x = u * period;
+  const y = v * period;
+  const ix0 = Math.floor(x);
+  const iy0 = Math.floor(y);
+  const fx = x - ix0;
+  const fy = y - iy0;
+  const sx = fx * fx * (3 - 2 * fx);
+  const sy = fy * fy * (3 - 2 * fy);
+  const x0 = ((ix0 % period) + period) % period;
+  const y0 = ((iy0 % period) + period) % period;
+  const x1 = (x0 + 1) % period;
+  const y1 = (y0 + 1) % period;
+  const n00 = _pbrHash2(x0, y0, seed);
+  const n10 = _pbrHash2(x1, y0, seed);
+  const n01 = _pbrHash2(x0, y1, seed);
+  const n11 = _pbrHash2(x1, y1, seed);
+  const nx0 = n00 + (n10 - n00) * sx;
+  const nx1 = n01 + (n11 - n01) * sx;
+  return nx0 + (nx1 - nx0) * sy;
+}
+
+function _pbrPeriodicFbm(u, v, basePeriod, octaves, seed) {
+  let sum = 0;
+  let amp = 0.5;
+  let norm = 0;
+  let p = basePeriod;
+  for (let o = 0; o < octaves; o++) {
+    sum += _pbrPeriodicNoise(u, v, p, seed + o * 31) * amp;
+    norm += amp;
+    amp *= 0.5;
+    p *= 2;
+  }
+  return sum / norm;
+}
+
+function _pbrSmoothstep(edge0, edge1, x) {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+function _makeCanvasTex(canvas, isColor = true) {
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  tex.anisotropy = 8;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function _buildNormalCanvasFromHeight(heightArr, size, strength) {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(size, size);
+  const d = img.data;
+  const mask = size - 1;
+  for (let y = 0; y < size; y++) {
+    const ym = (y - 1) & mask;
+    const yp = (y + 1) & mask;
+    for (let x = 0; x < size; x++) {
+      const xm = (x - 1) & mask;
+      const xp = (x + 1) & mask;
+      const hL = heightArr[y * size + xm];
+      const hR = heightArr[y * size + xp];
+      const hU = heightArr[ym * size + x];
+      const hD = heightArr[yp * size + x];
+      const dx = (hL - hR) * strength;
+      const dy = (hU - hD) * strength;
+      const invLen = 1 / Math.sqrt(dx * dx + dy * dy + 1);
+      const idx = (y * size + x) * 4;
+      d[idx] = Math.round((dx * invLen * 0.5 + 0.5) * 255);
+      d[idx + 1] = Math.round((dy * invLen * 0.5 + 0.5) * 255);
+      d[idx + 2] = Math.round((invLen * 0.5 + 0.5) * 255);
+      d[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return _makeCanvasTex(canvas, false);
+}
+
+function _buildClothMaps() {
+  // 3. Woven Banner Cloth PBR Set (512x512): Vertical drape folds, per-thread linen weave & weathered metallic hem trim
+  const cSize = 512;
+  const cHeight = new Float32Array(cSize * cSize);
+  const cColCanvas = document.createElement('canvas');
+  cColCanvas.width = cSize;
+  cColCanvas.height = cSize;
+  const cColCtx = cColCanvas.getContext('2d');
+  const cColImg = cColCtx.createImageData(cSize, cSize);
+
+  const cRoughCanvas = document.createElement('canvas');
+  cRoughCanvas.width = cSize;
+  cRoughCanvas.height = cSize;
+  const cRoughCtx = cRoughCanvas.getContext('2d');
+  const cRoughImg = cRoughCtx.createImageData(cSize, cSize);
+
+  const cMetalCanvas = document.createElement('canvas');
+  cMetalCanvas.width = cSize;
+  cMetalCanvas.height = cSize;
+  const cMetalCtx = cMetalCanvas.getContext('2d');
+  const cMetalImg = cMetalCtx.createImageData(cSize, cSize);
+
+  const threads = 64;
+  for (let y = 0; y < cSize; y++) {
+    const v = y / cSize;
+    for (let x = 0; x < cSize; x++) {
+      const u = x / cSize;
+      const idx = y * cSize + x;
+      const p4 = idx * 4;
+
+      // Subtle vertical cloth drape folds (periodic in u, gently swaying down v)
+      const foldWarp = (_pbrPeriodicFbm(u, v, 4, 2, 797) - 0.5) * 0.45;
+      const foldPrimary = Math.sin(u * Math.PI * 4 + foldWarp + Math.sin(v * Math.PI * 2) * 0.18);
+      const foldSecondary = Math.sin(u * Math.PI * 8 - foldWarp * 0.7 + 0.9);
+      const drapeH = 0.5 + 0.34 * foldPrimary + 0.16 * foldSecondary;
+      const drapeShade = 0.89 + 0.085 * foldPrimary + 0.035 * foldSecondary;
+
+      // Crisp per-thread warp & weft linen weave
+      const tx = u * threads;
+      const ty = v * threads;
+      const ix = Math.floor(tx) % threads;
+      const iy = Math.floor(ty) % threads;
+      const fx = tx - Math.floor(tx);
+      const fy = ty - Math.floor(ty);
+      const warpOver = ((ix + iy) & 1) === 0;
+      const warpSlub = (_pbrHash2(ix, 0, 823) - 0.5) * 0.12;
+      const weftSlub = (_pbrHash2(0, iy, 839) - 0.5) * 0.12;
+      const warpProfile = Math.sin(fx * Math.PI);
+      const weftProfile = Math.sin(fy * Math.PI);
+      const weaveH = warpOver
+        ? 0.58 * warpProfile + 0.22 * weftProfile + warpSlub
+        : 0.58 * weftProfile + 0.22 * warpProfile + weftSlub;
+      const fiberFuzz = _pbrPeriodicFbm(u, v, 16, 3, 811);
+
+      // Subtle weathered darker hem band & metallic braided thread weave near tile borders (periodic in v)
+      const dHem = Math.min(v, 1 - v);
+      const hemBand = 1 - _pbrSmoothstep(0.08, 0.15, dHem);
+      const hemEdgeWear = 1 - _pbrSmoothstep(0.015, 0.065, dHem);
+      const hemThreadBand =
+        _pbrSmoothstep(0.042, 0.052, dHem) * (1 - _pbrSmoothstep(0.068, 0.078, dHem));
+      const braidPattern = 0.5 + 0.5 * Math.sin((u * 48 + (iy & 1) * 0.5) * Math.PI * 2);
+      const metallicThread = hemThreadBand * (0.45 + 0.55 * braidPattern);
+      const grimeNoise = _pbrPeriodicFbm(u, v, 8, 3, 857);
+      const hemWeatherDarken = hemBand * (0.14 + 0.12 * grimeNoise) + hemEdgeWear * 0.12;
+
+      // Combined heightfield for crisp folds + linen threads + raised metallic trim stitch
+      cHeight[idx] = drapeH * 1.15 + weaveH * 0.65 + (fiberFuzz - 0.5) * 0.10 + metallicThread * 0.28;
+
+      // Linen thread shading (0.78-1.0 on main banner body) + darker weathered/metallic hem weave
+      let lum = 0.80 + weaveH * 0.15 + (fiberFuzz - 0.5) * 0.07;
+      lum *= drapeShade;
+      lum = Math.max(0.78, Math.min(1.0, lum));
+      lum *= 1 - hemWeatherDarken;
+      lum = Math.max(0.56, Math.min(1.0, lum + metallicThread * 0.28));
+
+      // Warm metallic gold/silver glint on braided hem stitch without overriding team fabric color elsewhere
+      const rCol = Math.round(Math.min(255, lum * (1 + metallicThread * 0.22) * 255));
+      const gCol = Math.round(Math.min(255, lum * (1 + metallicThread * 0.15) * 255));
+      const bCol = Math.round(Math.min(255, lum * (1 - metallicThread * 0.05) * 255));
+      cColImg.data[p4] = rCol;
+      cColImg.data[p4 + 1] = gCol;
+      cColImg.data[p4 + 2] = bCol;
+      cColImg.data[p4 + 3] = 255;
+
+      // Matte linen roughness (0.78-0.92), smoother satin-metal sheen on hem stitch (0.38-0.52)
+      let cRough = 0.90 - weaveH * 0.10 + (fiberFuzz - 0.5) * 0.05 + hemEdgeWear * 0.04;
+      cRough = cRough * (1 - metallicThread * 0.52) + metallicThread * 0.16;
+      cRough = Math.max(0.38, Math.min(0.92, cRough));
+      const crByte = Math.round(cRough * 255);
+      cRoughImg.data[p4] = crByte;
+      cRoughImg.data[p4 + 1] = crByte;
+      cRoughImg.data[p4 + 2] = crByte;
+      cRoughImg.data[p4 + 3] = 255;
+
+      // Low cloth metalness (0.04) rising cleanly on metallic hem embroidery threads (0.55-0.72)
+      const cMetal = Math.max(0.04, Math.min(0.72, 0.04 + metallicThread * 0.66));
+      const cmByte = Math.round(cMetal * 255);
+      cMetalImg.data[p4] = cmByte;
+      cMetalImg.data[p4 + 1] = cmByte;
+      cMetalImg.data[p4 + 2] = cmByte;
+      cMetalImg.data[p4 + 3] = 255;
+    }
+  }
+  cColCtx.putImageData(cColImg, 0, 0);
+  cRoughCtx.putImageData(cRoughImg, 0, 0);
+  cMetalCtx.putImageData(cMetalImg, 0, 0);
+
+  return {
+    map: _makeCanvasTex(cColCanvas, true),
+    normalMap: _buildNormalCanvasFromHeight(cHeight, cSize, 3.2),
+    roughnessMap: _makeCanvasTex(cRoughCanvas, false),
+    metalnessMap: _makeCanvasTex(cMetalCanvas, false),
+  };
+}
+
+function getTurretPBRTextureSet() {
+  if (turretPbrCache) return turretPbrCache;
+
+  // 1. Mineral Stone PBR Set (512x512): Granite/basalt grain, quartz flecks, ashlar chisel seams & bevels
+  const sSize = 512;
+  const sHeight = new Float32Array(sSize * sSize);
+  const sColCanvas = document.createElement('canvas');
+  sColCanvas.width = sSize;
+  sColCanvas.height = sSize;
+  const sColCtx = sColCanvas.getContext('2d');
+  const sColImg = sColCtx.createImageData(sSize, sSize);
+
+  const sRoughCanvas = document.createElement('canvas');
+  sRoughCanvas.width = sSize;
+  sRoughCanvas.height = sSize;
+  const sRoughCtx = sRoughCanvas.getContext('2d');
+  const sRoughImg = sRoughCtx.createImageData(sSize, sSize);
+
+  const sMetalCanvas = document.createElement('canvas');
+  sMetalCanvas.width = sSize;
+  sMetalCanvas.height = sSize;
+  const sMetalCtx = sMetalCanvas.getContext('2d');
+  const sMetalImg = sMetalCtx.createImageData(sSize, sSize);
+
+  for (let y = 0; y < sSize; y++) {
+    const v = y / sSize;
+    for (let x = 0; x < sSize; x++) {
+      const u = x / sSize;
+      const idx = y * sSize + x;
+      const p4 = idx * 4;
+
+      // Subtle warp so chisel joints look hand-dressed rather than laser-straight
+      const warpU = (_pbrPeriodicFbm(u, v, 8, 2, 11) - 0.5) * 0.016;
+      const warpV = (_pbrPeriodicFbm(u, v, 8, 2, 23) - 0.5) * 0.016;
+      const rows = 2;
+      const cols = 2;
+      const rScaled = ((v + warpV) * rows + rows) % rows;
+      const rowIdx = Math.floor(rScaled);
+      const rowFrac = rScaled - rowIdx;
+      const stagger = (rowIdx % 2) * 0.5;
+      const cScaled = ((u + warpU) * cols + stagger + cols) % cols;
+      const colIdx = Math.floor(cScaled);
+      const colFrac = cScaled - colIdx;
+
+      const dEdge = Math.min(rowFrac, 1 - rowFrac, colFrac, 1 - colFrac);
+      const jointMask = 1 - _pbrSmoothstep(0.018, 0.042, dEdge);
+      const bevelMask = _pbrSmoothstep(0.025, 0.09, dEdge);
+
+      const blockRnd = _pbrHash2(colIdx, rowIdx, 77);
+      const grainCoarse = _pbrPeriodicFbm(u, v, 8, 4, 101);
+      const grainFine = _pbrPeriodicFbm(u, v, 32, 3, 211);
+      const pitNoise = _pbrPeriodicNoise(u, v, 64, 307);
+      const pitMask = pitNoise < 0.20 ? (0.20 - pitNoise) / 0.20 : 0;
+      const fleckNoise = _pbrPeriodicNoise(u, v, 128, 409);
+      const quartzFleck = fleckNoise > 0.80 ? (fleckNoise - 0.80) / 0.20 : 0;
+      const darkFleck = fleckNoise < 0.14 ? (0.14 - fleckNoise) / 0.14 : 0;
+      const dampWear = _pbrSmoothstep(0.56, 0.82, _pbrPeriodicFbm(u, v, 4, 3, 503)) * (0.45 + 0.55 * (1 - bevelMask));
+
+      // Heightfield for tangent normal map
+      let h = 0.55 + (grainCoarse - 0.5) * 0.28 + (grainFine - 0.5) * 0.14;
+      h += quartzFleck * 0.18 - pitMask * 0.34 - darkFleck * 0.08;
+      h = h * (0.45 + 0.55 * bevelMask) - jointMask * 0.52;
+      sHeight[idx] = h;
+
+      // Normalized bright-mid mineral stone albedo (multiplies cleanly with calibrated stone mat.color)
+      let lum = 0.66 + (blockRnd - 0.5) * 0.10 + (grainCoarse - 0.5) * 0.18 + (grainFine - 0.5) * 0.10;
+      lum += quartzFleck * 0.24 - darkFleck * 0.16 - pitMask * 0.18;
+      lum += (1 - jointMask) * (1 - bevelMask) * 0.07; // chiseled edge catchlight
+      lum *= 1 - jointMask * 0.52;
+      lum *= 1 - dampWear * 0.14;
+      lum = Math.max(0.28, Math.min(0.98, lum));
+
+      const rCol = Math.round(Math.min(255, lum * (1 - dampWear * 0.05) * 255));
+      const gCol = Math.round(Math.min(255, lum * (1 + dampWear * 0.02) * 255));
+      const bCol = Math.round(Math.min(255, lum * (1 + (blockRnd - 0.5) * 0.04) * 255));
+      sColImg.data[p4] = rCol;
+      sColImg.data[p4 + 1] = gCol;
+      sColImg.data[p4 + 2] = bCol;
+      sColImg.data[p4 + 3] = 255;
+
+      // Roughness: 0.68-0.92 matte porous rock, dipping to 0.46-0.56 on chiseled quartz facets
+      let rough = 0.76 + (grainFine - 0.5) * 0.14 + pitMask * 0.14 + jointMask * 0.12;
+      rough -= quartzFleck * 0.28;
+      rough -= (1 - bevelMask) * (1 - jointMask) * 0.14;
+      rough -= dampWear * 0.08;
+      rough = Math.max(0.46, Math.min(0.92, rough));
+      const roughByte = Math.round(rough * 255);
+      sRoughImg.data[p4] = roughByte;
+      sRoughImg.data[p4 + 1] = roughByte;
+      sRoughImg.data[p4 + 2] = roughByte;
+      sRoughImg.data[p4 + 3] = 255;
+
+      // Metalness: very low 0.04-0.12 (pure mineral rock, faint mica glint on quartz)
+      const metal = Math.max(0.04, Math.min(0.12, 0.05 + quartzFleck * 0.07 - jointMask * 0.02));
+      const metalByte = Math.round(metal * 255);
+      sMetalImg.data[p4] = metalByte;
+      sMetalImg.data[p4 + 1] = metalByte;
+      sMetalImg.data[p4 + 2] = metalByte;
+      sMetalImg.data[p4 + 3] = 255;
+    }
+  }
+  sColCtx.putImageData(sColImg, 0, 0);
+  sRoughCtx.putImageData(sRoughImg, 0, 0);
+  sMetalCtx.putImageData(sMetalImg, 0, 0);
+
+  // 2. Hammered & Brushed Metal PBR Set (512x512): Brushed iron/steel + antique bronze + rivets + patina
+  const mSize = 512;
+  const mHeight = new Float32Array(mSize * mSize);
+  const mIronCanvas = document.createElement('canvas');
+  mIronCanvas.width = mSize;
+  mIronCanvas.height = mSize;
+  const mIronCtx = mIronCanvas.getContext('2d');
+  const mIronImg = mIronCtx.createImageData(mSize, mSize);
+
+  const mBronzeCanvas = document.createElement('canvas');
+  mBronzeCanvas.width = mSize;
+  mBronzeCanvas.height = mSize;
+  const mBronzeCtx = mBronzeCanvas.getContext('2d');
+  const mBronzeImg = mBronzeCtx.createImageData(mSize, mSize);
+
+  const mRoughCanvas = document.createElement('canvas');
+  mRoughCanvas.width = mSize;
+  mRoughCanvas.height = mSize;
+  const mRoughCtx = mRoughCanvas.getContext('2d');
+  const mRoughImg = mRoughCtx.createImageData(mSize, mSize);
+
+  const mMetalCanvas = document.createElement('canvas');
+  mMetalCanvas.width = mSize;
+  mMetalCanvas.height = mSize;
+  const mMetalCtx = mMetalCanvas.getContext('2d');
+  const mMetalImg = mMetalCtx.createImageData(mSize, mSize);
+
+  // Precompute jittered 8x8 hammered dimple centers (periodic in [0,1))
+  const dimpleGrid = 8;
+  const dimpleCenters = [];
+  for (let gy = 0; gy < dimpleGrid; gy++) {
+    for (let gx = 0; gx < dimpleGrid; gx++) {
+      dimpleCenters.push([
+        (gx + 0.18 + _pbrHash2(gx, gy, 601) * 0.64) / dimpleGrid,
+        (gy + 0.18 + _pbrHash2(gx, gy, 617) * 0.64) / dimpleGrid,
+        0.048 + _pbrHash2(gx, gy, 631) * 0.022,
+      ]);
+    }
+  }
+
+  for (let y = 0; y < mSize; y++) {
+    const v = y / mSize;
+    for (let x = 0; x < mSize; x++) {
+      const u = x / mSize;
+      const idx = y * mSize + x;
+      const p4 = idx * 4;
+
+      // Armor plate grid (2x2 plates per tile) + chamfered seam + corner rivets
+      const pu = (u * 2) % 1;
+      const pv = (v * 2) % 1;
+      const dPlate = Math.min(pu, 1 - pu, pv, 1 - pv);
+      const seamMask = 1 - _pbrSmoothstep(0.012, 0.030, dPlate);
+      const plateBevel = _pbrSmoothstep(0.018, 0.055, dPlate);
+
+      // Corner rivets inside each forged plate
+      const rx = Math.min(Math.abs(pu - 0.11), Math.abs(pu - 0.89));
+      const ry = Math.min(Math.abs(pv - 0.11), Math.abs(pv - 0.89));
+      const rDist = Math.hypot(rx, ry);
+      const rivetCap = 1 - _pbrSmoothstep(0.020, 0.036, rDist);
+      const rivetCollar = (1 - _pbrSmoothstep(0.032, 0.052, rDist)) * (1 - rivetCap);
+
+      // Periodic hammered dimple field (checks 3x3 neighborhood)
+      const cgx = Math.floor(u * dimpleGrid);
+      const cgy = Math.floor(v * dimpleGrid);
+      let bestDimple = 1.0;
+      for (let oy = -1; oy <= 1; oy++) {
+        for (let ox = -1; ox <= 1; ox++) {
+          const ngx = ((cgx + ox) % dimpleGrid + dimpleGrid) % dimpleGrid;
+          const ngy = ((cgy + oy) % dimpleGrid + dimpleGrid) % dimpleGrid;
+          const dc = dimpleCenters[ngy * dimpleGrid + ngx];
+          let du = Math.abs(u - dc[0]);
+          let dv = Math.abs(v - dc[1]);
+          if (du > 0.5) du = 1 - du;
+          if (dv > 0.5) dv = 1 - dv;
+          const distNorm = Math.hypot(du, dv) / dc[2];
+          if (distNorm < bestDimple) bestDimple = distNorm;
+        }
+      }
+      const dimpleBowl = bestDimple < 1.0 ? Math.cos(bestDimple * Math.PI * 0.5) : 0;
+
+      // Directional brushed grain
+      const brushFine = _pbrPeriodicNoise(u, (v * 8 + u * 0.25) % 1, 16, 701);
+      const brushMicro = _pbrPeriodicNoise(u, (v * 16) % 1, 32, 719);
+      const brush = brushFine * 0.65 + brushMicro * 0.35;
+      const patinaNoise = _pbrPeriodicFbm(u, v, 8, 3, 733);
+
+      // Patina / soot concentrates in seams, rivet collars, and deep dimple hollows
+      const creviceFactor = Math.min(1, seamMask * 0.92 + rivetCollar * 0.72 + dimpleBowl * 0.42 * patinaNoise);
+
+      // Heightfield
+      let mh = 0.58 - dimpleBowl * 0.22 + (brush - 0.5) * 0.09;
+      mh = mh * (0.45 + 0.55 * plateBevel) - seamMask * 0.45 + rivetCap * 0.42 - rivetCollar * 0.14;
+      mHeight[idx] = mh;
+
+      // Iron / Steel albedo (normalized bright-mid so baseColor/tint multiplies cleanly)
+      let ironLum = 0.70 + (brush - 0.5) * 0.18 + (1 - plateBevel) * (1 - seamMask) * 0.12 + rivetCap * 0.16;
+      ironLum *= 1 - creviceFactor * 0.44;
+      ironLum = Math.max(0.32, Math.min(0.96, ironLum));
+      mIronImg.data[p4] = Math.round(ironLum * 0.96 * 255);
+      mIronImg.data[p4 + 1] = Math.round(ironLum * 0.99 * 255);
+      mIronImg.data[p4 + 2] = Math.round(Math.min(255, ironLum * 1.04 * 255));
+      mIronImg.data[p4 + 3] = 255;
+
+      // Antique Bronze albedo (warm burnished bronze + subtle verdigris/umber patina in crevices)
+      let bronzeLum = 0.74 + (brush - 0.5) * 0.18 + (1 - plateBevel) * (1 - seamMask) * 0.14 + rivetCap * 0.16;
+      bronzeLum *= 1 - creviceFactor * 0.40;
+      bronzeLum = Math.max(0.34, Math.min(0.98, bronzeLum));
+      const verdigris = creviceFactor * _pbrSmoothstep(0.42, 0.75, patinaNoise);
+      mBronzeImg.data[p4] = Math.round(Math.max(40, bronzeLum * (1.02 - verdigris * 0.30) * 255));
+      mBronzeImg.data[p4 + 1] = Math.round(Math.max(45, bronzeLum * (0.94 + verdigris * 0.08) * 255));
+      mBronzeImg.data[p4 + 2] = Math.round(Math.max(40, bronzeLum * (0.82 + verdigris * 0.12) * 255));
+      mBronzeImg.data[p4 + 3] = 255;
+
+      // Roughness: 0.24-0.48 (brushed bare alloy 0.24-0.32, oxidized patina crevices up to 0.48)
+      let mRough = 0.26 + (1 - brush) * 0.07 + creviceFactor * 0.21 - rivetCap * 0.04;
+      mRough = Math.max(0.24, Math.min(0.48, mRough));
+      const mRoughByte = Math.round(mRough * 255);
+      mRoughImg.data[p4] = mRoughByte;
+      mRoughImg.data[p4 + 1] = mRoughByte;
+      mRoughImg.data[p4 + 2] = mRoughByte;
+      mRoughImg.data[p4 + 3] = 255;
+
+      // Metalness: 0.82-0.95 bare alloy dipping to 0.45 in oxidized patina crevices
+      let mMetal = 0.92 - (1 - brush) * 0.05 + rivetCap * 0.03 - creviceFactor * 0.45;
+      mMetal = Math.max(0.45, Math.min(0.95, mMetal));
+      const mMetalByte = Math.round(mMetal * 255);
+      mMetalImg.data[p4] = mMetalByte;
+      mMetalImg.data[p4 + 1] = mMetalByte;
+      mMetalImg.data[p4 + 2] = mMetalByte;
+      mMetalImg.data[p4 + 3] = 255;
+    }
+  }
+  mIronCtx.putImageData(mIronImg, 0, 0);
+  mBronzeCtx.putImageData(mBronzeImg, 0, 0);
+  mRoughCtx.putImageData(mRoughImg, 0, 0);
+  mMetalCtx.putImageData(mMetalImg, 0, 0);
+
+  turretPbrCache = {
+    stone: {
+      map: _makeCanvasTex(sColCanvas, true),
+      normalMap: _buildNormalCanvasFromHeight(sHeight, sSize, 3.6),
+      roughnessMap: _makeCanvasTex(sRoughCanvas, false),
+      metalnessMap: _makeCanvasTex(sMetalCanvas, false),
+    },
+    metal: {
+      ironMap: _makeCanvasTex(mIronCanvas, true),
+      bronzeMap: _makeCanvasTex(mBronzeCanvas, true),
+      normalMap: _buildNormalCanvasFromHeight(mHeight, mSize, 3.2),
+      roughnessMap: _makeCanvasTex(mRoughCanvas, false),
+      metalnessMap: _makeCanvasTex(mMetalCanvas, false),
+    },
+    cloth: _buildClothMaps(),
+  };
+  return turretPbrCache;
+}
+
+function _clonePbrTex(baseTex, rx, ry) {
+  const t = baseTex.clone();
+  t.wrapS = THREE.RepeatWrapping;
+  t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = baseTex.colorSpace;
+  t.anisotropy = baseTex.anisotropy;
+  t.repeat.set(rx, ry);
+  t.needsUpdate = true;
+  return t;
+}
+
+function getTurretTeamMaterials(team) {
+  if (turretTeamMaterialCache.has(team)) return turretTeamMaterialCache.get(team);
+  const pbr = getTurretPBRTextureSet();
+  const isBlue = team === 'blue';
+
+  const makeStoneMat = (rx, ry, tintHex, polygonOffset = false) =>
+    new THREE.MeshStandardMaterial({
+      color: tintHex,
+      map: _clonePbrTex(pbr.stone.map, rx, ry),
+      normalMap: _clonePbrTex(pbr.stone.normalMap, rx, ry),
+      normalScale: new THREE.Vector2(0.88, 0.88),
+      roughnessMap: _clonePbrTex(pbr.stone.roughnessMap, rx, ry),
+      metalnessMap: _clonePbrTex(pbr.stone.metalnessMap, rx, ry),
+      roughness: 1.0,
+      metalness: 1.0,
+      envMapIntensity: 0.75,
+      polygonOffset,
+      polygonOffsetFactor: polygonOffset ? 1 : 0,
+      polygonOffsetUnits: polygonOffset ? 1 : 0,
+    });
+
+  const makeMetalMat = (baseMap, rx, ry, tintHex, envInt) =>
+    new THREE.MeshStandardMaterial({
+      color: tintHex,
+      map: _clonePbrTex(baseMap, rx, ry),
+      normalMap: _clonePbrTex(pbr.metal.normalMap, rx, ry),
+      normalScale: new THREE.Vector2(0.74, 0.74),
+      roughnessMap: _clonePbrTex(pbr.metal.roughnessMap, rx, ry),
+      metalnessMap: _clonePbrTex(pbr.metal.metalnessMap, rx, ry),
+      roughness: 1.0,
+      metalness: 1.0,
+      envMapIntensity: envInt,
+    });
+
+  const clothMat = new THREE.MeshStandardMaterial({
+    color: isBlue ? 0x2c6bc4 : 0xc1283b,
+    map: _clonePbrTex(pbr.cloth.map, 6, 6),
+    normalMap: _clonePbrTex(pbr.cloth.normalMap, 6, 6),
+    normalScale: new THREE.Vector2(0.95, 0.95),
+    roughnessMap: _clonePbrTex(pbr.cloth.roughnessMap, 6, 6),
+    metalnessMap: _clonePbrTex(pbr.cloth.metalnessMap, 6, 6),
+    roughness: 1.0,
+    metalness: 1.0,
+    envMapIntensity: 0.65,
+    side: THREE.DoubleSide,
+  });
+
+  const runeAccentHex = isBlue ? 0x38bdf8 : 0xf43f5e;
+  const bundle = {
+    glbByName: {
+      Stone_Metal: makeStoneMat(1.25, 1.25, isBlue ? 0xb8c5d6 : 0xd4bcc2, false),
+      Base_Metal: makeMetalMat(pbr.metal.ironMap, 1.25, 1.25, isBlue ? 0xcad2de : 0xd4c8ce, 1.24),
+      Stone_Bronze: makeMetalMat(pbr.metal.bronzeMap, 1.35, 1.35, isBlue ? 0xe4ca97 : 0xdcb57e, 1.32),
+      Red_Cloth: clothMat,
+    },
+    trimPlinthStone: makeStoneMat(6, 0.65, isBlue ? 0x8ea0b5 : 0xa68992, true),
+    trimBodyStone: makeStoneMat(3, 1.8, isBlue ? 0xa3b3c6 : 0xc0a3aa, false),
+    trimIron: makeMetalMat(pbr.metal.ironMap, 1.8, 2.2, isBlue ? 0xa9b4c4 : 0xb5a4aa, 1.22),
+    trimCollarIron: makeMetalMat(pbr.metal.ironMap, 7, 1.2, isBlue ? 0xb2bdce : 0xbdacb2, 1.25),
+    trimBronze: makeMetalMat(pbr.metal.bronzeMap, 7, 1.2, isBlue ? 0xe0c48d : 0xd4a974, 1.32),
+    runeEmissive: new THREE.MeshStandardMaterial({
+      color: runeAccentHex,
+      emissive: runeAccentHex,
+      emissiveIntensity: 1.05,
+      roughness: 0.22,
+      metalness: 0.25,
+      envMapIntensity: 0.9,
+    }),
+  };
+
+  for (const m of Object.values(bundle.glbByName)) {
+    m.side = THREE.DoubleSide;
+  }
+  turretTeamMaterialCache.set(team, bundle);
+  return bundle;
 }
 
 export const TURRET_CHAMP_DMG_STAGES = [250, 300, 325, 350, 375, 400, 450, 500];
@@ -305,19 +866,21 @@ export class EntityManager {
     for (const def of TURRET_DEFS) {
       const isBlue = def.team === 'blue';
       const col = isBlue ? 0x0ea5e9 : 0xe11d48;
+      const teamMats = getTurretTeamMaterials(def.team);
+      const turretYaw = Math.atan2(-def.x, -def.z);
       const grp = new THREE.Group();
       const modelRoot = new THREE.Group();
-      modelRoot.rotation.y = Math.atan2(-def.x, -def.z);
+      modelRoot.rotation.y = turretYaw;
       grp.add(modelRoot);
 
       const plinth = new THREE.Mesh(
         new THREE.CylinderGeometry(2.2, 2.8, 2.2, 8),
-        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.65, metalness: 0.25 })
+        teamMats.trimPlinthStone
       );
       plinth.position.y = 1.1;
       const body = new THREE.Mesh(
         new THREE.CylinderGeometry(1.15, 1.55, 5.2, 8),
-        new THREE.MeshStandardMaterial({ color: isBlue ? 0x1e3a5f : 0x4c1d2c, roughness: 0.55, metalness: 0.3 })
+        teamMats.trimBodyStone
       );
       body.position.y = 4.6;
       const crystal = new THREE.Mesh(
@@ -354,71 +917,131 @@ export class EntityManager {
       const rangeRing = new THREE.Mesh(createClippedTurretRangeGeo(def.x, def.z, TURRET_RANGE), rangeMat);
       rangeRing.position.y = 0.12;
 
-      // Dark-Fantasy Gothic Stone Plinth, Bronze/Iron Collar Rings, Carved Rune Band & Ember/Rune Trim (seals to y = 0)
+      // Carved Mineral Stone Plinth, Forged-Iron Buttresses with Rivets & Flanged Waist Collar (radial clearance >= 0.06m vs GLB Turret_0/2)
       const darkTrimGrp = new THREE.Group();
-      const trimStoneMat = new THREE.MeshStandardMaterial({
-        color: isBlue ? 0x1a2634 : 0x2b1822,
-        roughness: 0.84,
-        metalness: 0.18,
-      });
-      const trimMetalMat = new THREE.MeshStandardMaterial({
-        color: isBlue ? 0x8a6d3b : 0x7c4a2d,
-        roughness: 0.34,
-        metalness: 0.76,
-      });
-      const trimIronMat = new THREE.MeshStandardMaterial({
-        color: 0x273240,
-        roughness: 0.42,
-        metalness: 0.72,
-      });
+      darkTrimGrp.rotation.y = turretYaw;
       const runeAccentHex = isBlue ? 0x38bdf8 : 0xf43f5e;
-      const runeEmissiveMat = new THREE.MeshStandardMaterial({
-        color: runeAccentHex,
-        emissive: runeAccentHex,
-        emissiveIntensity: 0.95,
-        roughness: 0.24,
-        metalness: 0.2,
-      });
 
-      const stoneFoot = new THREE.Mesh(new THREE.CylinderGeometry(2.55, 2.98, 0.82, 8), trimStoneMat);
-      stoneFoot.position.y = 0.06;
-      stoneFoot.receiveShadow = true;
-      darkTrimGrp.add(stoneFoot);
+      // Stepped chamfered octagonal stone plinth (lower step r=4.16..4.34 clears Turret_0 3.923m spurs cleanly)
+      const lowerPlinth = new THREE.Mesh(new THREE.CylinderGeometry(4.16, 4.34, 0.22, 8), teamMats.trimPlinthStone);
+      lowerPlinth.position.y = 0.11;
+      lowerPlinth.castShadow = true;
+      lowerPlinth.receiveShadow = true;
+      darkTrimGrp.add(lowerPlinth);
 
-      const bronzeCollar = new THREE.Mesh(new THREE.TorusGeometry(2.44, 0.15, 8, 24), trimMetalMat);
+      const upperPlinth = new THREE.Mesh(new THREE.CylinderGeometry(3.40, 3.78, 0.26, 8), teamMats.trimPlinthStone);
+      upperPlinth.position.y = 0.35;
+      upperPlinth.castShadow = true;
+      upperPlinth.receiveShadow = true;
+      darkTrimGrp.add(upperPlinth);
+
+      // Antique-bronze lower pedestal collar seated atop upper plinth step (inner r=3.17m clears Turret_0 3.089m)
+      const bronzeCollar = new THREE.Mesh(new THREE.TorusGeometry(3.28, 0.11, 10, 32), teamMats.trimBronze);
       bronzeCollar.rotation.x = Math.PI / 2;
-      bronzeCollar.position.y = 0.46;
+      bronzeCollar.position.y = 0.48;
+      bronzeCollar.castShadow = true;
       darkTrimGrp.add(bronzeCollar);
 
-      const ironWaistCollar = new THREE.Mesh(new THREE.TorusGeometry(1.62, 0.10, 8, 20), trimIronMat);
+      // Detailed flanged waist collar at y = 2.18 (inner r=2.405m clears Turret_2 2.328m by >= 0.077m)
+      const ironWaistCollar = new THREE.Mesh(new THREE.TorusGeometry(2.50, 0.095, 10, 32), teamMats.trimCollarIron);
       ironWaistCollar.rotation.x = Math.PI / 2;
       ironWaistCollar.position.y = 2.18;
+      ironWaistCollar.castShadow = true;
       darkTrimGrp.add(ironWaistCollar);
 
+      const upperFlangeRing = new THREE.Mesh(new THREE.TorusGeometry(2.50, 0.045, 8, 32), teamMats.trimBronze);
+      upperFlangeRing.rotation.x = Math.PI / 2;
+      upperFlangeRing.position.y = 2.28;
+      const lowerFlangeRing = new THREE.Mesh(new THREE.TorusGeometry(2.50, 0.045, 8, 32), teamMats.trimBronze);
+      lowerFlangeRing.rotation.x = Math.PI / 2;
+      lowerFlangeRing.position.y = 2.08;
+      darkTrimGrp.add(upperFlangeRing, lowerFlangeRing);
+
+      // 8 bolted flange lugs + team rune inlays around the flanged waist collar
+      const boltGeo = new THREE.CylinderGeometry(0.042, 0.042, 0.08, 6);
+      const clampGeo = new THREE.BoxGeometry(0.24, 0.28, 0.20);
+      const runeInlayGeo = new THREE.BoxGeometry(0.32, 0.07, 0.05);
+      for (let ci = 0; ci < 8; ci++) {
+        const cAng = (ci / 8) * Math.PI * 2 + Math.PI / 8;
+        const cx = Math.cos(cAng);
+        const cz = Math.sin(cAng);
+        const clamp = new THREE.Mesh(clampGeo, teamMats.trimIron);
+        clamp.position.set(cx * 2.52, 2.18, cz * 2.52);
+        clamp.rotation.y = -cAng + Math.PI * 0.5;
+        const boltTop = new THREE.Mesh(boltGeo, teamMats.trimBronze);
+        boltTop.position.set(cx * 2.54, 2.34, cz * 2.54);
+        darkTrimGrp.add(clamp, boltTop);
+
+        const rAng = (ci / 8) * Math.PI * 2;
+        const rx = Math.cos(rAng);
+        const rz = Math.sin(rAng);
+        const inlay = new THREE.Mesh(runeInlayGeo, teamMats.runeEmissive);
+        inlay.position.set(rx * 2.60, 2.18, rz * 2.60);
+        inlay.rotation.y = -rAng + Math.PI * 0.5;
+        darkTrimGrp.add(inlay);
+      }
+
       const carvedRuneBand = new THREE.Mesh(
-        new THREE.RingGeometry(2.68, 3.06, 24),
+        new THREE.RingGeometry(4.24, 4.48, 32),
         new THREE.MeshBasicMaterial({
           color: runeAccentHex,
           side: THREE.DoubleSide,
           transparent: true,
-          opacity: 0.50,
+          opacity: 0.48,
           depthWrite: false,
         })
       );
       carvedRuneBand.rotation.x = -Math.PI / 2;
-      carvedRuneBand.position.y = 0.04;
+      carvedRuneBand.position.y = 0.035;
       darkTrimGrp.add(carvedRuneBand);
 
-      for (let bi = 0; bi < 4; bi++) {
-        const ang = (bi / 4) * Math.PI * 2 + Math.PI * 0.25;
-        const bx = Math.cos(ang) * 2.38;
-        const bz = Math.sin(ang) * 2.38;
-        const buttress = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1.25, 0.56), trimIronMat);
-        buttress.position.set(bx, 0.62, bz);
-        buttress.rotation.y = -ang;
-        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), runeEmissiveMat);
-        gem.position.set(Math.cos(ang) * 2.66, 0.92, Math.sin(ang) * 2.66);
-        darkTrimGrp.add(buttress, gem);
+      // 6 corner & lateral forged-iron buttress ribs (clear of front/back +Z/-Z vistas) with base shoes, brackets & rivets
+      const buttressAngles = [
+        Math.PI * 0.25,
+        Math.PI * 0.75,
+        Math.PI * 1.25,
+        Math.PI * 1.75,
+        0,
+        Math.PI,
+      ];
+      const shoeGeo = new THREE.BoxGeometry(0.46, 0.36, 0.64);
+      const ribGeo = new THREE.BoxGeometry(0.32, 1.96, 0.38);
+      const bracketGeo = new THREE.BoxGeometry(0.40, 0.24, 0.48);
+      const rivetGeo = new THREE.SphereGeometry(0.052, 8, 6);
+      for (const ang of buttressAngles) {
+        const bGroup = new THREE.Group();
+        bGroup.rotation.y = -ang + Math.PI * 0.5;
+
+        const footShoe = new THREE.Mesh(shoeGeo, teamMats.trimIron);
+        footShoe.position.set(0, 0.36, 3.36);
+        footShoe.castShadow = true;
+        footShoe.receiveShadow = true;
+
+        // Angled spine rib spanning from (y=0.38, r=3.26) up to (y=2.16, r=2.56) -> >= 0.14m clear of Turret_0/2
+        const rib = new THREE.Mesh(ribGeo, teamMats.trimIron);
+        rib.position.set(0, 1.27, 2.91);
+        rib.rotation.x = -0.34;
+        rib.castShadow = true;
+
+        const shoulderBracket = new THREE.Mesh(bracketGeo, teamMats.trimBronze);
+        shoulderBracket.position.set(0, 1.66, 2.79);
+        shoulderBracket.rotation.x = -0.34;
+
+        const gussetCap = new THREE.Mesh(bracketGeo, teamMats.trimIron);
+        gussetCap.position.set(0, 2.12, 2.58);
+
+        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), teamMats.runeEmissive);
+        gem.position.set(0, 1.66, 3.04);
+
+        bGroup.add(footShoe, rib, shoulderBracket, gussetCap, gem);
+        for (const rxOff of [-0.14, 0.14]) {
+          const rFoot = new THREE.Mesh(rivetGeo, teamMats.trimBronze);
+          rFoot.position.set(rxOff, 0.55, 3.52);
+          const rTop = new THREE.Mesh(rivetGeo, teamMats.trimBronze);
+          rTop.position.set(rxOff, 2.25, 2.66);
+          bGroup.add(rFoot, rTop);
+        }
+        darkTrimGrp.add(bGroup);
       }
 
       grp.add(darkTrimGrp, rangeRing);
@@ -461,13 +1084,32 @@ export class EntityManager {
           modelRoot.clear();
           const clone = gltf.scene.clone();
           clone.traverse((o) => {
+            const oName = o.name || '';
+            const matName = o.material?.name || '';
+            if (/^Plane\.00[456](?:_\d+)?$/.test(oName) || /^Lamp(?:\.\d+)?$/.test(matName)) {
+              o.visible = false;
+              return;
+            }
             if (o.isMesh) {
               o.castShadow = true;
               o.receiveShadow = true;
-              if (o.material && 'envMapIntensity' in o.material) o.material.envMapIntensity = 0.85;
+              if (o.material) {
+                const mats = Array.isArray(o.material) ? o.material : [o.material];
+                const upgraded = mats.map((m) => {
+                  if (!m) return m;
+                  const mn = m.name || '';
+                  if (/^Lamp(?:\.\d+)?$/.test(mn)) return m;
+                  if (teamMats.glbByName[mn]) return teamMats.glbByName[mn];
+                  const cm = m.clone();
+                  if ('envMapIntensity' in cm) cm.envMapIntensity = 1.05;
+                  return cm;
+                });
+                o.material = Array.isArray(o.material) ? upgraded : upgraded[0];
+                if (/^Lamp(?:\.\d+)?$/.test(matName)) o.visible = false;
+              }
             }
-            if (o.name === 'Crystal') turretObj.crystal = o;
-            if (o.name === 'HaloRing') turretObj.haloRing = o;
+            if (oName === 'Crystal') turretObj.crystal = o;
+            if (oName === 'HaloRing') turretObj.haloRing = o;
           });
           modelRoot.add(clone);
         })
@@ -887,6 +1529,7 @@ export class EntityManager {
           const clone = gltf.scene.clone();
           this._bindArticulatedParts(clone, campObj.parts, campObj.mats, def.type);
           modelRoot.add(clone);
+          if (def.type === 'drake') clone.scale.multiplyScalar(1.10);
           if (def.type === 'baron' || def.type === 'drake') {
             this._enhanceBossVisuals(campObj, clone);
           }
@@ -972,52 +1615,6 @@ export class EntityManager {
         nWrap.add(spine);
       }
       neckNode.add(nWrap);
-    } else if (campObj.type === 'drake') {
-      const matEmber = new THREE.MeshStandardMaterial({
-        color: 0xfb923c,
-        emissive: 0xf97316,
-        emissiveIntensity: 1.4,
-        roughness: 0.28,
-        metalness: 0.15,
-      });
-      matEmber.envMapIntensity = 0.58;
-      const matHotCore = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-
-      // Glowing molten chest embers
-      const bodyNode = parts.Body?.node || clone;
-      const bWrap = new THREE.Group();
-      bWrap.scale.setScalar(getNodeInvScale(bodyNode));
-      if (!parts.Body?.node) bWrap.position.set(0, 2.2, 0.55);
-      for (let i = 0; i < 3; i++) {
-        const plate = new THREE.Mesh(new THREE.BoxGeometry(0.62 - i * 0.1, 0.22, 0.16), matEmber);
-        plate.position.set(0, 0.15 - i * 0.30, 0.72 - i * 0.06);
-        plate.rotation.x = 0.22;
-        bWrap.add(plate);
-      }
-      bodyNode.add(bWrap);
-
-      // Glowing maw embers on Head
-      const headNode = parts.Head?.node || clone;
-      const hWrap = new THREE.Group();
-      hWrap.scale.setScalar(getNodeInvScale(headNode));
-      if (!parts.Head?.node) hWrap.position.set(0, 3.0, 1.3);
-      const mawEmber = new THREE.Mesh(new THREE.SphereGeometry(0.20, 10, 8), matHotCore);
-      mawEmber.position.set(0, -0.10, 0.55);
-      hWrap.add(mawEmber);
-      headNode.add(hWrap);
-
-      // Fiery wingtip accents on WingL / WingR
-      for (const [wName, dir] of [['WingL', 1], ['WingR', -1]]) {
-        const wNode = parts[wName]?.node;
-        if (!wNode) continue;
-        const wWrap = new THREE.Group();
-        wWrap.scale.setScalar(getNodeInvScale(wNode));
-        const tipGlow = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.85, 5), matEmber);
-        tipGlow.position.set(dir * 1.45, 0.25, -0.15);
-        tipGlow.rotation.z = -dir * Math.PI * 0.45;
-        wWrap.add(tipGlow);
-        wNode.add(wWrap);
-      }
     }
   }
 
@@ -1436,6 +2033,7 @@ export class EntityManager {
         });
       }
     }
+    if (this.game) this.game._enemyTargetCacheFrame = -1;
   }
 
   // Baron Nashor Buff (2 minutes): empowers team minions (+20% base stats, 1.3x size + purple ring underfoot!)
@@ -1690,6 +2288,7 @@ export class EntityManager {
     this.dummies.push({
       id: `dummy_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
       name: 'Cypher Hình Nhân',
+      agent: cypherDummyAgent,
       team: 'red',
       isDummy: true,
       alive: true,
@@ -1753,7 +2352,7 @@ export class EntityManager {
     if (this.turretFireLight) this.turretFireLight.intensity = 0;
 
     for (const t of this.turrets) {
-      const initHp = t.tier === 1 ? Math.round((t.baseHp || 2500) * 1.2) : (t.baseHp || 2500);
+      const initHp = t.tier === 1 ? Math.round((t.baseHp || 3500) * 1.2) : (t.baseHp || 3500);
       t.alive = true;
       t.hp = initHp;
       t.maxHp = initHp;
@@ -1764,6 +2363,7 @@ export class EntityManager {
       t.champRampStacks = 0;
       t.lastChampShotAt = -99;
       t.platesTaken = 0;
+      t._destroyedAnnounced = false;
       if (t.mesh) t.mesh.visible = true;
       if (t.rangeMat) t.rangeMat.opacity = 0.0;
     }
@@ -1951,7 +2551,7 @@ export class EntityManager {
       }
       if (!isClientFollower && now >= 300 && t.tier === 1 && !t.earlyBuffExpired) {
         t.earlyBuffExpired = true;
-        const base = t.baseHp || 2500;
+        const base = t.baseHp || 3500;
         const ratio = t.maxHp > 0 ? t.hp / t.maxHp : 1;
         t.maxHp = base;
         t.hp = Math.min(base, Math.max(1, Math.round(base * ratio)));
@@ -1967,8 +2567,9 @@ export class EntityManager {
       );
 
       if (localP && t.team !== localP.team) {
+        const localInDuel = !!this.game.abilities?.isUnitInIsoDuel?.(localP) || (localP.pos.y ?? 0) < -5.0;
         const dPlayer = Math.hypot(localP.pos.x - t.pos.x, localP.pos.z - t.pos.z);
-        if (dPlayer <= TURRET_RANGE + 8.5 && localP.alive) {
+        if (!localInDuel && dPlayer <= TURRET_RANGE + 8.5 && localP.alive) {
           const targetingLocal = t.currentTarget === localP && isInTurretRange(t, localP.pos.x, localP.pos.z);
           if (targetingLocal) {
             this.localTargetedByTurret = true;
@@ -1984,8 +2585,15 @@ export class EntityManager {
       if (!isClientFollower && now >= t.nextShot) {
         const enemyPool = [
           ...this.minions.filter((m) => m.alive && m.team !== t.team),
-          ...this.game.champions.filter((c) => c.alive && c.team !== t.team && !((c.yoruUltUntil || 0) > now)),
-        ].filter((u) => isInTurretRange(t, u.pos.x, u.pos.z));
+          ...this.game.champions.filter(
+            (c) =>
+              c.alive &&
+              c.team !== t.team &&
+              !((c.yoruUltUntil || 0) > now) &&
+              !this.game.abilities?.isUnitInIsoDuel?.(c) &&
+              (c.pos.y ?? 0) >= -5.0
+          ),
+        ].filter((u) => (u.pos.y ?? 0) >= -5.0 && isInTurretRange(t, u.pos.x, u.pos.z));
 
         if (enemyPool.length > 0) {
           let target = enemyPool.find((u) => u.isChampion && u.lastAttackedAllyTurretRangeUntil > now);
@@ -2048,10 +2656,12 @@ export class EntityManager {
             2.9
           );
         }
-        if (fb.target?.isLocalPlayer || (localP && Math.hypot(localP.pos.x - fb.lastTargetPos.x, localP.pos.z - fb.lastTargetPos.z) < 22)) {
+        const localOnSurface = localP && !this.game.abilities?.isUnitInIsoDuel?.(localP) && (localP.pos.y ?? 0) >= -5.0;
+        if ((fb.target?.isLocalPlayer && localOnSurface) || (localOnSurface && Math.hypot(localP.pos.x - fb.lastTargetPos.x, localP.pos.z - fb.lastTargetPos.z) < 22)) {
           soundEngine.playFireballImpact();
         }
-        if (!fb.visualOnly && fb.target && fb.target.alive) {
+        const tgtIsolated = !fb.target || !!this.game.abilities?.isUnitInIsoDuel?.(fb.target) || (fb.target.pos.y ?? 0) < -5.0;
+        if (!fb.visualOnly && !tgtIsolated && fb.target.alive) {
           const res = applyDamage(fb.turret, fb.target, fb.dmg, fb.dmgType, {});
           if (fb.target.isChampion) {
             if (fb.target.isLocalPlayer) soundEngine.playDamageTaken();
@@ -2143,16 +2753,63 @@ export class EntityManager {
       if (m.baronEmpowered !== wantBaron) this._setMinionBaronEmpowerment(m, wantBaron);
       if (!isClientFollower) {
         m.isMoving = false;
-        const enemies = this.game.getEnemyTargets(m.team);
+        const MINION_SIGHT_RANGE = 11.5;
+        const isEnemyChampVisible = (e) => {
+          if (!e || !e.alive) return false;
+          if (this.game.abilities?.isUnitInIsoDuel?.(e)) return false;
+          if (!this.game.isUnitVisibleToTeam(e, m.team)) return false;
+          if (
+            (e.brushId && (e.brushRevealedUntil || 0) <= now) ||
+            (e.skillStealthUntil || 0) > now ||
+            this.game._isVisionLineBlocked?.(m.pos.x, m.pos.z, e.pos.x, e.pos.z)
+          ) {
+            return false;
+          }
+          return true;
+        };
+
         let target = null;
-        let bestDist = 11.5;
-        for (const e of enemies) {
-          if (!e.alive) continue;
-          if (e.isChampion && !this.game.isUnitVisibleToTeam(e, m.team) &&
-              (e.brushId || (e.skillStealthUntil || 0) > now || this.game._isVisionLineBlocked?.(m.pos.x, m.pos.z, e.pos.x, e.pos.z))) continue;
-          if (e.isStructure && !this.isStructureVulnerable(e)) continue;
-          const d = Math.hypot(e.pos.x - m.pos.x, e.pos.z - m.pos.z);
-          if (d < bestDist) { bestDist = d; target = e; }
+        let bestDist = MINION_SIGHT_RANGE;
+
+        // Priority 1: Enemy champion inside sight range who damaged an ally (drops immediately if out of sight/range)
+        if (m.aggroChamp) {
+          const ac = m.aggroChamp;
+          const acDist = ac.alive ? Math.hypot(ac.pos.x - m.pos.x, ac.pos.z - m.pos.z) : Infinity;
+          if (ac.alive && now < (m.aggroChampUntil || 0) && acDist <= MINION_SIGHT_RANGE && isEnemyChampVisible(ac)) {
+            target = ac;
+            bestDist = acDist;
+          } else {
+            m.aggroChamp = null;
+            m.aggroChampUntil = 0;
+          }
+        }
+
+        // Priority 2: Enemy minions -> Priority 3: Vulnerable structures/pets -> Priority 4: Unaggro'd champions
+        if (!target) {
+          const enemies = this.game.getEnemyTargets(m.team);
+          let bestMinion = null, bestMinionD = MINION_SIGHT_RANGE;
+          let bestStruct = null, bestStructD = MINION_SIGHT_RANGE;
+          let bestChamp = null, bestChampD = MINION_SIGHT_RANGE;
+
+          for (const e of enemies) {
+            if (!e.alive) continue;
+            if (e.isMonster || e.isDummy) continue;
+            if (e.isChampion && !isEnemyChampVisible(e)) continue;
+            if (e.isStructure && !this.isStructureVulnerable(e)) continue;
+            const d = Math.hypot(e.pos.x - m.pos.x, e.pos.z - m.pos.z);
+            if (d >= MINION_SIGHT_RANGE) continue;
+            if (e.isMinion) {
+              if (d < bestMinionD) { bestMinionD = d; bestMinion = e; }
+            } else if (e.isChampion) {
+              if (d < bestChampD) { bestChampD = d; bestChamp = e; }
+            } else {
+              if (d < bestStructD) { bestStructD = d; bestStruct = e; }
+            }
+          }
+
+          if (bestMinion) { target = bestMinion; bestDist = bestMinionD; }
+          else if (bestStruct) { target = bestStruct; bestDist = bestStructD; }
+          else if (bestChamp) { target = bestChamp; bestDist = bestChampD; }
         }
         if (target) {
           if (bestDist <= m.range + (target.radius || 0.7)) {
@@ -2477,8 +3134,19 @@ export class EntityManager {
     }
 
     for (const dm of this.dummies) {
-      if (!dm.alive) { dm.alive = true; dm.hp = dm.maxHp; dm.knockup = null; dm.velY = 0; }
-      else if (now - (dm.lastCombatTime || 0) > 4.0) dm.hp = dm.maxHp;
+      let dmInDuel = !!this.game.abilities?.isUnitInIsoDuel?.(dm);
+      if (!dm.alive) {
+        if (dmInDuel) {
+          this.game.abilities?.endIsoDuel?.('kill');
+          dmInDuel = false;
+        }
+        dm.alive = true;
+        dm.hp = dm.maxHp;
+        dm.knockup = null;
+        dm.velY = 0;
+      } else if (!dmInDuel && now - (dm.lastCombatTime || 0) > 4.0) {
+        dm.hp = dm.maxHp;
+      }
       if (Array.isArray(dm.buffs) && dm.buffs.length) {
         dm.buffs = dm.buffs.filter((b) => b.until > now);
       }
@@ -2499,7 +3167,7 @@ export class EntityManager {
           this.game.abilities?._onKnockupLanded?.(dm, ku);
         }
       }
-      const dmFloorY = getGroundHeight(dm.pos.x, dm.pos.z);
+      const dmFloorY = dmInDuel ? ISO_ARENA_Y : getGroundHeight(dm.pos.x, dm.pos.z);
       if (dm.pos.y > dmFloorY + 0.02 || (dm.velY || 0) > 0) {
         dm.velY = (dm.velY || 0) - 21 * dt;
         dm.pos.y += dm.velY * dt;
