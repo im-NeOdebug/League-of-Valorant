@@ -2399,7 +2399,7 @@ export class EntityManager {
   serializeEntitiesForSync() {
     return {
       waveCount: this.waveCount,
-      nextWaveTime: this.nextWaveTime,
+      nextWaveTime: Number((this.nextWaveTime || 0).toFixed(1)),
       turrets: this.turrets.map((t) => ({
         id: t.id,
         hp: Math.round(t.hp),
@@ -2412,7 +2412,7 @@ export class EntityManager {
         id: i.id,
         hp: Math.round(i.hp),
         alive: i.alive,
-        respawnAt: i.respawnAt || 0,
+        respawnAt: Number((i.respawnAt || 0).toFixed(1)),
       })),
       nexuses: this.nexuses.map((n) => ({ id: n.id, hp: Math.round(n.hp), alive: n.alive })),
       camps: this.camps.map((c) => ({
@@ -2420,11 +2420,11 @@ export class EntityManager {
         hp: Math.round(c.hp),
         maxHp: Math.round(c.maxHp),
         alive: c.alive,
-        x: c.pos.x,
-        z: c.pos.z,
+        x: Number(c.pos.x.toFixed(1)),
+        z: Number(c.pos.z.toFixed(1)),
         resetting: !!c.resetting,
-        lastDamagedAt: c.lastDamagedAt || -99,
-        respawnAt: c.respawnAt || 0,
+        lastDamagedAt: Number((c.lastDamagedAt ?? -99).toFixed(1)),
+        respawnAt: Number((c.respawnAt || 0).toFixed(1)),
       })),
       minions: this.minions.slice(0, 72).map((m) => ({
         id: m.id, team: m.team, mType: m.mType, lane: m.lane,
@@ -2437,8 +2437,14 @@ export class EntityManager {
     if (!snap) return;
     if (typeof snap.waveCount === 'number') this.waveCount = snap.waveCount;
     if (typeof snap.nextWaveTime === 'number') this.nextWaveTime = snap.nextWaveTime;
+    const turretMap = new Map(this.turrets.map((x) => [x.id, x]));
+    const inhibMap = new Map(this.inhibs.map((x) => [x.id, x]));
+    const nexusMap = new Map(this.nexuses.map((x) => [x.id, x]));
+    const campMap = new Map(this.camps.map((x) => [x.id, x]));
+    const minionMap = new Map(this.minions.map((x) => [x.id, x]));
+
     for (const ts of snap.turrets || []) {
-      const t = this.turrets.find((x) => x.id === ts.id);
+      const t = turretMap.get(ts.id);
       if (t) {
         t.hp = ts.hp;
         t.alive = ts.alive;
@@ -2449,7 +2455,7 @@ export class EntityManager {
       }
     }
     for (const is of snap.inhibs || []) {
-      const i = this.inhibs.find((x) => x.id === is.id);
+      const i = inhibMap.get(is.id);
       if (i) {
         i.hp = is.hp;
         i.alive = is.alive;
@@ -2458,7 +2464,7 @@ export class EntityManager {
       }
     }
     for (const ns of snap.nexuses || []) {
-      const n = this.nexuses.find((x) => x.id === ns.id);
+      const n = nexusMap.get(ns.id);
       if (n) {
         n.hp = ns.hp;
         n.alive = ns.alive;
@@ -2466,7 +2472,7 @@ export class EntityManager {
       }
     }
     for (const cs of snap.camps || []) {
-      const c = this.camps.find((x) => x.id === cs.id);
+      const c = campMap.get(cs.id);
       if (c) {
         if (typeof cs.maxHp === 'number' && cs.maxHp > 0) c.maxHp = cs.maxHp;
         c.hp = cs.hp;
@@ -2477,7 +2483,13 @@ export class EntityManager {
         if (typeof cs.respawnAt === 'number') c.respawnAt = cs.respawnAt;
         if (cs.alive) {
           c.isMoving = Math.hypot(cs.x - c.pos.x, cs.z - c.pos.z) > 0.05;
-          c.pos.set(cs.x, 0, cs.z);
+          const jumpDist = Math.hypot(cs.x - c.pos.x, cs.z - c.pos.z);
+          if (!c._hasNetPos || jumpDist > 8) {
+            c.pos.set(cs.x, 0, cs.z);
+            c._hasNetPos = true;
+          }
+          c._netX = cs.x;
+          c._netZ = cs.z;
         }
       }
     }
@@ -2485,7 +2497,7 @@ export class EntityManager {
       const seen = new Set();
       for (const ms of snap.minions) {
         seen.add(ms.id);
-        let m = this.minions.find((x) => x.id === ms.id);
+        let m = minionMap.get(ms.id);
         if (!m) {
           const mesh = this._buildMinionMesh(ms.team, ms.mType);
           mesh.position.set(ms.x, 0, ms.z);
@@ -2495,14 +2507,20 @@ export class EntityManager {
             alive: true, hp: ms.hp, maxHp: ms.maxHp, armor: 10, mr: 10, ad: 15, gold: 20, xp: 58,
             range: 4, speed: 6, radius: 0.55, wps: [], wpIndex: 0, pos: mesh.position, mesh, nextAttack: 0,
             isMoving: false, walkPhase: Math.random() * 6, attackAnimTimer: 0, hitFlashTimer: 0, seed: Math.random() * 10,
+            _netX: ms.x, _netZ: ms.z, _hasNetPos: true,
           };
           this.minions.push(m);
         } else {
           m.isMoving = Math.hypot(ms.x - m.pos.x, ms.z - m.pos.z) > 0.05;
-          if (m.isMoving) m.mesh.rotation.y = Math.atan2(ms.x - m.pos.x, ms.z - m.pos.z);
           if (typeof ms.maxHp === 'number' && ms.maxHp > 0) m.maxHp = ms.maxHp;
           m.hp = ms.hp;
-          m.pos.set(ms.x, 0, ms.z);
+          const jumpDist = Math.hypot(ms.x - m.pos.x, ms.z - m.pos.z);
+          if (!m._hasNetPos || jumpDist > 8) {
+            m.pos.set(ms.x, 0, ms.z);
+            m._hasNetPos = true;
+          }
+          m._netX = ms.x;
+          m._netZ = ms.z;
         }
       }
       for (let i = this.minions.length - 1; i >= 0; i--) {
@@ -2850,6 +2868,17 @@ export class EntityManager {
         if (m.isMoving) {
           resolveCircleCollisions(m.pos, 0.55, this.game.abilities?.walls || []);
         }
+      } else if (typeof m._netX === 'number' && typeof m._netZ === 'number') {
+        const dx = m._netX - m.pos.x;
+        const dz = m._netZ - m.pos.z;
+        const dist = Math.hypot(dx, dz);
+        m.isMoving = dist > 0.05;
+        if (dist > 0.005) {
+          const a = 1 - Math.exp(-14 * dt);
+          m.pos.x += dx * a;
+          m.pos.z += dz * a;
+          if (m.mesh && dist > 0.05) m.mesh.rotation.y = Math.atan2(dx, dz);
+        }
       }
       if (m.mesh) {
         const inView = !localP || Math.hypot(m.pos.x - localP.pos.x, m.pos.z - localP.pos.z) <= 80;
@@ -3125,6 +3154,17 @@ export class EntityManager {
           } else {
             c.mesh.rotation.y = c.homeYaw ?? 0;
           }
+        }
+      } else if (typeof c._netX === 'number' && typeof c._netZ === 'number') {
+        const dx = c._netX - c.pos.x;
+        const dz = c._netZ - c.pos.z;
+        const dist = Math.hypot(dx, dz);
+        c.isMoving = dist > 0.05;
+        if (dist > 0.005) {
+          const a = 1 - Math.exp(-14 * dt);
+          c.pos.x += dx * a;
+          c.pos.z += dz * a;
+          if (c.mesh && dist > 0.05) c.mesh.rotation.y = Math.atan2(dx, dz);
         }
       }
 

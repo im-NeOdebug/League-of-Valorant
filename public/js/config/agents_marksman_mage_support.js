@@ -295,8 +295,8 @@ export const AGENTS_MARKSMAN_MAGE_SUPPORT = [
       },
       X: {
         name: 'Cá Mập Thrash', icon: './assets/icons/abilities/gekko/thrash.png', cd: [85, 70, 55], mana: [100, 100, 100], maxRank: 3,
-        desc: 'Phóng Thrash phát nổ gây 220–400 (+100% AP) ST Phép và Trói chân 2.8s.',
-        kind: 'seeker', params: { explodeRadius: 4.0, fpProp: 'gekko_thrash', petType: 'gekko_thrash', detectRange: 18, range: 34, speed: 20, radius: 4.0, dmg: 220, dmgPerRank: 90, apRatio: 1.0, cc: 'root', ccDur: 2.8, dmgType: 'magic', color: 0xa855f7 },
+        desc: 'Phóng Thrash phát nổ gây 220–400 (+100% AP) ST Phép và Khóa chết (không thể dùng súng, khóa chân) 5s.',
+        kind: 'seeker', params: { explodeRadius: 4.0, fpProp: 'gekko_thrash', petType: 'gekko_thrash', detectRange: 18, range: 34, speed: 20, radius: 4.0, dmg: 220, dmgPerRank: 90, apRatio: 1.0, cc: 'detain', ccDur: 5.0, dmgType: 'magic', color: 0xa855f7 },
       },
     },
   },
@@ -462,8 +462,8 @@ export const AGENTS_MARKSMAN_MAGE_SUPPORT = [
       },
       X: {
         name: 'Phong Tỏa (Lockdown)', icon: './assets/icons/abilities/killjoy/lockdown.png', cd: [95, 80, 65], mana: [100, 100, 100], maxRank: 3,
-        desc: 'Đặt thiết bị phong tỏa, sau 4.0s phát nổ gây 220–400 (+90% AP) ST Phép và Trói chân 4.5s.',
-        kind: 'zone_dot', params: { fpProp: 'killjoy_lockdown', range: 0, radius: 30.0, dmg: 220, dmgPerRank: 90, apRatio: 0.9, duration: 4.0, ticks: 2, pulseExplosion: true, finaleExplosion: true, pulseStyle: 'kj_lockdown', cc: 'root', ccDur: 4.5, dmgType: 'magic', color: 0xfacc15 },
+        desc: 'Đặt thiết bị phong tỏa, sau 4.0s phát nổ gây 220–400 (+90% AP) ST Phép và Khóa chết (không thể dùng súng, khóa chân) 5s.',
+        kind: 'zone_dot', params: { fpProp: 'killjoy_lockdown', range: 0, radius: 30.0, dmg: 220, dmgPerRank: 90, apRatio: 0.9, duration: 4.0, ticks: 2, pulseExplosion: true, finaleExplosion: true, pulseStyle: 'kj_lockdown', cc: 'detain', ccDur: 5.0, dmgType: 'magic', color: 0xfacc15 },
       },
     },
   },

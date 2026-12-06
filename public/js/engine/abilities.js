@@ -302,6 +302,7 @@ export class AbilitySystem {
       unit.liandryUntil = 0;
       unit.stunUntil = 0;
       unit.rootUntil = 0;
+      unit.detainUntil = 0;
       unit.suppressUntil = 0;
       unit.fragileUntil = 0;
       unit.pullLockUntil = 0;
@@ -840,6 +841,9 @@ export class AbilitySystem {
       target.stunUntil = Math.max(target.stunUntil || 0, now + dur);
     } else if (cc === 'root') {
       target.rootUntil = Math.max(target.rootUntil || 0, now + dur);
+    } else if (cc === 'detain') {
+      target.rootUntil = Math.max(target.rootUntil || 0, now + dur);
+      target.detainUntil = Math.max(target.detainUntil || 0, now + dur);
     } else if (cc === 'suppress') {
       target.suppressUntil = Math.max(target.suppressUntil || 0, now + dur);
     } else if (cc === 'concuss') {
@@ -3456,6 +3460,7 @@ export class AbilitySystem {
           u.liandryUntil = 0;
           u.stunUntil = 0;
           u.rootUntil = 0;
+          u.detainUntil = 0;
           u.suppressUntil = 0;
           u.fragileUntil = 0;
           u.pullLockUntil = 0;

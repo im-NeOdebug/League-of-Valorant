@@ -125,6 +125,13 @@ export class GameEngine {
     this.lastNetSync = 0;
     this.lastWorldSync = 0;
     this.lastProgressSync = 0;
+    this._champById = null;
+    this._champByIdLen = -1;
+    this._lastNetStateSig = '';
+    this._lastNetStateSentAt = -99;
+    this._lastNetItemsSig = null;
+    this._lastNetFullSync = -99;
+    this._lastShaderCompileAt = -99;
     this.lastDamageAngle = 0;
     this.lastDamageTime = -99;
     this.activePings = [];
@@ -1174,10 +1181,15 @@ export class GameEngine {
     });
 
     sub('player_state', (msg) => {
-      const u = this.champions.find((c) => c.id === msg.senderId);
+      const u = this._getChampById(msg.senderId);
       if (!u || u.isLocalPlayer) return;
-      u.pos.set(msg.x, msg.y, msg.z);
-      u.yaw = msg.yaw; u.pitch = msg.pitch;
+      const distSq = (msg.x - u.pos.x) ** 2 + (msg.z - u.pos.z) ** 2 + ((msg.y || 0) - u.pos.y) ** 2;
+      if (!u._hasNetPos || !msg.alive || distSq > 100) {
+        u.pos.set(msg.x, msg.y, msg.z);
+        u.yaw = msg.yaw; u.pitch = msg.pitch;
+        u._hasNetPos = true;
+      }
+      u._netTarget = { x: msg.x, y: msg.y, z: msg.z, yaw: msg.yaw, pitch: msg.pitch };
       u.hp = msg.hp; u.maxHp = msg.maxHp; u.shield = msg.shield || 0; u.mp = msg.mp;
       u.level = msg.level;
       u.alive = !!msg.alive;
@@ -1208,9 +1220,17 @@ export class GameEngine {
     });
 
     sub('ability_event', (msg) => {
-      const u = this.champions.find((c) => c.id === msg.senderId);
+      const u = this._getChampById(msg.senderId);
       if (!u || u.isLocalPlayer) return;
-      if (msg.pos) u.pos.set(msg.pos.x, msg.pos.y, msg.pos.z);
+      if (msg.pos) {
+        u.pos.set(msg.pos.x, msg.pos.y, msg.pos.z);
+        u._hasNetPos = true;
+        if (u._netTarget) {
+          u._netTarget.x = msg.pos.x;
+          u._netTarget.y = msg.pos.y;
+          u._netTarget.z = msg.pos.z;
+        }
+      }
       u.yaw = msg.yaw; u.pitch = msg.pitch;
       if (msg.skyeHealStop) {
         if (u.skyeHealChannel) u.skyeHealChannel.isRemoteStop = true;
@@ -1227,7 +1247,7 @@ export class GameEngine {
     });
 
     sub('shoot_event', (msg) => {
-      const u = this.champions.find((c) => c.id === msg.senderId);
+      const u = this._getChampById(msg.senderId);
       if (!u || u.isLocalPlayer) return;
       this.abilities.vfx.spawnBulletTracer(
         new THREE.Vector3(msg.sx, msg.sy, msg.sz),
@@ -1244,7 +1264,7 @@ export class GameEngine {
 
     sub('damage_event', (msg) => {
       if (this.localPlayer && this.localPlayer.alive && msg.targetId === this.localPlayer.id) {
-        const atk = this.champions.find((c) => c.id === msg.senderId);
+        const atk = this._getChampById(msg.senderId);
         if (atk) {
           this.lastDamageAngle = Math.atan2(atk.pos.x - this.localPlayer.pos.x, atk.pos.z - this.localPlayer.pos.z) + this.localPlayer.yaw;
           this.lastDamageTime = this.time;
@@ -1280,13 +1300,13 @@ export class GameEngine {
         const tur = this.entities.turrets.find((t) => t.id === msg.turretId);
         if (tur?._destroyedAnnounced) return;
         if (tur) tur._destroyedAnnounced = true;
-        const atk = msg.attackerId ? this.champions.find((c) => c.id === msg.attackerId) : null;
+        const atk = msg.attackerId ? this._getChampById(msg.attackerId) : null;
         this._announceTurretDestroyed(msg.turretTeam, msg.lane, atk?.agent || null, msg.attackerName || atk?.agent?.name || null);
       } else if (msg.kind === 'champion') {
-        const victim = this.champions.find((c) => c.id === msg.victimId);
+        const victim = this._getChampById(msg.victimId);
         if (victim && this.time - (victim._lastKillAnnouncedAt || -99) < 1.0) return;
         if (victim) victim._lastKillAnnouncedAt = this.time;
-        const killer = msg.killerId ? this.champions.find((c) => c.id === msg.killerId) : null;
+        const killer = msg.killerId ? this._getChampById(msg.killerId) : null;
         this.hud.showAnnouncement(msg.title || 'TƯỚNG ĐÃ BỊ HẠ GỤC', msg.sub || '', killer?.agent || null, victim?.agent || null);
         this.hud.addKillFeed(msg.killerLabel || 'Trụ / Lính', msg.victimName || victim?.agent?.name || '', msg.feedTeam || 'red');
       }
@@ -1297,10 +1317,15 @@ export class GameEngine {
       if (typeof msg.blueKills === 'number') this.blueKills = msg.blueKills;
       if (typeof msg.redKills === 'number') this.redKills = msg.redKills;
       for (const bSnap of msg.bots || []) {
-        const b = this.champions.find((c) => c.id === bSnap.id);
+        const b = this._getChampById(bSnap.id);
         if (b && b.isBot) {
-          b.pos.set(bSnap.x, bSnap.y || 0, bSnap.z);
-          b.yaw = bSnap.yaw;
+          const distSq = (bSnap.x - b.pos.x) ** 2 + (bSnap.z - b.pos.z) ** 2 + ((bSnap.y || 0) - b.pos.y) ** 2;
+          if (!b._hasNetPos || !bSnap.alive || distSq > 100) {
+            b.pos.set(bSnap.x, bSnap.y || 0, bSnap.z);
+            b.yaw = bSnap.yaw;
+            b._hasNetPos = true;
+          }
+          b._netTarget = { x: bSnap.x, y: bSnap.y || 0, z: bSnap.z, yaw: bSnap.yaw };
           b.hp = bSnap.hp; b.maxHp = bSnap.maxHp;
           b.alive = bSnap.alive; b.level = bSnap.level; b.gunId = bSnap.gunId;
           b.kills = bSnap.kills; b.deaths = bSnap.deaths; b.assists = bSnap.assists; b.cs = bSnap.cs;
@@ -1455,6 +1480,22 @@ export class GameEngine {
 
   getAllies(team) {
     return this.champions.filter((c) => c.team === team && c.alive);
+  }
+
+  _getChampById(id) {
+    if (!id) return null;
+    if (!this._champById || this._champByIdLen !== this.champions.length) {
+      this._champById = new Map();
+      for (const ch of this.champions) this._champById.set(ch.id, ch);
+      this._champByIdLen = this.champions.length;
+    }
+    let found = this._champById.get(id);
+    if (!found && this.champions.length > 0) {
+      this._champById.clear();
+      for (const ch of this.champions) this._champById.set(ch.id, ch);
+      found = this._champById.get(id) || null;
+    }
+    return found || null;
   }
 
   _segIntersectsCircleXZ(ax, az, bx, bz, cx, cz, r) {
@@ -1681,7 +1722,7 @@ export class GameEngine {
   }
 
   reloadWeapon(unit) {
-    if (!unit.alive || unit.knockup || unit.agent?.noGun || unit.chamberUlt?.active || unit.chamberQActive || unit.razeUlt?.active || unit.jettUlt?.active || unit.reloadingUntil > this.time || unit.ammo >= unit.maxAmmo) return;
+    if (!unit.alive || unit.knockup || (unit.detainUntil || 0) > this.time || unit.agent?.noGun || unit.chamberUlt?.active || unit.chamberQActive || unit.razeUlt?.active || unit.jettUlt?.active || unit.reloadingUntil > this.time || unit.ammo >= unit.maxAmmo) return;
     const gun = WEAPONS[unit.gunId || 'spectre'];
     const reloadMult = unit.agent.id === 'waylay' ? 0.8 : 1.0;
     const reloadDur = gun.reload * reloadMult;
@@ -1763,7 +1804,7 @@ export class GameEngine {
   }
 
   tryFireWeapon(unit, isBot = false, isAirburst = false) {
-    if (!unit.alive || unit.stasis || unit.knockup || unit.stunUntil > this.time || unit.suppressUntil > this.time) return;
+    if (!unit.alive || unit.stasis || unit.knockup || unit.stunUntil > this.time || unit.suppressUntil > this.time || (unit.detainUntil || 0) > this.time) return;
     if (unit.equippedAbility) return;
     if ((unit.yoruUltUntil || 0) > this.time) return;
     if (unit.steveShieldBlocking) return;
@@ -2830,6 +2871,8 @@ export class GameEngine {
     champ.pos.set(rx, getGroundHeight(rx, rz), rz);
     champ.velY = 0;
     champ.knockup = null;
+    champ.rootUntil = 0;
+    champ.detainUntil = 0;
     champ.hp = champ.maxHp;
     champ.mp = champ.maxMp;
     champ.ammo = champ.maxAmmo;
@@ -3320,16 +3363,39 @@ export class GameEngine {
       if (this.time - this.lastNetSync >= 0.05) {
         this.lastNetSync = this.time;
         const p = this.localPlayer;
-        this.network.send({
-          type: 'player_state',
-          x: p.pos.x, y: p.pos.y, z: p.pos.z,
-          yaw: p.yaw, pitch: p.pitch,
-          hp: p.hp, maxHp: p.maxHp, shield: p.shield, mp: p.mp,
-          level: p.level, alive: p.alive, respawnRem: !p.alive ? Math.max(0, (p.respawnAt || 0) - this.time) : 0,
-          moving: !!p.isMoving,
-          gunId: p.gunId, chamberUltActive: !!p.chamberUlt?.active, revealed: (p.revealedUntil || 0) > this.time,
-          kills: p.kills, deaths: p.deaths, assists: p.assists, cs: p.cs, items: p.items,
-        });
+        const px = Math.round(p.pos.x * 100) / 100;
+        const py = Math.round(p.pos.y * 100) / 100;
+        const pz = Math.round(p.pos.z * 100) / 100;
+        const pyaw = Math.round((p.yaw || 0) * 1000) / 1000;
+        const ppitch = Math.round((p.pitch || 0) * 1000) / 1000;
+        const php = Math.round(p.hp);
+        const pmaxHp = Math.round(p.maxHp);
+        const psh = Math.round(p.shield || 0);
+        const pmp = Math.round(p.mp || 0);
+        const itemsSig = Array.isArray(p.items) ? p.items.join(',') : '';
+        const coreSig = `${px}|${py}|${pz}|${pyaw}|${ppitch}|${php}|${pmaxHp}|${psh}|${pmp}|${p.level}|${p.alive ? 1 : 0}|${p.isMoving ? 1 : 0}|${p.gunId}|${p.chamberUlt?.active ? 1 : 0}|${(p.revealedUntil || 0) > this.time ? 1 : 0}|${p.kills}|${p.deaths}|${p.assists}|${p.cs}|${itemsSig}`;
+        const sendItems = itemsSig !== this._lastNetItemsSig || (this.time - (this._lastNetFullSync || 0)) >= 1.0;
+        if (coreSig !== this._lastNetStateSig || (this.time - (this._lastNetStateSentAt || 0)) >= 0.25) {
+          this._lastNetStateSig = coreSig;
+          this._lastNetStateSentAt = this.time;
+          if (sendItems) {
+            this._lastNetItemsSig = itemsSig;
+            this._lastNetFullSync = this.time;
+          }
+          const psPayload = {
+            type: 'player_state',
+            x: px, y: py, z: pz,
+            yaw: pyaw, pitch: ppitch,
+            hp: php, maxHp: pmaxHp, shield: psh, mp: pmp,
+            level: p.level, alive: !!p.alive,
+            respawnRem: !p.alive ? Math.max(0, Math.round(((p.respawnAt || 0) - this.time) * 10) / 10) : 0,
+            moving: !!p.isMoving,
+            gunId: p.gunId, chamberUltActive: !!p.chamberUlt?.active, revealed: (p.revealedUntil || 0) > this.time,
+            kills: p.kills, deaths: p.deaths, assists: p.assists, cs: p.cs,
+          };
+          if (sendItems) psPayload.items = p.items;
+          this.network.send(psPayload, { droppable: true });
+        }
       }
       if (this.isOnlineHost && this.time - this.lastWorldSync >= 0.12) {
         this.lastWorldSync = this.time;
@@ -3344,7 +3410,7 @@ export class GameEngine {
             kills: b.kills, deaths: b.deaths, assists: b.assists, cs: b.cs,
           })),
           entities: this.entities.serializeEntitiesForSync(),
-        });
+        }, { droppable: true });
       }
     }
 
@@ -3354,7 +3420,10 @@ export class GameEngine {
 
     if (this._needsShaderCompile) {
       this._needsShaderCompile = false;
-      this.renderer.compile(this.scene, this.camera);
+      if (typeof this.renderer.compileAsync === 'function' && (this.time - (this._lastShaderCompileAt || -99)) >= 2.0) {
+        this._lastShaderCompileAt = this.time;
+        this.renderer.compileAsync(this.scene, this.camera).catch(() => {});
+      }
     }
 
     this.renderer.render(this.scene, this.camera);
@@ -3561,6 +3630,17 @@ export class GameEngine {
         }
       } else if (c.isBot && !isClientFollower) {
         updateBotAI(c, this, dt);
+      } else if (c._netTarget && !c.isLocalPlayer && (!c.isBot || isClientFollower)) {
+        const t = c._netTarget;
+        const a = 1 - Math.exp(-18 * dt);
+        c.pos.x += (t.x - c.pos.x) * a;
+        c.pos.y += (t.y - c.pos.y) * a;
+        c.pos.z += (t.z - c.pos.z) * a;
+        const dYaw = Math.atan2(Math.sin(t.yaw - (c.yaw || 0)), Math.cos(t.yaw - (c.yaw || 0)));
+        c.yaw = (c.yaw || 0) + dYaw * a;
+        if (typeof t.pitch === 'number') {
+          c.pitch = (c.pitch || 0) + (t.pitch - (c.pitch || 0)) * a;
+        }
       }
 
       if (c.knockup) {
@@ -3585,7 +3665,10 @@ export class GameEngine {
       const floorY = this.abilities.isoDuel && (c === this.abilities.isoDuel.caster || c === this.abilities.isoDuel.target)
         ? ISO_ARENA_Y
         : this._getSurfaceHeight(c.pos.x, c.pos.z, c.pos.y);
-      if (((c.dashingUntil || 0) > now && c.dashing3D) || (c.hoverUntil || 0) > now) {
+      const isRemoteInterpolated = !c.isLocalPlayer && (!c.isBot || isClientFollower) && !!c._netTarget;
+      if (isRemoteInterpolated) {
+        c.velY = 0;
+      } else if (((c.dashingUntil || 0) > now && c.dashing3D) || (c.hoverUntil || 0) > now) {
         c.velY = 0;
       } else if (c.pos.y > floorY + 0.02 || c.velY > 0) {
         c.velY -= 21 * dt;

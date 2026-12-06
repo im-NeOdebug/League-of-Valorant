@@ -12,6 +12,7 @@ import secrets
 import socket
 import struct
 import time
+from collections import deque
 from dataclasses import dataclass
 from urllib.parse import unquote, urlparse, urlsplit
 
@@ -906,6 +907,21 @@ def claim_account_name(client, raw_name) -> tuple[bool, str | None, str | None]:
     return True, None, None
 
 
+def build_ws_frame(opcode: int, data: bytes) -> bytes:
+    length = len(data)
+    header = bytearray()
+    header.append(0x80 | (opcode & 0x0F))
+    if length < 126:
+        header.append(length)
+    elif length < 65536:
+        header.append(126)
+        header.extend(struct.pack("!H", length))
+    else:
+        header.append(127)
+        header.extend(struct.pack("!Q", length))
+    return bytes(header) + data
+
+
 class ClientConn:
     def __init__(self, client_id, reader, writer, ip="127.0.0.1", is_host=True):
         self.id = client_id
@@ -918,15 +934,110 @@ class ClientConn:
         self.closed = False
         self.replaced = False
         self._write_lock = asyncio.Lock()
+        self._out_queue = deque()
+        self._coalesce_map = {}
+        self._wake = None
+        self._writer_task = None
 
-    async def send_json(self, payload):
+    def _ensure_writer(self):
+        if self.closed or self.writer is None:
+            return
+        if self._wake is None:
+            self._wake = asyncio.Event()
+        if self._writer_task is None or self._writer_task.done():
+            try:
+                loop = asyncio.get_running_loop()
+            except RuntimeError:
+                return
+            self._writer_task = loop.create_task(self._writer_loop())
+
+    def _drain_pending_bytes(self) -> bytearray:
+        buf = bytearray()
+        while self._out_queue:
+            ckey, frame = self._out_queue.popleft()
+            if ckey is not None and self._coalesce_map.get(ckey) is not None:
+                self._coalesce_map.pop(ckey, None)
+            buf.extend(frame)
+        return buf
+
+    def enqueue_frame(self, frame: bytes, coalesce_key: str | None = None) -> bool:
+        if self.closed:
+            return False
+        if coalesce_key is not None:
+            existing = self._coalesce_map.get(coalesce_key)
+            if existing is not None:
+                existing[1] = frame
+                if self._wake is not None:
+                    self._wake.set()
+                self._ensure_writer()
+                return True
+            entry = [coalesce_key, frame]
+            self._coalesce_map[coalesce_key] = entry
+            self._out_queue.append(entry)
+        else:
+            if len(self._out_queue) >= 512:
+                # Evict oldest coalesced state entries first if queue backs up
+                for idx in range(len(self._out_queue)):
+                    if self._out_queue[idx][0] is not None:
+                        evicted = self._out_queue[idx]
+                        del self._out_queue[idx]
+                        self._coalesce_map.pop(evicted[0], None)
+                        break
+            self._out_queue.append([None, frame])
+        if self._wake is None:
+            try:
+                asyncio.get_running_loop()
+                self._wake = asyncio.Event()
+            except RuntimeError:
+                pass
+        if self._wake is not None:
+            self._wake.set()
+        self._ensure_writer()
+        return True
+
+    async def _writer_loop(self):
+        if self._wake is None:
+            self._wake = asyncio.Event()
+        try:
+            while not self.closed:
+                if not self._out_queue:
+                    self._wake.clear()
+                    if not self._out_queue:
+                        await self._wake.wait()
+                    if self.closed:
+                        break
+                batch = self._drain_pending_bytes()
+                if not batch:
+                    continue
+                async with self._write_lock:
+                    if self.closed:
+                        break
+                    self.writer.write(bytes(batch))
+                    await self.writer.drain()
+        except (asyncio.CancelledError, ConnectionResetError, BrokenPipeError, OSError, RuntimeError):
+            pass
+        except Exception:
+            pass
+        finally:
+            if not self.closed and not isinstance(self.writer, type(None)):
+                pass
+
+    def stop_writer(self):
+        self.closed = True
+        if self._wake is not None:
+            self._wake.set()
+        if self._writer_task is not None and not self._writer_task.done():
+            self._writer_task.cancel()
+
+    async def send_json(self, payload, coalesce_key: str | None = None):
         if self.closed:
             return
         try:
             text = json.dumps(payload, separators=(",", ":"))
-            await self.send_ws_frame(0x1, text.encode("utf-8"))
+            frame = build_ws_frame(0x1, text.encode("utf-8"))
+            self.enqueue_frame(frame, coalesce_key=coalesce_key)
         except Exception:
-            self.closed = True
+            self.stop_writer()
 
     async def send_close(self, code: int = 1000, reason: str = ""):
         if self.closed:
@@ -935,27 +1046,22 @@ class ClientConn:
             payload = struct.pack("!H", code) + reason.encode("utf-8")[:120]
             await self.send_ws_frame(0x8, payload)
         except Exception:
-            self.closed = True
+            self.stop_writer()
 
     async def send_ws_frame(self, opcode, data: bytes):
         if self.closed:
             return
-        length = len(data)
-        header = bytearray()
-        header.append(0x80 | (opcode & 0x0F))
-        if length < 126:
-            header.append(length)
-        elif length < 65536:
-            header.append(126)
-            header.extend(struct.pack("!H", length))
-        else:
-            header.append(127)
-            header.extend(struct.pack("!Q", length))
-        async with self._write_lock:
-            if self.closed:
-                return
-            self.writer.write(bytes(header) + data)
-            await self.writer.drain()
+        frame = build_ws_frame(opcode, data)
+        try:
+            async with self._write_lock:
+                if self.closed:
+                    return
+                pending = self._drain_pending_bytes()
+                pending.extend(frame)
+                self.writer.write(bytes(pending))
+                await self.writer.drain()
+        except Exception:
+            self.stop_writer()
 
 
 class Room:
@@ -1083,6 +1189,15 @@ class Room:
 
 
 async def broadcast_room(room, payload, exclude_id=None):
+    mtype = payload.get("type")
+    if mtype == "player_state":
+        coalesce_key = f"ps:{payload.get('senderId', '')}"
+    elif mtype == "world_sync":
+        coalesce_key = "ws"
+    else:
+        coalesce_key = None
+
+    frame = build_ws_frame(0x1, json.dumps(payload, separators=(",", ":")).encode("utf-8"))
     for cid, p in list(room.players.items()):
         if cid == exclude_id:
             continue
@@ -1090,7 +1205,7 @@ async def broadcast_room(room, payload, exclude_id=None):
             continue
         conn = CLIENTS.get(cid)
         if conn and not conn.closed:
-            await conn.send_json(payload)
+            conn.enqueue_frame(frame, coalesce_key=coalesce_key)
 
 
 async def send_name_rejection(client: ClientConn, code: str, raw_name, err_msg: str):
@@ -1499,11 +1614,13 @@ async def read_ws_frame(reader: asyncio.StreamReader):
         raise ValueError("Frame too large")
 
     mask_key = await reader.readexactly(4) if masked else None
-    payload = bytearray(await reader.readexactly(length))
-    if mask_key:
-        for i in range(length):
-            payload[i] ^= mask_key[i & 3]
-    return fin, opcode, bytes(payload)
+    raw_payload = await reader.readexactly(length)
+    if mask_key and length:
+        full_mask = (mask_key * ((length + 3) // 4))[:length]
+        payload = (int.from_bytes(raw_payload, "big") ^ int.from_bytes(full_mask, "big")).to_bytes(length, "big")
+    else:
+        payload = bytes(raw_payload)
+    return fin, opcode, payload
 
 
 async def handle_websocket(
@@ -1530,6 +1647,12 @@ async def handle_websocket(
     )
     writer.write(resp.encode("ascii"))
     await writer.drain()
+    try:
+        sock = writer.get_extra_info("socket")
+        if sock is not None:
+            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+    except OSError:
+        pass
 
     # Synchronous critical section (zero awaits): check resume, supersede old IP connection, bind new connection
     purge_abandoned_state()
@@ -1612,7 +1735,7 @@ async def handle_websocket(
             await old_conn.send_close(4001, "Replaced")
         except Exception:
             pass
-        old_conn.closed = True
+        old_conn.stop_writer()
         try:
             old_conn.writer.close()
         except Exception:
@@ -1690,7 +1813,7 @@ async def handle_websocket(
     except Exception:
         pass
     finally:
-        client.closed = True
+        client.stop_writer()
         if CLIENTS.get(client_id) is client:
             CLIENTS.pop(client_id, None)
         if ACTIVE_CONN_BY_IP.get(client_ip) is client:

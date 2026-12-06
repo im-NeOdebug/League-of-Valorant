@@ -4,6 +4,7 @@ export class NetworkClient {
     this.clientId = null;
     this.room = null;
     this.pingMs = 0;
+    this.jitterMs = 0;
     this.isHostClient = false;
     this.clientIp = null;
     this._superseded = false;
@@ -61,10 +62,11 @@ export class NetworkClient {
       while (this._pendingQueue.length > 0 && ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify(this._pendingQueue.shift()));
       }
+      this.send({ type: 'ping', t: performance.now() });
       if (this._pingTimer) clearInterval(this._pingTimer);
       this._pingTimer = setInterval(() => {
         this.send({ type: 'ping', t: performance.now() });
-      }, 2500);
+      }, 2000);
     };
 
     ws.onmessage = (ev) => {
@@ -80,7 +82,15 @@ export class NetworkClient {
         if (typeof msg.isHost === 'boolean') this.isHostClient = msg.isHost;
         if (msg.clientIp) this.clientIp = msg.clientIp;
       } else if (msg.type === 'pong') {
-        this.pingMs = Math.max(1, Math.round(performance.now() - (msg.t || performance.now())));
+        const rtt = Math.max(1, performance.now() - (msg.t || performance.now()));
+        if (!this.pingMs) {
+          this.pingMs = Math.round(rtt);
+          this.jitterMs = 0;
+        } else {
+          const delta = Math.abs(rtt - this.pingMs);
+          this.jitterMs = Math.round(this.jitterMs * 0.75 + delta * 0.25);
+          this.pingMs = Math.max(1, Math.round(this.pingMs * 0.7 + rtt * 0.3));
+        }
       } else if (msg.type === 'room_created' || msg.type === 'room_joined' || msg.type === 'room_state') {
         this.room = msg.room;
       } else if (msg.type === 'left_room') {
@@ -147,16 +157,19 @@ export class NetworkClient {
     });
   }
 
-  send(obj) {
+  send(obj, { droppable = false } = {}) {
     if (this._superseded) return false;
     const payload = obj && obj.type === 'create_room' && !obj.mapId
       ? { ...obj, mapId: 'summoners_rift' }
       : obj;
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      if (droppable && this.ws.bufferedAmount > 32768) {
+        return false;
+      }
       this.ws.send(JSON.stringify(payload));
       return true;
     }
-    if (this.ws && this.ws.readyState === WebSocket.CONNECTING && payload?.type !== 'ping') {
+    if (!droppable && this.ws && this.ws.readyState === WebSocket.CONNECTING && payload?.type !== 'ping') {
       if (this._pendingQueue.length < 16) this._pendingQueue.push(payload);
       return true;
     }
