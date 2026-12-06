@@ -74,6 +74,18 @@ export class AbilitySystem {
     this.activeDashes.length = 0;
     if (this.isoDuel) this.endIsoDuel('reset');
     this.isoDuel = null;
+    this.vfx?.clearAll?.();
+  }
+
+  cancelDelayedCastsForUnit(unit) {
+    if (!unit || !Array.isArray(this.delayedCasts)) return;
+    for (let i = this.delayedCasts.length - 1; i >= 0; i--) {
+      const dc = this.delayedCasts[i];
+      if (dc?.unit === unit || (dc?.unit && !dc.unit.alive)) {
+        try { dc?.onCancel?.(); } catch (_) {}
+        this.delayedCasts.splice(i, 1);
+      }
+    }
   }
 
   isUnitInIsoDuel(unit) {
@@ -81,26 +93,20 @@ export class AbilitySystem {
   }
 
   _spawnIsoArenaWall({ x, z, width, halfDepth = 0.45, height = 6.2, createdAt, until, color = 0xa855f7 }) {
-    const grp = new THREE.Group();
-    // Fully opaque core: Kill Contract walls block all sight until they drop
-    const core = new THREE.Mesh(
-      new THREE.BoxGeometry(width, height, halfDepth * 2),
-      new THREE.MeshBasicMaterial({ color: 0x3b0f7a })
-    );
-    core.position.y = height * 0.5;
-    const frame = new THREE.Mesh(
-      new THREE.BoxGeometry(width + 0.08, height + 0.08, halfDepth * 2 + 0.08),
-      new THREE.MeshBasicMaterial({
-        color,
-        wireframe: true,
-        transparent: true,
-        opacity: 0.9,
-      })
-    );
-    frame.position.y = height * 0.5;
-    grp.add(core, frame);
+    const grp = this.vfx?.createIsoArenaWallMesh
+      ? this.vfx.createIsoArenaWallMesh(width, height, halfDepth * 2, color)
+      : new THREE.Group();
+    if (grp.children.length === 0) {
+      const core = new THREE.Mesh(
+        new THREE.BoxGeometry(width, height, halfDepth * 2),
+        new THREE.MeshBasicMaterial({ color: 0x3b0f7a })
+      );
+      core.position.y = height * 0.5;
+      grp.add(core);
+    }
     grp.position.set(x, ISO_ARENA_Y, z);
     this.game.scene.add(grp);
+    this.vfx?.trackAnimatedGroup?.(grp);
     this.walls.push({
       x,
       z,
@@ -253,8 +259,8 @@ export class AbilitySystem {
     this.game.scene.remove(obj);
     const disposeRec = (node) => {
       if (!node || node.userData?.preserveSharedAssets) return;
-      if (node.geometry) node.geometry.dispose();
-      if (node.material) {
+      if (node.geometry && !node.userData?.sharedGeometry) node.geometry.dispose();
+      if (node.material && !node.userData?.sharedMaterial) {
         if (Array.isArray(node.material)) node.material.forEach((m) => m.dispose());
         else node.material.dispose();
       }
@@ -403,6 +409,9 @@ export class AbilitySystem {
     const perpZ = (tx - sx) / dLen;
 
     const mesh = this.vfx.createThrownOrb(element, color, { style: opts.orbStyle || null });
+    if (mesh.userData?.orientToVelocity) {
+      mesh.lookAt(sx + vx, sy + vy, sz + vz);
+    }
     mesh.position.set(sx, sy, sz);
     this.game.scene.add(mesh);
     const reticleMesh = this.vfx.createLandingReticle(tx, tz, opts.reticleRadius || 3.5, color);
@@ -603,7 +612,9 @@ export class AbilitySystem {
 
   spawnChamberSlowField(owner, x, z, radius = 5.5, duration = 4.0) {
     const now = this.game.time;
-    const zm = this.vfx.createElementalZone('cosmic', radius, 0xfacc15, { pulseStyle: 'ice_slow' });
+    const zm = this.vfx.createChamberSlowField
+      ? this.vfx.createChamberSlowField(radius, 0xfacc15, { duration })
+      : this.vfx.createElementalZone('cosmic', radius, 0xfacc15, { pulseStyle: 'chamber_gold', agentId: 'chamber', duration });
     zm.position.set(x, 0, z);
     this.game.scene.add(zm);
     this.vfx.trackAnimatedGroup(zm);
@@ -615,8 +626,8 @@ export class AbilitySystem {
     });
   }
 
-  _spawnRingVfx(x, y, z, radius, color, duration = 0.5, element = 'electric') {
-    this.vfx.spawnImpactBurst(x, y, z, radius, element, color, duration);
+  _spawnRingVfx(x, y, z, radius, color, duration = 0.5, element = 'electric', opts = {}) {
+    this.vfx.spawnImpactBurst(x, y, z, radius, element, color, duration, opts);
   }
 
   _spawnBeamVfx(start, end, color, radius = 0.25, duration = 0.35, element = 'electric') {
@@ -1100,6 +1111,7 @@ export class AbilitySystem {
         this.game.triggerFirstPersonAbilityAnim?.('yoru_mask', color, { duration: 1.0 });
       }
       this.delayedCasts.push({
+        unit,
         executeAt: now + 1.0,
         onExecute: () => {
           unit.yoruExiting = false;
@@ -1440,8 +1452,8 @@ export class AbilitySystem {
           recalcStats(unit);
           this.setAbilityActiveDuration(unit, slotKey, uDur, now);
         }
-        this._spawnRingVfx(unit.pos.x, 0, unit.pos.z, 2.8, color, 0.48, elem);
-        this.vfx.spawnDashWindTrail(unit.pos, -Math.sin(unit.yaw), -Math.cos(unit.yaw), color);
+        this._spawnRingVfx(unit.pos.x, 0, unit.pos.z, 2.8, color, 0.48, elem, { agentId: unit.agent?.id, slotKey });
+        this.vfx.spawnDashWindTrail(unit.pos, -Math.sin(unit.yaw), -Math.cos(unit.yaw), color, unit.agent?.id, elem);
         break;
       }
 
@@ -1507,9 +1519,12 @@ export class AbilitySystem {
           ax = unit.pos.x + dir.x * 2.0;
           az = unit.pos.z + dir.z * 2.0;
         }
-        const mesh = this.vfx.createThrownOrb(elem, color);
+        const mesh = this.vfx.createAnchorBeaconMesh
+          ? this.vfx.createAnchorBeaconMesh(unit.agent?.id, color)
+          : this.vfx.createThrownOrb(elem, color);
         mesh.position.set(ax, getGroundHeight(ax, az) + 1.0, az);
         this.game.scene.add(mesh);
+        this.vfx.trackAnimatedGroup?.(mesh);
         const anchorDur = p.duration || 12;
         this.anchors.set(`${unit.id}_${slotKey}`, {
           x: ax, z: az, until: now + anchorDur,
@@ -1581,6 +1596,7 @@ export class AbilitySystem {
             this.vfx.spawnSkySmokeDrop(tgt.x, tgt.z, r, color, dropDur);
           }
           this.delayedCasts.push({
+            unit,
             executeAt: now + dropDur,
             onExecute: () => {
               if (unit.alive || unit.agent?.id === 'clove') spawnSmokeAt(tgt.x, tgt.z);
@@ -1671,11 +1687,12 @@ export class AbilitySystem {
         const dur = p.duration || 9.0;
         this.setAbilityActiveDuration(unit, slotKey, dur, now);
         const yawSnap = unit.yaw;
-        const mesh = this.vfx.createDeadlockBarrierMesh(w, h);
+        const mesh = this.vfx.createDeadlockBarrierMesh(w, h, color);
         mesh.position.set(tgt.x, 0, tgt.z);
         mesh.rotation.y = yawSnap;
         this.game.scene.add(mesh);
-        this._spawnRingVfx(tgt.x, 0.2, tgt.z, 3.5, 0x38bdf8, 0.5, 'electric');
+        this.vfx.trackAnimatedGroup?.(mesh);
+        this._spawnRingVfx(tgt.x, 0.2, tgt.z, 3.5, 0x38bdf8, 0.5, 'electric', { agentId: 'deadlock', slotKey });
         const dlWall = {
           x: tgt.x,
           z: tgt.z,
@@ -1757,6 +1774,7 @@ export class AbilitySystem {
           this.game.triggerFirstPersonAbilityAnim?.('yoru_mask', color, { duration: castDelay });
         }
         this.delayedCasts.push({
+          unit,
           executeAt: now + castDelay,
           onExecute: () => {
             if (!unit.alive) return;
@@ -1770,6 +1788,7 @@ export class AbilitySystem {
             unit.stunUntil = 0;
             unit.buffs.push({ msBoost: p.msBoost || 0.45, until: tNow + dur });
             recalcStats(unit);
+            this.vfx.spawnBuffAura?.(unit.pos, 'yoru', 'shadow', 0x2563eb, Math.min(1.2, dur * 0.25), { slotKey });
             this._spawnRingVfx(unit.pos.x, 0.5, unit.pos.z, 3.2, 0x1d4ed8, 0.55, 'shadow');
             soundEngine.playAbility('blink', this._audioCtx(unit, slotKey, ab, { skipVoice: true }));
           },
@@ -1811,9 +1830,7 @@ export class AbilitySystem {
         const flatLen = Math.hypot(dir.x, dir.z) || 1;
         const ux = dir.x / flatLen;
         const uz = dir.z / flatLen;
-        const endPos = new THREE.Vector3(unit.pos.x + ux * range, 1.3, unit.pos.z + uz * range);
         this.vfx.spawnOmenParanoia?.(unit.pos.x, unit.pos.z, ux, uz, range, rad, 0.55);
-        this._spawnBeamVfx(new THREE.Vector3(unit.pos.x, 1.3, unit.pos.z), endPos, 0x4c1d95, rad * 0.72, 0.55, 'shadow');
         for (const t of this.game.getEnemyTargets(unit.team)) {
           if (!t.alive) continue;
           const vx = t.pos.x - unit.pos.x;
@@ -1852,6 +1869,7 @@ export class AbilitySystem {
         if (isDouble) {
           unit.hoverUntil = now + (p.doubleDelay || 0.7);
           this.delayedCasts.push({
+            unit,
             executeAt: now + (p.doubleDelay || 0.7),
             onExecute: () => {
               if (!unit.alive) return;
@@ -1871,25 +1889,21 @@ export class AbilitySystem {
         const ex = unit.pos.x + dir.x * dist;
         const ey = Math.max(1.8, unit.pos.y + 1.85 + dir.y * dist * 0.6);
         const ez = unit.pos.z + dir.z * dist;
-        const eyeMesh = new THREE.Group();
-        const orb = new THREE.Mesh(
-          new THREE.SphereGeometry(0.42, 16, 14),
-          new THREE.MeshStandardMaterial({ color: 0x9333ea, emissive: 0xc084fc, emissiveIntensity: 1.4, roughness: 0.2 })
-        );
-        const pupil = new THREE.Mesh(
-          new THREE.SphereGeometry(0.18, 10, 10),
-          new THREE.MeshBasicMaterial({ color: 0x09090b })
-        );
-        pupil.position.z = 0.34;
-        const ring = new THREE.Mesh(
-          new THREE.TorusGeometry(0.58, 0.04, 6, 20),
-          new THREE.MeshBasicMaterial({ color: 0xf43f5e })
-        );
-        eyeMesh.add(orb, pupil, ring);
+        const eyeMesh = this.vfx.createReynaLeerEyeMesh
+          ? this.vfx.createReynaLeerEyeMesh(color)
+          : new THREE.Group();
+        if (eyeMesh.children.length === 0) {
+          const orb = new THREE.Mesh(
+            new THREE.SphereGeometry(0.42, 16, 14),
+            new THREE.MeshStandardMaterial({ color: 0x9333ea, emissive: 0xc084fc, emissiveIntensity: 1.4, roughness: 0.2 })
+          );
+          eyeMesh.add(orb);
+        }
         eyeMesh.position.set(ex, ey, ez);
         this.game.scene.add(eyeMesh);
+        this.vfx.trackAnimatedGroup?.(eyeMesh);
         const blindRad = p.blindRadius || 40.0;
-        this._spawnRingVfx(ex, 0.2, ez, blindRad, color, 0.5, 'shadow');
+        this._spawnRingVfx(ex, 0.2, ez, blindRad, color, 0.5, 'shadow', { agentId: 'reyna', slotKey });
         const reticleMesh = this.vfx.createLandingReticle(ex, ez, blindRad, color);
         if (reticleMesh?.material) reticleMesh.material.opacity = 0.42;
         const hitSet = new Set();
@@ -1929,7 +1943,8 @@ export class AbilitySystem {
           }
         }
         target.hp = Math.min(target.maxHp, target.hp + Math.round(healAmt));
-        this._spawnRingVfx(target.pos.x, 0.3, target.pos.z, 2.4, 0x22c55e, 0.55, 'heal');
+        this.vfx.spawnSageHealOrb?.(unit.pos, target.pos, 0.65);
+        this._spawnRingVfx(target.pos.x, 0.3, target.pos.z, 2.4, 0x22c55e, 0.55, 'heal', { agentId: 'sage', slotKey });
         break;
       }
 
@@ -1974,7 +1989,7 @@ export class AbilitySystem {
         const ez = unit.pos.z + dir.z * dist;
         const r = isFade ? (p.revealRadius || 40.0) : (p.radius || 40.0);
         const orb = isFade
-          ? this.vfx.createThrownOrb(elem, color)
+          ? this.vfx.createThrownOrb(elem, color, { style: 'fade_haunt' })
           : this.vfx.createPetMesh('gekko_dizzy', color);
         orb.position.set(ex, ey, ez);
         if (!isFade) orb.rotation.y = Math.atan2(dir.x, dir.z);
@@ -1984,6 +1999,7 @@ export class AbilitySystem {
         const hauntDur = p.duration || 6.0;
         if (isFade) this.setAbilityActiveDuration(unit, slotKey, p.delay || 0.5, now);
         this.delayedCasts.push({
+          unit,
           executeAt: now + (p.delay || 0.5),
           onCancel: () => {
             this._disposeObject(orb);
@@ -1994,7 +2010,7 @@ export class AbilitySystem {
             this._disposeObject(reticle);
             if (isFade) this.setAbilityActiveDuration(unit, slotKey, hauntDur, this.game.time);
             if (!isFade) soundEngine.playAbility('flash', { agentId: unit.agent?.id, slotKey, isLocal: !!unit.isLocalPlayer, dist: this._distToLocal({ x: ex, z: ez }), skipVoice: true });
-            this._spawnRingVfx(ex, 0.5, ez, r, color, 0.6, elem);
+            this._spawnRingVfx(ex, 0.5, ez, r, color, 0.6, elem, { style: isFade ? 'fade_haunt' : 'gekko_dizzy', agentId: unit.agent?.id, slotKey });
             let fadeSpotted = 0;
             for (const t of this.game.getEnemyTargets(unit.team)) {
               if (!t.alive || (!t.isChampion && !t.isDummy)) continue;
@@ -2010,7 +2026,11 @@ export class AbilitySystem {
                   if (t.isChampion || t.isDummy) fadeSpotted++;
                 } else {
                   this._applyCC(unit, t, 'blind', p.ccDur || 1.8);
-                  this._spawnBeamVfx(new THREE.Vector3(ex, ey, ez), new THREE.Vector3(t.pos.x, 1.4, t.pos.z), 0x38bdf8, 0.14, 0.3, 'water');
+                  if (this.vfx.spawnGekkoDizzyBolt) {
+                    this.vfx.spawnGekkoDizzyBolt(new THREE.Vector3(ex, ey, ez), new THREE.Vector3(t.pos.x, 1.4, t.pos.z), 0.28);
+                  } else {
+                    this._spawnBeamVfx(new THREE.Vector3(ex, ey, ez), new THREE.Vector3(t.pos.x, 1.4, t.pos.z), 0x38bdf8, 0.14, 0.3, 'water');
+                  }
                 }
               }
             }
@@ -2065,6 +2085,7 @@ export class AbilitySystem {
         unit.steveShieldReduce = p.dmgReduce || 0.30;
         this.setAbilityActiveDuration(unit, slotKey, dur, now);
         this.game.attachSteveShield?.(unit, true);
+        this.vfx.spawnBuffAura?.(unit.pos, 'steve', 'earth', 0x38bdf8, Math.min(1.0, dur * 0.2), { slotKey });
         break;
       }
 
@@ -2091,6 +2112,7 @@ export class AbilitySystem {
         const msBoost = (p.msFlat || 30) / Math.max(300, unit.agent?.baseStats?.ms || 342);
         unit.buffs.push({ hpFlat: bonusHp, adBoost: adPct, msBoost, armorBonus: resist, until: now + dur });
         recalcStats(unit);
+        this.vfx.spawnBuffAura?.(unit.pos, 'steve', 'electric', 0x22d3ee, Math.min(1.2, dur * 0.2), { slotKey });
         this._spawnRingVfx(unit.pos.x, 0.3, unit.pos.z, 3.8, 0x22d3ee, 0.7, 'electric');
         if (unit.isLocalPlayer) {
           this.game.hud?.showAnnouncement('CHIẾN THẦN SINH TỒN!', '+30% Máu tối đa, Hồi máu/s, +AD, +Tốc chạy & Song giáp (20s)!', unit.agent, null);
@@ -2108,8 +2130,10 @@ export class AbilitySystem {
           _flashVoicePlayed = true;
           if (p.blackShockwave) {
             this.vfx.spawnBlackShockwave(lx, lz, rad);
+          } else if (unit.agent?.id === 'yoru' && slotKey === 'Q' && this.vfx.spawnYoruFlashBurst) {
+            this.vfx.spawnYoruFlashBurst(lx, 0.8, lz, rad, color, 0.6);
           } else {
-            this._spawnRingVfx(lx, 0.8, lz, rad, color, 0.6, elem);
+            this._spawnRingVfx(lx, 0.8, lz, rad, color, 0.6, elem, { agentId: unit.agent?.id, slotKey });
           }
           this._hitEnemyUnitsInRadius(unit, lx, lz, rad, dmg, 'magic', {
             cc: isNear ? 'nearsight' : 'blind',
@@ -2127,12 +2151,20 @@ export class AbilitySystem {
           _flashVoicePlayed = true;
           const isPhoenixCurve = unit.agent?.id === 'phoenix' && slotKey === 'E';
           const isBreachFlash = unit.agent?.id === 'breach' && slotKey === 'Q';
+          const flashAid = unit.agent?.id;
+          const flashOrbStyle = isPhoenixCurve ? 'phoenix_curveball'
+            : flashAid === 'waylay' ? 'waylay_light'
+            : flashAid === 'kayo' ? 'kayo_frag'
+            : isBreachFlash ? 'raze_paint'
+            : flashAid === 'yoru' ? 'neon_bolt'
+            : null;
           this._launchParabolicThrow(unit, tgt.x, tgt.z, elem, color, detonateFlash, {
             reticleRadius: rad * 0.55,
             bounceOnWall: !!p.bounceOnWall,
             flightTime: (isPhoenixCurve || isBreachFlash) ? 0.45 : undefined,
             lateralCurve: isPhoenixCurve ? (opts.rightClick ? -3.2 : 3.2) : 0,
             pierceWalls: isBreachFlash,
+            orbStyle: flashOrbStyle,
           });
         } else {
           detonateFlash(tgt.x, tgt.z);
@@ -2172,13 +2204,19 @@ export class AbilitySystem {
             });
           } else if (isHarborCascade) {
             this.vfx.spawnHarborCascadeWave?.(ox, oz, ux, uz, width, range, 1.2);
+          } else if (unit.agent?.id === 'miks' && this.vfx.spawnMiksBassquake) {
+            this.vfx.spawnMiksBassquake(ox, oz, ux, uz, range, width, 0.72);
+          } else if (unit.agent?.id === 'iso' && this.vfx.spawnIsoUndercut) {
+            this.vfx.spawnIsoUndercut(ox, oz, ux, uz, range, width, 0.62);
+          } else if (unit.agent?.id === 'waylay' && this.vfx.spawnWaylayConvergentPaths) {
+            this.vfx.spawnWaylayConvergentPaths(ox, oz, ux, uz, range, width, 0.75);
           } else {
             const endPos = new THREE.Vector3(ox + ux * range, 1.0, oz + uz * range);
             this._spawnBeamVfx(new THREE.Vector3(ox, 1.0, oz), endPos, color, width * 0.32, 0.48, elem);
             for (let k = 1; k <= 4; k++) {
               const sx = ox + ux * (range * (k / 4.2));
               const sz = oz + uz * (range * (k / 4.2));
-              this.vfx.spawnImpactBurst(sx, 0.2, sz, width * 0.65, elem, color, 0.45);
+              this.vfx.spawnImpactBurst(sx, 0.2, sz, width * 0.65, elem, color, 0.45, { agentId: unit.agent?.id, slotKey });
             }
           }
           const tNow = this.game.time;
@@ -2243,6 +2281,7 @@ export class AbilitySystem {
           warnGrp.rotation.y = Math.atan2(ux, uz);
           this.game.scene.add(warnGrp);
           this.delayedCasts.push({
+            unit,
             executeAt: now + effectiveDelay,
             onExecute: () => {
               this._disposeObject(warnGrp);
@@ -2293,6 +2332,7 @@ export class AbilitySystem {
         const wRad = (p.width || 7.0) * 0.75;
         const dmgType = p.dmgType || 'magic';
         const hitTotals = new Map();
+        this.vfx.spawnTejoArmageddonCorridor?.(ox, oz, ux, uz, p.range || 36, p.width || 7.0, waves, color);
         for (let i = 0; i < waves; i++) {
           const mx = Math.max(-114, Math.min(114, ox + ux * (i * stepDist)));
           const mz = Math.max(-114, Math.min(114, oz + uz * (i * stepDist)));
@@ -2405,6 +2445,7 @@ export class AbilitySystem {
           const starDelay = 0.42;
           this.vfx.spawnAstraStarPlacement?.(tgt.x, tgt.z, color, starDelay);
           this.delayedCasts.push({
+            unit,
             executeAt: now + starDelay,
             onExecute: () => {
               if (!unit.alive) return;
@@ -2435,6 +2476,7 @@ export class AbilitySystem {
                 const cx = lx + Math.cos(ang) * 2.8;
                 const cz = lz + Math.sin(ang) * 2.8;
                 this.delayedCasts.push({
+                  unit,
                   executeAt: this.game.time + cDelay,
                   onExecute: () => {
                     soundEngine.playAbility('explosion', { agentId: 'raze', slotKey: 'E', isLocal: !!unit.isLocalPlayer, dist: this._distToLocal({ x: cx, z: cz }), skipVoice: true });
@@ -2444,21 +2486,44 @@ export class AbilitySystem {
                 });
               }
             }
-          }, { reticleRadius: rad * 0.65, detonateOnHit: true, orbStyle: isCloveQ ? 'clove_orb' : null });
+          }, {
+            reticleRadius: rad * 0.65,
+            detonateOnHit: true,
+            orbStyle: isCloveQ ? 'clove_orb'
+              : (unit.agent?.id === 'raze' && slotKey === 'E') ? 'raze_paint'
+              : (unit.agent?.id === 'tejo' && (slotKey === 'C' || slotKey === 'Q')) ? 'tejo_sticky'
+              : null,
+          });
         } else {
-          const mesh = this.vfx.createThrownOrb(elem, color);
+          const aid = unit.agent?.id;
+          const projStyle = ab.kind === 'hook' ? 'deadlock_hook'
+            : (aid === 'sova' && slotKey === 'Q') ? 'sova_shock'
+            : (aid === 'sova' && slotKey === 'E') ? 'sova_recon'
+            : (aid === 'mario' && slotKey === 'Q') ? 'mario_fireball'
+            : (aid === 'kirby' && slotKey === 'E') ? 'kirby_star'
+            : (aid === 'neon' && slotKey === 'Q') ? 'neon_bolt'
+            : null;
+          const mesh = this.vfx.createThrownOrb(elem, color, { style: projStyle });
+          const pSpeed = p.speed || 32;
+          const pvx = dir.x * pSpeed;
+          const pvy = dir.y * pSpeed;
+          const pvz = dir.z * pSpeed;
           mesh.position.set(unit.pos.x, 1.4, unit.pos.z);
+          if (mesh.userData?.orientToVelocity) {
+            mesh.lookAt(unit.pos.x + pvx, 1.4 + pvy, unit.pos.z + pvz);
+          }
           this.game.scene.add(mesh);
           this.projectiles.push({
             owner: unit, team: unit.team, slotKey, x: unit.pos.x, y: 1.4, z: unit.pos.z,
-            vx: dir.x * (p.speed || 32), vy: dir.y * (p.speed || 32), vz: dir.z * (p.speed || 32),
+            vx: pvx, vy: pvy, vz: pvz,
             dist: 0, maxRange: p.range || 28,
             radius: p.radius || 5.0, dmg, dmgType: p.dmgType || 'magic',
             cc: p.cc, ccDur: p.ccDur || 1.8,
             isHook: ab.kind === 'hook', pullCenter: !!p.pullCenter,
             aoeOnHit: ab.kind === 'projectile_aoe',
             knockback: !!p.knockback, tntExplosion: !!p.tntExplosion,
-            isNeonBolt: unit.agent?.id === 'neon' && slotKey === 'Q',
+            isNeonBolt: aid === 'neon' && slotKey === 'Q',
+            orientToVelocity: !!mesh.userData?.orientToVelocity,
             element: elem, color, mesh,
           });
         }
@@ -2693,16 +2758,27 @@ export class AbilitySystem {
           soundEngine.playAbility(ab.kind === 'zone_dot' ? 'explosion' : 'generic', this._audioCtx(unit, slotKey, ab, { skipVoice: _zoneVoicePlayed }));
           _zoneVoicePlayed = true;
           this.setAbilityActiveDuration(unit, slotKey, dur, this.game.time);
-          const zm = this.vfx.createElementalZone(zoneElem, rad, color, { pillar: !!p.pillar, pulseStyle: p.pulseStyle });
+          const zm = this.vfx.createElementalZone(zoneElem, rad, color, {
+            pillar: !!p.pillar,
+            pulseStyle: p.pulseStyle,
+            agentId: unit.agent?.id,
+            slotKey,
+            fpProp: p.fpProp,
+            healSelf: !!p.healSelf,
+            isBuffZone: ab.kind === 'zone_buff',
+            smokeEffect: !!p.smokeEffect,
+            viperPit: !!p.viperPit,
+            duration: dur,
+          });
           zm.position.set(lx, 0, lz);
           if (p.fpProp === 'miks_grenade') {
             loadMiksGrenadeMesh().then((gMesh) => zm.add(gMesh)).catch(() => {});
           }
           this.game.scene.add(zm);
           this.vfx.trackAnimatedGroup(zm);
-          this._spawnRingVfx(lx, 0, lz, rad * 0.85, color, 0.55, zoneElem);
+          this._spawnRingVfx(lx, 0, lz, rad * 0.85, color, 0.55, zoneElem, { agentId: unit.agent?.id, slotKey });
           if (p.pulseStyle === 'stim_beacon') {
-            this.vfx.spawnDashWindTrail(new THREE.Vector3(lx, 0.5, lz), 0, -1, 0xfacc15);
+            this.vfx.spawnDashWindTrail(new THREE.Vector3(lx, 0.5, lz), 0, -1, 0xfacc15, 'brimstone', 'ordnance');
           }
           if (p.pulseStyle === 'shadow_seize') {
             const trapped = this.game.getEnemyTargets(unit.team).filter(
@@ -2734,12 +2810,16 @@ export class AbilitySystem {
             owner: unit, mesh: zm,
           });
           if (p.smokeEffect) {
-            const dome = this.vfx.createElementalSmoke(elem, rad, color);
+            const dome = this.vfx.createElementalSmoke(elem, rad, color, unit.agent?.id || 'viper');
             dome.position.set(lx, 0, lz);
             this.game.scene.add(dome);
+            this.vfx.trackAnimatedGroup(dome);
             this.smokes.push({
-              x: lx, z: lz, radius: rad, until: this.game.time + dur,
-              mesh: dome, owner: unit, dmgPerSec: 0, apRatio: 0, blockBullets: false, nextTick: this.game.time + 99,
+              x: lx, z: lz, radius: rad,
+              createdAt: this.game.time,
+              duration: dur,
+              until: this.game.time + dur,
+              mesh: dome, owner: unit, slotKey, dmgPerSec: 0, apRatio: 0, blockBullets: false, nextTick: this.game.time + 99,
             });
             unit.buffs.push({ asBoost: 0.25, until: this.game.time + dur });
             recalcStats(unit);
@@ -2764,17 +2844,27 @@ export class AbilitySystem {
           }
           soundEngine.playAbility('generic', this._audioCtx(unit, slotKey, ab));
           _zoneVoicePlayed = true;
-          const warnGrp = new THREE.Group();
-          const warnDisc = new THREE.Mesh(
-            new THREE.CircleGeometry(rad, 40),
-            new THREE.MeshBasicMaterial({ color: isBreachAftershock ? 0xf97316 : 0xef4444, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false })
-          );
-          warnDisc.rotation.x = -Math.PI / 2;
-          warnDisc.position.set(zx, 0.12, zz);
-          const warnRing = this.vfx.createLandingReticle(zx, zz, rad, isBreachAftershock ? 0xf97316 : 0xef4444);
-          warnGrp.add(warnDisc, warnRing);
+          const teleStyle = isBreachAftershock
+            ? 'breach_aftershock'
+            : (unit.agent?.id === 'brimstone' ? 'orbital_laser' : (p.pulseStyle || elem || 'default'));
+          const teleCol = isBreachAftershock ? 0xf97316 : (color || 0xef4444);
+          const warnGrp = this.vfx.createZoneTelegraph
+            ? this.vfx.createZoneTelegraph(teleStyle, rad, teleCol, { duration: castDelay })
+            : new THREE.Group();
+          if (warnGrp.children.length === 0) {
+            const warnDisc = new THREE.Mesh(
+              new THREE.CircleGeometry(rad, 40),
+              new THREE.MeshBasicMaterial({ color: teleCol, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false })
+            );
+            warnDisc.rotation.x = -Math.PI / 2;
+            warnDisc.position.y = 0.12;
+            warnGrp.add(warnDisc);
+          }
+          warnGrp.position.set(zx, 0, zz);
           this.game.scene.add(warnGrp);
+          this.vfx.trackAnimatedGroup?.(warnGrp);
           this.delayedCasts.push({
+            unit,
             executeAt: now + castDelay,
             onExecute: () => {
               this._disposeObject(warnGrp);
@@ -2784,7 +2874,19 @@ export class AbilitySystem {
         } else if ((p.range || 0) > 0 && !p.pillar) {
           soundEngine.playAbility('generic', this._audioCtx(unit, slotKey, ab));
           _zoneVoicePlayed = true;
-          this._launchParabolicThrow(unit, zx, zz, zoneElem, color, deployZone, { reticleRadius: rad * 0.65 });
+          const zAid = unit.agent?.id;
+          const zoneOrbStyle = p.pulseStyle === 'gekko_mosh' ? 'gekko_mosh'
+            : p.pulseStyle === 'kayo_frag' ? 'kayo_frag'
+            : p.pulseStyle === 'astra_well' ? 'astra_star'
+            : p.pulseStyle === 'waylay_saturate' ? 'waylay_light'
+            : (zAid === 'brimstone' && slotKey === 'Q') ? 'brimstone_molly'
+            : zAid === 'phoenix' ? 'phoenix_fire'
+            : zAid === 'viper' ? 'viper_vial'
+            : zAid === 'killjoy' ? 'tejo_sticky'
+            : zAid === 'fade' ? 'fade_haunt'
+            : zAid === 'clove' ? 'clove_orb'
+            : null;
+          this._launchParabolicThrow(unit, zx, zz, zoneElem, color, deployZone, { reticleRadius: rad * 0.65, orbStyle: zoneOrbStyle });
         } else {
           deployZone(zx, zz);
         }
@@ -2899,8 +3001,11 @@ export class AbilitySystem {
         if (p.reloadBoost && unit.ammo !== undefined) unit.ammo = unit.maxAmmo;
         if (unit.agent.id === 'veto' && p.immuneCC) {
           unit.ultFormUntil = now + dur;
-          this.vfx.spawnImpactBurst(unit.pos.x, 0.5, unit.pos.z, 5.5, 'shadow', 0xa855f7, 0.85);
-          this.vfx.spawnElementalBeam(new THREE.Vector3(unit.pos.x, 0, unit.pos.z), new THREE.Vector3(unit.pos.x, 12, unit.pos.z), 'shadow', 0x22d3ee, 0.45, 0.7);
+          if (this.vfx.spawnVetoEvolutionBurst) {
+            this.vfx.spawnVetoEvolutionBurst(unit.pos, 0.85);
+          } else {
+            this.vfx.spawnImpactBurst(unit.pos.x, 0.5, unit.pos.z, 5.5, 'shadow', 0xa855f7, 0.85);
+          }
           if (unit.isLocalPlayer) {
             this.game.hud?.showAnnouncement('TIẾN HÓA TỐI THƯỢNG!', 'Veto hóa quái vật đột biến miễn nhiễm khống chế!', unit.agent, null);
           }
@@ -2915,7 +3020,10 @@ export class AbilitySystem {
         });
         recalcStats(unit);
         this.setAbilityActiveDuration(unit, slotKey, dur, now);
-        this._spawnRingVfx(unit.pos.x, 0, unit.pos.z, 3.2, color, 0.55, elem);
+        if (this.vfx.spawnBuffAura) {
+          this.vfx.spawnBuffAura(unit.pos, unit.agent?.id, elem, color, Math.min(1.1, dur * 0.4), { slotKey });
+        }
+        this._spawnRingVfx(unit.pos.x, 0, unit.pos.z, 3.2, color, 0.55, elem, { agentId: unit.agent?.id, slotKey });
         break;
       }
 
@@ -2928,7 +3036,8 @@ export class AbilitySystem {
         unit.freddyQSlowDur = p.ccDur || 2.0;
         unit.freddyQRank = effRank;
         this.setAbilityActiveDuration(unit, slotKey, dur, now);
-        this._spawnRingVfx(unit.pos.x, 0.25, unit.pos.z, 2.8, 0xdc2626, 0.45, 'shadow');
+        this.vfx.spawnBuffAura?.(unit.pos, 'freddy', 'shadow', 0xdc2626, 0.8, { slotKey });
+        this._spawnRingVfx(unit.pos.x, 0.25, unit.pos.z, 2.8, 0xdc2626, 0.45, 'shadow', { agentId: 'freddy', slotKey });
         break;
       }
 
@@ -2960,6 +3069,7 @@ export class AbilitySystem {
         });
         this.setAbilityActiveDuration(unit, slotKey, dur, now);
         recalcStats(unit);
+        this.vfx.spawnBuffAura?.(unit.pos, 'freddy', 'shadow', 0xdc2626, Math.min(1.2, dur * 0.2), { slotKey });
         break;
       }
 
@@ -2987,18 +3097,24 @@ export class AbilitySystem {
         if (p.dmgEnemies) {
           this._hitEnemyUnitsInRadius(unit, unit.pos.x, unit.pos.z, rad, p.dmgEnemies + (p.apRatio || 0.6) * (unit.stats?.ap || 0), 'magic', { cc: p.cc, ccDur: p.ccDur });
         }
-        this._spawnRingVfx(unit.pos.x, 0, unit.pos.z, ab.kind === 'aoe_heal' ? rad : 3.4, color, 0.65, elem);
+        this._spawnRingVfx(unit.pos.x, 0, unit.pos.z, ab.kind === 'aoe_heal' ? rad : 3.4, color, 0.65, elem, {
+          agentId: unit.agent?.id,
+          slotKey,
+          style: unit.agent?.id === 'kirby' ? 'kirby_tomato' : undefined,
+        });
         break;
       }
 
       case 'resurrect': {
         soundEngine.playAbility('heal', this._audioCtx(unit, slotKey, ab));
+        let revPos = unit.pos;
         const deadAlly = this.game.champions.find((c) => c.team === unit.team && !c.alive);
         if (deadAlly) {
           this.game.respawnChampion(deadAlly, unit.pos.x + 2, unit.pos.z + 2);
           deadAlly.hp = Math.round(deadAlly.maxHp * (p.healPct || 0.7));
           deadAlly.shield = (deadAlly.shield || 0) + (p.shield || 300);
           deadAlly.shieldUntil = now + 5.0;
+          revPos = deadAlly.pos;
           this.game.hud?.showAnnouncement('HỒI SINH!', `${unit.agent.name} đã hồi sinh ${deadAlly.agent.name}`, unit.agent, deadAlly.agent);
         } else {
           for (const ally of this.game.getAllies(unit.team)) {
@@ -3009,7 +3125,8 @@ export class AbilitySystem {
             }
           }
         }
-        this._spawnRingVfx(unit.pos.x, 0, unit.pos.z, 6.0, color, 0.75, elem);
+        this.vfx.spawnSageResurrection?.(revPos, 1.1);
+        this._spawnRingVfx(revPos.x, 0, revPos.z, 6.0, color, 0.75, elem, { agentId: unit.agent?.id, slotKey });
         break;
       }
 
@@ -3023,9 +3140,10 @@ export class AbilitySystem {
         const castZ = unit.pos.z;
         this.vfx.spawnIsoUltSweep?.(unit.pos, unit.yaw, width, range);
         this.delayedCasts.push({
+          unit,
           executeAt: now + 1.0,
           onExecute: () => {
-            if (!unit.alive) return;
+            if (!unit.alive || unit.agent?.id !== 'iso') return;
             const tNow = this.game.time;
             const candidates = [
               ...this.game.champions,
@@ -3108,7 +3226,11 @@ export class AbilitySystem {
     const width = su.width || 3.5;
     const start = new THREE.Vector3(unit.pos.x, 1.5, unit.pos.z);
     const end = start.clone().addScaledVector(dir, range);
-    this._spawnBeamVfx(start, end, su.color || 0x38bdf8, 0.58, 0.42, 'electric');
+    if (this.vfx.spawnSovaFuryBeam) {
+      this.vfx.spawnSovaFuryBeam(start, end, 0.45);
+    } else {
+      this._spawnBeamVfx(start, end, su.color || 0x38bdf8, 0.58, 0.42, 'electric');
+    }
     soundEngine.playShot('chamber_q', { volumeMult: unit.isLocalPlayer ? 0.92 : (this._distToLocal(unit) <= 28 ? Math.max(0.12, (1 - this._distToLocal(unit) / 28) * 0.45) : 0) });
 
     const flatLen = Math.hypot(dir.x, dir.z) || 1;
@@ -3528,7 +3650,7 @@ export class AbilitySystem {
 
       if (d.windTrail && d.elapsed >= d.nextTrailAt) {
         d.nextTrailAt = d.elapsed + 0.032;
-        this.vfx.spawnDashWindTrail(u.pos, d.dirX, d.dirZ, d.color);
+        this.vfx.spawnDashWindTrail(u.pos, d.dirX, d.dirZ, d.color, u.agent?.id, d.elem);
       }
       if (d.dmg > 0) {
         for (const e of this.game.getEnemyTargets(u.team)) {
@@ -3549,7 +3671,16 @@ export class AbilitySystem {
         u.dashingUntil = 0;
         u.dashing3D = false;
         if (d.aoeOnEnd || d.dmg > 0) {
-          this.vfx.spawnMeleeSlash(u.pos, u.yaw, d.elem, d.color, d.aoeOnEnd || 4.0);
+          if (u.agent?.id === 'freddy') {
+            this.vfx.spawnRedTripleClawSlash?.(u.pos, u.yaw, d.aoeOnEnd || 5.5);
+          } else if (u.agent?.id === 'mario' || u.agent?.id === 'kirby') {
+            this.vfx.spawnImpactBurst(u.pos.x, 0.25, u.pos.z, d.aoeOnEnd || 4.5, d.elem, d.color, 0.48, {
+              agentId: u.agent.id,
+              style: u.agent.id === 'mario' ? 'mario_stomp' : 'kirby_warpstar',
+            });
+          } else {
+            this.vfx.spawnMeleeSlash(u.pos, u.yaw, d.elem, d.color, d.aoeOnEnd || 4.0);
+          }
           if (d.aoeOnEnd) {
             for (const e of this.game.getEnemyTargets(u.team)) {
               if (!e.alive || d.hitSet.has(e.id)) continue;
@@ -3697,9 +3828,13 @@ export class AbilitySystem {
           tp.onLand(lx, lz);
         } else if (intercepted) {
           if (interceptorDep) {
-            this._spawnBeamVfx(new THREE.Vector3(interceptorDep.x, 0.9, interceptorDep.z), new THREE.Vector3(tp.x, Math.max(0.3, tp.y), tp.z), 0x22d3ee, 0.14, 0.24, 'electric');
+            if (this.vfx.spawnVetoInterceptorZap) {
+              this.vfx.spawnVetoInterceptorZap(new THREE.Vector3(interceptorDep.x, 0.9, interceptorDep.z), new THREE.Vector3(tp.x, Math.max(0.3, tp.y), tp.z), 0.24);
+            } else {
+              this._spawnBeamVfx(new THREE.Vector3(interceptorDep.x, 0.9, interceptorDep.z), new THREE.Vector3(tp.x, Math.max(0.3, tp.y), tp.z), 0x22d3ee, 0.14, 0.24, 'electric');
+            }
           }
-          this.vfx.spawnImpactBurst(tp.x, tp.y, tp.z, 2.0, 'electric', 0x22d3ee, 0.35);
+          this.vfx.spawnImpactBurst(tp.x, tp.y, tp.z, 2.0, 'electric', 0x22d3ee, 0.35, { agentId: 'veto' });
         }
         this.thrownProjectiles.splice(i, 1);
       }
@@ -3898,8 +4033,13 @@ export class AbilitySystem {
         if (ud.tail) ud.tail.rotation.y = Math.sin(pr.animPhase) * 0.45;
         if (ud.petals) ud.petals.forEach((pt, idx) => { pt.rotation.x = Math.sin(pr.animPhase + idx) * 0.25; });
       } else {
-        pr.mesh.position.set(pr.x, Math.max(0.5, pr.y), pr.z);
-        pr.mesh.rotation.y += dt * 6;
+        const py = Math.max(0.5, pr.y);
+        pr.mesh.position.set(pr.x, py, pr.z);
+        if (pr.orientToVelocity || pr.mesh.userData?.orientToVelocity) {
+          pr.mesh.lookAt(pr.x + (pr.vx || 0), py + (pr.vy || 0), pr.z + (pr.vz || 0));
+        } else {
+          pr.mesh.rotation.y += dt * 6;
+        }
       }
       if (Math.random() < (pr.isPet ? 0.35 : 0.65)) {
         this.vfx.emitThrowTrail(pr.mesh.position, pr.element || 'electric', pr.color);
@@ -3943,9 +4083,13 @@ export class AbilitySystem {
       if (intercepted || hitTarget || maxReached) {
         if (intercepted) {
           if (interceptorDep) {
-            this._spawnBeamVfx(new THREE.Vector3(interceptorDep.x, 0.9, interceptorDep.z), new THREE.Vector3(pr.x, Math.max(0.3, pr.y), pr.z), 0x22d3ee, 0.14, 0.24, 'electric');
+            if (this.vfx.spawnVetoInterceptorZap) {
+              this.vfx.spawnVetoInterceptorZap(new THREE.Vector3(interceptorDep.x, 0.9, interceptorDep.z), new THREE.Vector3(pr.x, Math.max(0.3, pr.y), pr.z), 0.24);
+            } else {
+              this._spawnBeamVfx(new THREE.Vector3(interceptorDep.x, 0.9, interceptorDep.z), new THREE.Vector3(pr.x, Math.max(0.3, pr.y), pr.z), 0x22d3ee, 0.14, 0.24, 'electric');
+            }
           }
-          this.vfx.spawnImpactBurst(pr.x, Math.max(0.3, pr.y), pr.z, 2.0, 'electric', 0x22d3ee, 0.35);
+          this.vfx.spawnImpactBurst(pr.x, Math.max(0.3, pr.y), pr.z, 2.0, 'electric', 0x22d3ee, 0.35, { agentId: 'veto' });
         } else if (pr.hitWall && pr.hitBlocker) {
           const blockerDmg = Math.max(30, Math.round((pr.dmg || 60) * (pr.isRazeRocket ? 1.0 : 0.5)));
           if (typeof this.game._damageBulletBlocker === 'function') {
@@ -3991,7 +4135,8 @@ export class AbilitySystem {
           } else if (pr.isHook && hitTarget) {
             const res = applyDamage(pr.owner, hitTarget, pr.dmg, pr.dmgType, {});
             this.game.onUnitDamaged(pr.owner, hitTarget, res.dealt, res.crit, res.killed, false, { dmgType: pr.dmgType });
-            this._spawnRingVfx(hitTarget.pos.x, 0.4, hitTarget.pos.z, 3.0, pr.color, 0.45, pr.element || 'electric');
+            this.vfx.spawnDeadlockHookTether?.(pr.owner.pos, hitTarget.pos, 0.45);
+            this._spawnRingVfx(hitTarget.pos.x, 0.4, hitTarget.pos.z, 3.0, pr.color, 0.45, pr.element || 'electric', { agentId: pr.owner?.agent?.id });
             if (hitTarget.isChampion || hitTarget.isDummy) {
               const prevX = hitTarget.pos.x;
               const prevZ = hitTarget.pos.z;
@@ -4201,7 +4346,11 @@ export class AbilitySystem {
             this._applyCC(cl.owner, t, 'blind', stunDur);
           }
         }
-        this._spawnRingVfx(cl.pos.x, 1.0, cl.pos.z, cl.radiusDmg, 0x38bdf8, 0.65, 'electric');
+        if (this.vfx.spawnYoruFlashBurst) {
+          this.vfx.spawnYoruFlashBurst(cl.pos.x, 1.0, cl.pos.z, cl.radiusDmg, 0x38bdf8, 0.65);
+        } else {
+          this._spawnRingVfx(cl.pos.x, 1.0, cl.pos.z, cl.radiusDmg, 0x38bdf8, 0.65, 'cosmic');
+        }
         soundEngine.playAbility('flash', { agentId: 'yoru', slotKey: 'C', isLocal: !!cl.owner?.isLocalPlayer, dist: this._distToLocal(cl), skipVoice: true });
         this._disposeObject(cl.mesh);
         this.yoruClones.splice(i, 1);
@@ -4577,18 +4726,23 @@ export class AbilitySystem {
       const rem = w.until - now;
       if (age < 0.35) {
         w.mesh.scale.set(1, 0.08 + 0.92 * Math.min(1, age / 0.35), 1);
+        w.mesh.userData.fadeAlpha = 1.0;
       } else if (rem < 1.4) {
         const sy = rem < 0.5 ? Math.max(0.05, rem / 0.5) : 1.0;
         w.mesh.scale.set(1, sy, 1);
         const flick = 0.72 + Math.sin(now * 28) * 0.28;
+        const fade = Math.max(0, Math.min(1, rem / 1.0)) * flick;
+        w.mesh.userData.fadeAlpha = fade;
         w.mesh.traverse((o) => {
           if (o.material && o.userData.baseOp !== undefined) {
-            o.material.opacity = o.userData.baseOp * Math.min(1, rem / 1.0) * flick;
+            o.material.opacity = o.userData.baseOp * fade;
           }
         });
       } else {
         w.mesh.scale.set(1, 1, 1);
+        w.mesh.userData.fadeAlpha = 1.0;
       }
+      this.vfx.updateWallState?.(w, dt);
       if (w.moving) {
         w.x += w.dirX * w.speed * dt;
         w.z += w.dirZ * w.speed * dt;
@@ -4619,7 +4773,11 @@ export class AbilitySystem {
         const trigRad = Math.max(2.4, tr.radius || 5.5) + (e.radius || 0.7);
         if (Math.hypot(e.pos.x - tr.x, e.pos.z - tr.z) <= trigRad) {
           this._hitEnemyUnitsInRadius(tr.owner, tr.x, tr.z, tr.radius, tr.dmg, 'magic', { cc: tr.cc, ccDur: tr.ccDur, reveal: tr.reveal });
-          this._spawnRingVfx(tr.x, 0, tr.z, tr.radius, tr.color || 0xfacc15, 0.55, tr.element || 'electric');
+          if (this.vfx.spawnTrapTriggerBurst) {
+            this.vfx.spawnTrapTriggerBurst(tr.x, tr.z, tr.owner?.agent?.id || 'chamber', tr.radius, tr.color || 0xfacc15);
+          } else {
+            this._spawnRingVfx(tr.x, 0, tr.z, tr.radius, tr.color || 0xfacc15, 0.55, tr.element || 'electric');
+          }
           if (tr.owner && !this._isEnemyUnit(tr.owner) && tr.slotKey) {
             const aid = tr.owner.agent?.id;
             if ((aid === 'chamber' && tr.slotKey === 'C') || (aid === 'deadlock' && tr.slotKey === 'Q')) {
@@ -4684,8 +4842,11 @@ export class AbilitySystem {
           }
           const muzzle = new THREE.Vector3(dep.x + Math.sin(Math.atan2(dx, dz)) * 0.48, 1.05, dep.z + Math.cos(Math.atan2(dx, dz)) * 0.48);
           const hitPt = new THREE.Vector3(tgt.pos.x, (tgt.pos.y || 0) + 1.15, tgt.pos.z);
-          this._spawnBeamVfx(muzzle, hitPt, 0x22d3ee, 0.09, 0.14, 'electric');
-          this._spawnBeamVfx(muzzle, hitPt, 0xfacc15, 0.05, 0.14, 'electric');
+          if (this.vfx.spawnTurretPulseTracer) {
+            this.vfx.spawnTurretPulseTracer(muzzle, hitPt, 0.14);
+          } else {
+            this._spawnBeamVfx(muzzle, hitPt, 0x22d3ee, 0.09, 0.14, 'electric');
+          }
           this.spawnImpactSpark(hitPt, 'unit', false);
           if (tgt.isChampion || tgt.isDummy) {
             tgt.revealedUntil = Math.max(tgt.revealedUntil || 0, now + 2.5);
@@ -4709,7 +4870,11 @@ export class AbilitySystem {
           dep.nextShot = now + 1 / dep.fireRate;
           const res = applyDamage(dep.owner, tgt, dep.dmg, 'magic', {});
           this.game.onUnitDamaged(dep.owner, tgt, res.dealt, false, res.killed);
-          this._spawnBeamVfx(new THREE.Vector3(dep.x, 1.5, dep.z), new THREE.Vector3(tgt.pos.x, 1.2, tgt.pos.z), 0xfacc15, 0.08, 0.15, 'electric');
+          if (this.vfx.spawnTurretPulseTracer) {
+            this.vfx.spawnTurretPulseTracer(new THREE.Vector3(dep.x, 1.5, dep.z), new THREE.Vector3(tgt.pos.x, 1.2, tgt.pos.z), 0.15);
+          } else {
+            this._spawnBeamVfx(new THREE.Vector3(dep.x, 1.5, dep.z), new THREE.Vector3(tgt.pos.x, 1.2, tgt.pos.z), 0xfacc15, 0.08, 0.15, 'electric');
+          }
         }
       }
     }

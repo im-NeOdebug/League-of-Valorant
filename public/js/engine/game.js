@@ -694,6 +694,9 @@ export class GameEngine {
     c.neonSprintActive = false;
     c.neonUltUntil = 0;
     c.neonUltReloadUntil = 0;
+    if (c.isLocalPlayer && this._neonLaserGroup) {
+      this._neonLaserGroup.visible = false;
+    }
     c.reynaUltUntil = 0;
     c.yoruUltUntil = 0;
     c.yoruExiting = false;
@@ -805,6 +808,7 @@ export class GameEngine {
           }
         }
       }
+      this.abilities.cancelDelayedCastsForUnit?.(c);
       c.tpChannelUntil = 0;
       c.tpDarknessActive = false;
       c.activeAbilityEffects = {};
@@ -815,6 +819,7 @@ export class GameEngine {
     const p = this.localPlayer;
     const newAgent = AGENT_MAP[agentId];
     if (!p || !newAgent || this.mode !== 'practice') return;
+    if (this._neonLaserGroup) this._neonLaserGroup.visible = false;
     this._clearUnitUltStates(p, true);
     p.agent = newAgent;
     p.skillRanks = { C: 1, Q: 1, E: 1, X: 1 };
@@ -3436,9 +3441,9 @@ export class GameEngine {
 
     if (this._needsShaderCompile) {
       this._needsShaderCompile = false;
-      if (typeof this.renderer.compileAsync === 'function' && (this.time - (this._lastShaderCompileAt || -99)) >= 2.0) {
+      if (typeof this.renderer.compile === 'function' && (this.time - (this._lastShaderCompileAt || -99)) >= 2.0) {
         this._lastShaderCompileAt = this.time;
-        this.renderer.compileAsync(this.scene, this.camera).catch(() => {});
+        this.renderer.compile(this.scene, this.camera);
       }
     }
 
