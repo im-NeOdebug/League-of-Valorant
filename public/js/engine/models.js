@@ -3469,16 +3469,37 @@ function findCharacterBones(modelRoot) {
   // Also detect our articulated crossover / static part nodes (`Body`, `Head`, `ArmL`, `ArmR`, `LegL`, `LegR`)
   const partMap = {};
 
+  const partAlias = {
+    Waist: 'Waist',
+    Body: 'Body',
+    Head: 'Head',
+    ArmL: 'ArmL',
+    'Left Arm': 'ArmL',
+    Left_Arm: 'ArmL',
+    ArmR: 'ArmR',
+    'Right Arm': 'ArmR',
+    Right_Arm: 'ArmR',
+    LegL: 'LegL',
+    'Left Leg': 'LegL',
+    Left_Leg: 'LegL',
+    LegR: 'LegR',
+    'Right Leg': 'LegR',
+    Right_Leg: 'LegR',
+  };
+
   modelRoot.updateMatrixWorld(true);
   modelRoot.traverse((obj) => {
     const nm = obj.name || '';
-    if (['Body', 'Head', 'ArmL', 'ArmR', 'LegL', 'LegR'].includes(nm) && !obj.isBone) {
-      partMap[nm] = {
+    const partKey = partAlias[nm];
+    if (partKey && !partMap[partKey] && !obj.isBone) {
+      partMap[partKey] = {
         node: obj,
         restRotX: obj.rotation.x,
         restRotY: obj.rotation.y,
         restRotZ: obj.rotation.z,
+        restPosX: obj.position.x,
         restPosY: obj.position.y,
+        restPosZ: obj.position.z,
       };
     }
     for (const [key, rxList] of patterns) {
@@ -3529,8 +3550,8 @@ function setRigWeapon(root, gunId) {
   const u = root.userData;
   const mount = u.weaponMount;
 
-  // Special case: Steve carries his real 3D Diamond Sword in 3rd-person right arm!
-  if (u.agentId === 'steve' && u.parts?.ArmR) {
+  // Special case: Steve carries his real 3D Diamond Sword in 3rd-person right arm (skip if raw Sketchfab GLB already has Waist + held prop)
+  if (u.agentId === 'steve' && u.parts?.ArmR && !u.parts?.Waist) {
     if (!u.steveSwordMounted) {
       u.steveSwordMounted = true;
       const swordAnchor = new THREE.Group();
@@ -4163,6 +4184,7 @@ export function animateChampionMesh(mesh, dt, state) {
   }
 
   // ==================== PATH A: SKINNED GLB CHAMPIONS (29 VALORANT + DOOM SLAYER) ====================
+  const cb = Math.max(0, Math.min(1, state.crouchBlend ?? (state.crouching ? 1 : 0)));
   if (u.isGLB && u.bones) {
     const b = u.bones;
     const tShOff = u.isTPose ? 0.82 : 0;
@@ -4286,38 +4308,44 @@ export function animateChampionMesh(mesh, dt, state) {
       applyCharPose(b.head, -0.08, 0, 0);
       applyWeaponArms(0, 0);
     } else if (state.moving) {
-      u.walkPhase += dt * 11.2;
+      u.walkPhase += dt * 11.2 * (1 - 0.30 * cb);
       const w = u.walkPhase;
       const lSwing = Math.sin(w);
       const rSwing = Math.sin(w + Math.PI);
+      const stride = 1 - 0.45 * cb;
 
       // Clean athletic stride (clamped knee/foot angles so boots NEVER deform!)
-      applyCharPose(b.lHip, -lSwing * 0.56, 0, 0);
-      applyCharPose(b.rHip, -rSwing * 0.56, 0, 0);
-      applyCharPose(b.lKnee, Math.max(0.06, -lSwing * 0.78 + 0.32), 0, 0);
-      applyCharPose(b.rKnee, Math.max(0.06, -rSwing * 0.78 + 0.32), 0, 0);
-      applyCharPose(b.lFoot, lSwing * 0.12, 0, 0);
-      applyCharPose(b.rFoot, rSwing * 0.12, 0, 0);
+      applyCharPose(b.lHip, -lSwing * 0.56 * stride - 0.68 * cb, 0, 0);
+      applyCharPose(b.rHip, -rSwing * 0.56 * stride - 0.68 * cb, 0, 0);
+      applyCharPose(b.lKnee, Math.max(0.06, -lSwing * 0.78 * stride + 0.32) + 1.28 * cb, 0, 0);
+      applyCharPose(b.rKnee, Math.max(0.06, -rSwing * 0.78 * stride + 0.32) + 1.28 * cb, 0, 0);
+      applyCharPose(b.lFoot, lSwing * 0.12 * stride - 0.45 * cb, 0, 0);
+      applyCharPose(b.rFoot, rSwing * 0.12 * stride - 0.45 * cb, 0, 0);
 
-      u.body.position.y = Math.abs(Math.sin(w)) * 0.065;
-      applyCharPose(b.spine1, 0.13 + flinch, 0, 0);
-      applyCharPose(b.spine2, 0.04, lSwing * 0.08 + throwSwing * 0.22, 0);
-      applyCharPose(b.head, -0.08, 0, 0);
-      applyWeaponArms(lSwing, rSwing);
+      u.body.position.y = Math.abs(Math.sin(w)) * 0.065 * stride - 0.42 * cb;
+      applyCharPose(b.spine1, 0.13 + flinch + 0.24 * cb, 0, 0);
+      applyCharPose(b.spine2, 0.04 + 0.08 * cb, lSwing * 0.08 * stride + throwSwing * 0.22, 0);
+      applyCharPose(b.head, -0.08 - 0.22 * cb, 0, 0);
+      applyWeaponArms(lSwing * stride, rSwing * stride);
     } else {
       const squash = u.landTimer > 0 ? Math.sin((u.landTimer / 0.22) * Math.PI) * 0.22 : 0;
-      u.body.position.y = -squash * 0.22;
+      u.body.position.y = -squash * 0.22 - 0.42 * cb;
 
-      applyCharPose(b.lHip, -squash * 0.52, 0, 0);
-      applyCharPose(b.rHip, -squash * 0.52, 0, 0);
-      applyCharPose(b.lKnee, squash * 0.98, 0, 0);
-      applyCharPose(b.rKnee, squash * 0.98, 0, 0);
-      resetCharPose(b.lFoot);
-      resetCharPose(b.rFoot);
+      applyCharPose(b.lHip, -squash * 0.52 - 0.68 * cb, 0, 0);
+      applyCharPose(b.rHip, -squash * 0.52 - 0.68 * cb, 0, 0);
+      applyCharPose(b.lKnee, squash * 0.98 + 1.28 * cb, 0, 0);
+      applyCharPose(b.rKnee, squash * 0.98 + 1.28 * cb, 0, 0);
+      if (cb > 0.01) {
+        applyCharPose(b.lFoot, -0.45 * cb, 0, 0);
+        applyCharPose(b.rFoot, -0.45 * cb, 0, 0);
+      } else {
+        resetCharPose(b.lFoot);
+        resetCharPose(b.rFoot);
+      }
 
-      applyCharPose(b.spine1, breath + squash * 0.16 - recoil * 0.25, 0, 0);
-      applyCharPose(b.spine2, 0, Math.sin(u.idlePhase * 0.55) * 0.04 + throwSwing * 0.22, 0);
-      applyCharPose(b.head, 0, Math.sin(u.idlePhase * 0.42) * 0.08, 0);
+      applyCharPose(b.spine1, breath + squash * 0.16 - recoil * 0.25 + 0.24 * cb, 0, 0);
+      applyCharPose(b.spine2, 0.08 * cb, Math.sin(u.idlePhase * 0.55) * 0.04 + throwSwing * 0.22, 0);
+      applyCharPose(b.head, -0.22 * cb, Math.sin(u.idlePhase * 0.42) * 0.08, 0);
       applyWeaponArms(0, 0);
     }
     return;
@@ -4327,29 +4355,115 @@ export function animateChampionMesh(mesh, dt, state) {
   if (u.isGLB && u.parts) {
     const p = u.parts;
     const breath = Math.sin(u.idlePhase) * 0.04;
-    if (state.moving) u.walkPhase += dt * 11.2;
+    const isSteveSneak = (state.agentId || u.agentId) === 'steve' && !!p.Waist;
+    const strideScale = isSteveSneak ? (1 - 0.35 * cb) : (1 - 0.40 * cb);
+    if (state.moving) u.walkPhase += dt * 11.2 * (1 - 0.30 * cb);
     const w = u.walkPhase;
-    const lSwing = state.moving ? Math.sin(w) : 0;
-    const rSwing = state.moving ? Math.sin(w + Math.PI) : 0;
+    const lSwing = state.moving ? Math.sin(w) * strideScale : 0;
+    const rSwing = state.moving ? Math.sin(w + Math.PI) * strideScale : 0;
+    u.body.scale.y = 1;
 
     if (state.recalling) {
       u.body.position.y = 0.2 + Math.sin(u.idlePhase * 2.5) * 0.08;
+      if (p.Waist) {
+        p.Waist.node.position.set(p.Waist.restPosX, p.Waist.restPosY, p.Waist.restPosZ);
+        p.Waist.node.rotation.x = p.Waist.restRotX;
+      }
       if (p.ArmL) p.ArmL.node.rotation.z = p.ArmL.restRotZ + 0.9;
       if (p.ArmR) p.ArmR.node.rotation.z = p.ArmR.restRotZ - 0.9;
       return;
     }
 
     if (state.inAir) {
-      if (p.LegL) p.LegL.node.rotation.x = p.LegL.restRotX - 0.55;
-      if (p.LegR) p.LegR.node.rotation.x = p.LegR.restRotX + 0.25;
+      if (p.Waist) {
+        p.Waist.node.position.set(p.Waist.restPosX, p.Waist.restPosY, p.Waist.restPosZ);
+        p.Waist.node.rotation.x = p.Waist.restRotX;
+      }
+      if (p.Body) {
+        p.Body.node.rotation.x = p.Body.restRotX;
+        p.Body.node.position.set(p.Body.restPosX, p.Body.restPosY, p.Body.restPosZ);
+      }
+      if (p.LegL) {
+        p.LegL.node.position.z = p.LegL.restPosZ;
+        p.LegL.node.rotation.x = p.LegL.restRotX - 0.55;
+      }
+      if (p.LegR) {
+        p.LegR.node.position.z = p.LegR.restPosZ;
+        p.LegR.node.rotation.x = p.LegR.restRotX + 0.25;
+      }
       if (p.ArmL) p.ArmL.node.rotation.x = p.ArmL.restRotX - 0.75;
       if (p.ArmR) p.ArmR.node.rotation.x = p.ArmR.restRotX - 0.95;
+    } else if (isSteveSneak) {
+      const hipH = Math.abs(p.Waist.restPosY || 75);
+      const backZ = -hipH * 0.22 * cb;
+      const dropY = hipH * 0.16 * cb;
+
+      u.body.position.y = (state.moving ? Math.abs(Math.sin(w)) * 0.07 * strideScale : 0) - 0.12 * cb;
+      p.Waist.node.position.z = p.Waist.restPosZ + backZ;
+      p.Waist.node.position.y = p.Waist.restPosY - dropY;
+      p.Waist.node.rotation.x = p.Waist.restRotX - 0.52 * cb;
+      if (p.Body) {
+        p.Body.node.position.y = p.Body.restPosY + breath * 0.35;
+        p.Body.node.rotation.x = p.Body.restRotX;
+      }
+      if (p.Head) {
+        p.Head.node.rotation.x = p.Head.restRotX + 0.44 * cb;
+        p.Head.node.rotation.y = p.Head.restRotY + Math.sin(u.idlePhase * 0.5) * 0.12;
+      }
+      if (p.LegL) {
+        p.LegL.node.position.z = p.LegL.restPosZ + backZ * 0.85;
+        p.LegL.node.rotation.x = p.LegL.restRotX + lSwing * 0.55 + 0.24 * cb;
+      }
+      if (p.LegR) {
+        p.LegR.node.position.z = p.LegR.restPosZ + backZ * 0.85;
+        p.LegR.node.rotation.x = p.LegR.restRotX + rSwing * 0.55 + 0.24 * cb;
+      }
+
+      if (activeCast) {
+        if (activeCast === 'channel_two_hand') {
+          u.body.position.y += castEnv * 0.16;
+          if (p.ArmL) p.ArmL.node.rotation.x = p.ArmL.restRotX - 1.35 * castEnv;
+          if (p.ArmR) p.ArmR.node.rotation.x = p.ArmR.restRotX - 1.35 * castEnv;
+        } else if (activeCast === 'slam_ground') {
+          const slam = castFrac < 0.35 ? -(castFrac / 0.35) * 1.1 : 0.85;
+          if (p.ArmL) p.ArmL.node.rotation.x = p.ArmL.restRotX - 0.9 + slam;
+          if (p.ArmR) p.ArmR.node.rotation.x = p.ArmR.restRotX - 0.9 + slam;
+        } else {
+          if (p.ArmR) p.ArmR.node.rotation.x = p.ArmR.restRotX - 1.42 * castEnv;
+          if (p.ArmL) p.ArmL.node.rotation.x = p.ArmL.restRotX - 0.75 * castEnv;
+        }
+      } else {
+        const atkSwing = meleeArc * 1.45 + (isShooting ? 0.65 : 0);
+        if (p.ArmR) {
+          p.ArmR.node.rotation.x = p.ArmR.restRotX + rSwing * 0.45 - atkSwing;
+          p.ArmR.node.rotation.z = p.ArmR.restRotZ - meleeArc * 0.38;
+        }
+        if (p.ArmL) {
+          p.ArmL.node.rotation.x = p.ArmL.restRotX + lSwing * 0.45 - throwSwing * 0.95;
+          p.ArmL.node.rotation.z = p.ArmL.restRotZ + breath * 0.6;
+        }
+      }
     } else {
-      u.body.position.y = state.moving ? Math.abs(Math.sin(w)) * 0.08 : 0;
-      if (p.Body) p.Body.node.position.y = p.Body.restPosY + breath * 0.35;
-      if (p.Head) p.Head.node.rotation.y = p.Head.restRotY + Math.sin(u.idlePhase * 0.5) * 0.12;
-      if (p.LegL) p.LegL.node.rotation.x = p.LegL.restRotX + lSwing * 0.62;
-      if (p.LegR) p.LegR.node.rotation.x = p.LegR.restRotX + rSwing * 0.62;
+      u.body.position.y = (state.moving ? Math.abs(Math.sin(w)) * 0.08 * strideScale : 0) - 0.26 * cb;
+      if ((state.agentId || u.agentId) === 'kirby') {
+        u.body.scale.y = 1 - 0.18 * cb;
+      }
+      if (p.Body) {
+        p.Body.node.position.y = p.Body.restPosY + breath * 0.35;
+        p.Body.node.rotation.x = p.Body.restRotX + 0.26 * cb;
+      }
+      if (p.Head) {
+        p.Head.node.rotation.x = p.Head.restRotX - 0.18 * cb;
+        p.Head.node.rotation.y = p.Head.restRotY + Math.sin(u.idlePhase * 0.5) * 0.12;
+      }
+      if (p.LegL) {
+        p.LegL.node.position.z = p.LegL.restPosZ;
+        p.LegL.node.rotation.x = p.LegL.restRotX + lSwing * 0.62 - 0.32 * cb;
+      }
+      if (p.LegR) {
+        p.LegR.node.position.z = p.LegR.restPosZ;
+        p.LegR.node.rotation.x = p.LegR.restRotX + rSwing * 0.62 - 0.32 * cb;
+      }
 
       if (activeCast) {
         if (activeCast === 'channel_two_hand') {
@@ -4392,6 +4506,7 @@ export function animateChampionMesh(mesh, dt, state) {
 
   // ==================== PATH C: FALLBACK PROCEDURAL RIG ====================
   if (!u.leftLeg || !u.rightLeg || !u.leftArm || !u.rightArm) return;
+  u.body.position.y = -0.35 * cb;
   if (state.inAir) {
     u.leftLeg.rotation.x = -0.55;
     u.rightLeg.rotation.x = -0.25;

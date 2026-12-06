@@ -1077,17 +1077,17 @@ export class GameEngine {
             soundEngine.playAbility('dash', { agentId: 'steve', slotKey: 'C', isLocal: true, skipVoice: true });
             p.steveHookedTarget = null;
           } else {
-            const eyePos = new THREE.Vector3(p.pos.x, p.pos.y + 1.5, p.pos.z);
+            const eyePos = new THREE.Vector3(p.pos.x, p.pos.y + this._getEyeHeight(p, 1.5), p.pos.z);
             const cosP = Math.cos(p.pitch || 0);
             const dir = new THREE.Vector3(-Math.sin(p.yaw) * cosP, Math.sin(p.pitch || 0), -Math.cos(p.yaw) * cosP).normalize();
             const hit = this.raycastTargets(p.team, eyePos, dir, 26, false);
             if (hit?.target && hit.target.isChampion) {
               p.steveHookedTarget = hit.target;
-              this.abilities.vfx.spawnElementalBeam(eyePos, hit.point, 'electric', 0xeab308, 0.05, 0.35);
+              this.abilities.vfx.spawnSteveFishingLine(eyePos, hit.point, true, 0.35);
               soundEngine.playHit(false, false);
             } else {
               const endPt = hit ? hit.point : eyePos.clone().addScaledVector(dir, 22);
-              this.abilities.vfx.spawnElementalBeam(eyePos, endPt, 'electric', 0xeab308, 0.04, 0.25);
+              this.abilities.vfx.spawnSteveFishingLine(eyePos, endPt, false, 0.25);
               soundEngine.playAbility('generic', { agentId: 'steve', slotKey: 'C', isLocal: true, skipVoice: true });
             }
           }
@@ -1203,6 +1203,7 @@ export class GameEngine {
         u.respawnAt = 0;
       }
       u.isMoving = msg.moving;
+      u.isCrouching = !!msg.crouching;
       u.gunId = msg.gunId || 'spectre';
       if (typeof msg.chamberUltActive === 'boolean') {
         if (msg.chamberUltActive && u.alive) {
@@ -1433,6 +1434,11 @@ export class GameEngine {
     this.renderer.shadowMap.enabled = settings.graphics !== 'low';
     soundEngine.setVolume(settings.masterVolume ?? 0.7);
     document.documentElement.style.setProperty('--ch-color', settings.crosshairColor || '#00ffcc');
+  }
+
+  _getEyeHeight(unit, baseEye = 1.55) {
+    const cb = unit ? (unit.crouchBlend ?? (unit.isCrouching ? 1 : 0)) : 0;
+    return baseEye - cb * 0.48;
   }
 
   getEnemyTargets(team) {
@@ -1817,18 +1823,20 @@ export class GameEngine {
       ru.active = false;
       ru.ammo = 0;
       unit._razeRocketUntil = this.time + 3.0;
-      const eyePos = new THREE.Vector3(unit.pos.x, unit.pos.y + 1.45, unit.pos.z);
+      const eyePos = new THREE.Vector3(unit.pos.x, unit.pos.y + this._getEyeHeight(unit, 1.45), unit.pos.z);
       const cosP = Math.cos(unit.pitch || 0);
       const dir = new THREE.Vector3(-Math.sin(unit.yaw) * cosP, Math.sin(unit.pitch || 0), -Math.cos(unit.yaw) * cosP).normalize();
       const spd = 42;
-      const rocketMesh = this.abilities.vfx.createThrownOrb('fire', 0xf97316);
+      const rocketMesh = this.abilities.vfx.createThrownOrb('fire', 0xf97316, { style: 'raze_rocket' });
       rocketMesh.scale.setScalar(1.35);
       rocketMesh.position.copy(eyePos).addScaledVector(dir, 0.9);
+      rocketMesh.lookAt(rocketMesh.position.x + dir.x, rocketMesh.position.y + dir.y, rocketMesh.position.z + dir.z);
       this.scene.add(rocketMesh);
       this.abilities.projectiles.push({
         owner: unit,
         team: unit.team,
         isRazeRocket: true,
+        orientToVelocity: true,
         x: rocketMesh.position.x,
         y: rocketMesh.position.y,
         z: rocketMesh.position.z,
@@ -1881,14 +1889,14 @@ export class GameEngine {
       unit.shotCount = (unit.shotCount || 0) + 1;
       unit.recallTimer = 0;
 
-      const eyePos = new THREE.Vector3(unit.pos.x, unit.pos.y + 1.55, unit.pos.z);
+      const eyePos = new THREE.Vector3(unit.pos.x, unit.pos.y + this._getEyeHeight(unit, 1.55), unit.pos.z);
       const cosP = Math.cos(unit.pitch || 0);
       const dir = new THREE.Vector3(-Math.sin(unit.yaw) * cosP, Math.sin(unit.pitch || 0), -Math.cos(unit.yaw) * cosP).normalize();
       const hit = this.raycastTargets(unit.team, eyePos, dir, 34, false);
       if (unit.isLocalPlayer) {
         soundEngine.playShot('neon_ult');
         if (this.fpWeapon?.userData) {
-          this.fpWeapon.userData.recoilKick = 0.22;
+          this.fpWeapon.userData.recoilKick = 0.22 * (unit.isCrouching ? 0.60 : 1.0);
         }
       } else if (this.localPlayer) {
         const dShot = Math.hypot(unit.pos.x - this.localPlayer.pos.x, unit.pos.z - this.localPlayer.pos.z);
@@ -1934,7 +1942,7 @@ export class GameEngine {
         unit.cooldowns.Q = this.time + dur;
       }
 
-      const eyePos = new THREE.Vector3(unit.pos.x, unit.pos.y + 1.55, unit.pos.z);
+      const eyePos = new THREE.Vector3(unit.pos.x, unit.pos.y + this._getEyeHeight(unit, 1.55), unit.pos.z);
       const cosP = Math.cos(unit.pitch || 0);
       const baseDir = new THREE.Vector3(
         -Math.sin(unit.yaw) * cosP,
@@ -1962,13 +1970,14 @@ export class GameEngine {
       const hit = this.raycastTargets(unit.team, eyePos, dir, range, false);
       const endPt = hit ? hit.point : eyePos.clone().addScaledVector(dir, range);
 
-      this.abilities.vfx.spawnElementalBeam(muzzleOrigin, endPt, 'cosmic', 0xfacc15, 0.055, 0.16);
+      this.abilities.vfx.spawnChamberShotBeam(muzzleOrigin, endPt, false, 0.22);
       if (unit.isLocalPlayer) {
         soundEngine.playShot('chamber_q');
         if (this.fpWeapon?.userData) {
           const u = this.fpWeapon.userData;
-          u.recoilKick = 0.78;
-          u.recoilYaw = (Math.random() - 0.5) * 0.012;
+          const recMultQ = unit.isCrouching ? 0.60 : 1.0;
+          u.recoilKick = 0.78 * recMultQ;
+          u.recoilYaw = (Math.random() - 0.5) * 0.012 * recMultQ;
           if (u.flash) u.flash.visible = true;
           if (this.fpMuzzleLight) this.fpMuzzleLight.intensity = 1.5;
           this._muzzleFlashTimer = 0.045;
@@ -2015,7 +2024,7 @@ export class GameEngine {
       cu.ammo--;
       unit.recallTimer = 0;
 
-      const eyePos = new THREE.Vector3(unit.pos.x, unit.pos.y + 1.55, unit.pos.z);
+      const eyePos = new THREE.Vector3(unit.pos.x, unit.pos.y + this._getEyeHeight(unit, 1.55), unit.pos.z);
       const cosP = Math.cos(unit.pitch || 0);
       const baseDir = new THREE.Vector3(
         -Math.sin(unit.yaw) * cosP,
@@ -2057,13 +2066,14 @@ export class GameEngine {
           .addScaledVector(baseDir, isScoped ? Math.min(0.85, maxFwd) : maxFwd);
       }
 
-      this.abilities.vfx.spawnElementalBeam(muzzleOrigin, endPt, 'cosmic', 0xfacc15, 0.09, 0.28);
+      this.abilities.vfx.spawnChamberShotBeam(muzzleOrigin, endPt, true, 0.30);
       if (unit.isLocalPlayer) {
         soundEngine.playShot('chamber_ult');
         if (this.fpWeapon?.userData) {
           const u = this.fpWeapon.userData;
-          u.recoilKick = 1.0;
-          u.recoilYaw = (Math.random() - 0.5) * 0.02;
+          const recMultX = unit.isCrouching ? 0.60 : 1.0;
+          u.recoilKick = 1.0 * recMultX;
+          u.recoilYaw = (Math.random() - 0.5) * 0.02 * recMultX;
           if (u.flashSprite?.material) u.flashSprite.material.rotation = Math.random() * Math.PI * 2;
           if (u.flash) u.flash.visible = true;
           if (this.fpMuzzleLight) this.fpMuzzleLight.intensity = 1.8;
@@ -2127,7 +2137,7 @@ export class GameEngine {
         soundEngine.playMelee(mode);
       }
 
-      const eyePos = new THREE.Vector3(unit.pos.x, unit.pos.y + 1.48, unit.pos.z);
+      const eyePos = new THREE.Vector3(unit.pos.x, unit.pos.y + this._getEyeHeight(unit, 1.48), unit.pos.z);
       const cosP = Math.cos(unit.pitch || 0);
       const baseDir = new THREE.Vector3(-Math.sin(unit.yaw) * cosP, Math.sin(unit.pitch || 0), -Math.cos(unit.yaw) * cosP).normalize();
 
@@ -2228,12 +2238,13 @@ export class GameEngine {
 
     // 3-second reveal after attacking inside brush!
 
+    const recoilMult = unit.isCrouching ? 0.60 : 1.0;
     if (unit.isLocalPlayer) {
       soundEngine.playShot(gun.id, { ammoRemaining: unit.ammo });
       if (this.fpWeapon) {
         const u = this.fpWeapon.userData;
-        u.recoilKick = Math.min(1.0, (u.recoilKick || 0) + (gun.pellets > 1 ? 0.95 : 0.48));
-        u.recoilYaw = (Math.random() - 0.5) * (gun.pellets > 1 ? 0.05 : 0.025);
+        u.recoilKick = Math.min(1.0, (u.recoilKick || 0) + (gun.pellets > 1 ? 0.95 : 0.48) * recoilMult);
+        u.recoilYaw = (Math.random() - 0.5) * (gun.pellets > 1 ? 0.05 : 0.025) * recoilMult;
         if (u.flashSprite?.material) u.flashSprite.material.rotation = Math.random() * Math.PI * 2;
         if (u.flash) u.flash.visible = true;
         if (this.fpMuzzleLight) this.fpMuzzleLight.intensity = u.flashLightIntensity || 1.25;
@@ -2249,7 +2260,7 @@ export class GameEngine {
       }
     }
 
-    const eyePos = new THREE.Vector3(unit.pos.x, unit.pos.y + 1.55, unit.pos.z);
+    const eyePos = new THREE.Vector3(unit.pos.x, unit.pos.y + this._getEyeHeight(unit, 1.55), unit.pos.z);
     const cosP = Math.cos(unit.pitch || 0);
     const baseDir = new THREE.Vector3(
       -Math.sin(unit.yaw) * cosP,
@@ -2259,7 +2270,7 @@ export class GameEngine {
 
     const isAds = unit.isLocalPlayer && this.mouseDownRight && !gun.noAds;
     const pellets = isAirburst ? 12 : (gun.pellets || 1);
-    const spread = (gun.spread || 0.02) * (isAds ? 0.55 : 1.0) * (isBot ? 2.2 : 1.0) * (unit.blindUntil > this.time ? 4.5 : 1.0);
+    const spread = (gun.spread || 0.02) * recoilMult * (isAds ? 0.55 : 1.0) * (isBot ? 2.2 : 1.0) * (unit.blindUntil > this.time ? 4.5 : 1.0);
     const statAd = unit.stats?.ad || 60;
     const statAp = unit.stats?.ap || 0;
     // Adaptive + dual AD/AP gun scaling
@@ -2463,7 +2474,9 @@ export class GameEngine {
       if (originUnder !== ((tgt.pos?.y ?? 0) < -5.0)) continue;
       if (tgt.isStructure && !this.entities.isStructureVulnerable(tgt)) continue;
       const rad = tgt.hitRadius || (tgt.isStructure ? tgt.radius : (tgt.radius || 0.75) * 1.15);
-      const height = tgt.hitHeight || (tgt.isTurret ? 9.5 : tgt.isNexus ? 6.5 : tgt.isInhib ? 4.0 : tgt.isChampion ? 2.25 : 2.0);
+      const crouchDrop = tgt.isChampion ? (tgt.crouchBlend ?? (tgt.isCrouching ? 1 : 0)) * 0.60 : 0;
+      const baseHeight = tgt.hitHeight || (tgt.isTurret ? 9.5 : tgt.isNexus ? 6.5 : tgt.isInhib ? 4.0 : tgt.isChampion ? 2.25 : 2.0);
+      const height = tgt.isChampion ? baseHeight - crouchDrop : baseHeight;
       const yMin = tgt.pos.y - 0.15;
       const yMax = tgt.pos.y + height + 0.2;
 
@@ -2505,7 +2518,7 @@ export class GameEngine {
         wallHit = null;
         blockHit = null;
         isHeadshot =
-          (tgt.isChampion && hy >= tgt.pos.y + 1.55) ||
+          (tgt.isChampion && hy >= tgt.pos.y + (1.55 - crouchDrop * 0.833)) ||
           (tgt.isMonster && tgt.headshotY && hy >= tgt.pos.y + tgt.headshotY);
       }
     }
@@ -2873,6 +2886,8 @@ export class GameEngine {
     champ.knockup = null;
     champ.rootUntil = 0;
     champ.detainUntil = 0;
+    champ.isCrouching = false;
+    champ.crouchBlend = 0;
     champ.hp = champ.maxHp;
     champ.mp = champ.maxMp;
     champ.ammo = champ.maxAmmo;
@@ -3373,7 +3388,7 @@ export class GameEngine {
         const psh = Math.round(p.shield || 0);
         const pmp = Math.round(p.mp || 0);
         const itemsSig = Array.isArray(p.items) ? p.items.join(',') : '';
-        const coreSig = `${px}|${py}|${pz}|${pyaw}|${ppitch}|${php}|${pmaxHp}|${psh}|${pmp}|${p.level}|${p.alive ? 1 : 0}|${p.isMoving ? 1 : 0}|${p.gunId}|${p.chamberUlt?.active ? 1 : 0}|${(p.revealedUntil || 0) > this.time ? 1 : 0}|${p.kills}|${p.deaths}|${p.assists}|${p.cs}|${itemsSig}`;
+        const coreSig = `${px}|${py}|${pz}|${pyaw}|${ppitch}|${php}|${pmaxHp}|${psh}|${pmp}|${p.level}|${p.alive ? 1 : 0}|${p.isMoving ? 1 : 0}|${p.isCrouching ? 1 : 0}|${p.gunId}|${p.chamberUlt?.active ? 1 : 0}|${(p.revealedUntil || 0) > this.time ? 1 : 0}|${p.kills}|${p.deaths}|${p.assists}|${p.cs}|${itemsSig}`;
         const sendItems = itemsSig !== this._lastNetItemsSig || (this.time - (this._lastNetFullSync || 0)) >= 1.0;
         if (coreSig !== this._lastNetStateSig || (this.time - (this._lastNetStateSentAt || 0)) >= 0.25) {
           this._lastNetStateSig = coreSig;
@@ -3390,6 +3405,7 @@ export class GameEngine {
             level: p.level, alive: !!p.alive,
             respawnRem: !p.alive ? Math.max(0, Math.round(((p.respawnAt || 0) - this.time) * 10) / 10) : 0,
             moving: !!p.isMoving,
+            crouching: !!p.isCrouching,
             gunId: p.gunId, chamberUltActive: !!p.chamberUlt?.active, revealed: (p.revealedUntil || 0) > this.time,
             kills: p.kills, deaths: p.deaths, assists: p.assists, cs: p.cs,
           };
@@ -3581,6 +3597,8 @@ export class GameEngine {
       if (c.isLocalPlayer) {
         c.isMoving = false;
         const isDashing = (c.dashingUntil || 0) > now;
+        const wantsCrouch = (this.keysDown.has('ControlLeft') || this.keysDown.has('ControlRight')) && !this.shop.isOpen() && !this.hud.isChatOpen();
+        c.isCrouching = Boolean(wantsCrouch && c.alive && !c.stasis && !c.knockup && !isDashing);
         if (!c.stasis && !c.knockup && !(c.stunUntil > now) && !(c.rootUntil > now) && !(c.pullLockUntil > now) && !isDashing) {
           let moveF = 0, moveR = 0;
           if (this.keysDown.has(kb.moveForward)) moveF += 1;
@@ -3595,7 +3613,7 @@ export class GameEngine {
             const sinY = Math.sin(c.yaw), cosY = Math.cos(c.yaw);
             const wx = -sinY * moveF + cosY * moveR;
             const wz = -cosY * moveF - sinY * moveR;
-            const speedUnits = (c.stats?.moveSpeed || 340) / 36;
+            const speedUnits = ((c.stats?.moveSpeed || 340) / 36) * (c.isCrouching ? 0.70 : 1.0);
             const prevX = c.pos.x;
             const prevZ = c.pos.z;
             c.pos.x += wx * speedUnits * dt;
@@ -3737,11 +3755,18 @@ export class GameEngine {
         c.glowOutline.visible = isGlowing;
         if (isGlowing) this.abilities?.vfx?.updateTargetGlowOutline?.(c.glowOutline, now);
       }
+      const targetCrouch = c.alive && c.isCrouching ? 1 : 0;
+      c.crouchBlend = (c.crouchBlend || 0) + (targetCrouch - (c.crouchBlend || 0)) * Math.min(1, dt * 14);
+      if (c.crouchBlend < 0.002 && !targetCrouch) c.crouchBlend = 0;
+
       const shouldAnim = c.isLocalPlayer || ((inRange80 || c.glowOutline?.visible) && (distToCam < 52 || ((this._frameCounter + (c.slot || 0)) % 3 === 0)));
       if (shouldAnim) {
         animateChampionMesh(c.mesh, distToCam >= 52 ? dt * 3 : dt, {
           alive: c.alive,
           moving: c.isMoving,
+          crouching: !!c.isCrouching,
+          crouchBlend: c.crouchBlend || 0,
+          agentId: c.agent?.id,
           inAir: c.pos.y > floorY + 0.08,
           velY: c.velY,
           shooting: now - (c.nextShotAt - 0.1) < 0.14,
@@ -3894,7 +3919,7 @@ export class GameEngine {
     ju.knives = Math.max(0, ju.knives - count);
     unit.recallTimer = 0;
 
-    const eyePos = new THREE.Vector3(unit.pos.x, unit.pos.y + 1.55, unit.pos.z);
+    const eyePos = new THREE.Vector3(unit.pos.x, unit.pos.y + this._getEyeHeight(unit, 1.55), unit.pos.z);
     const cosP = Math.cos(unit.pitch || 0);
     const baseDir = new THREE.Vector3(-Math.sin(unit.yaw) * cosP, Math.sin(unit.pitch || 0), -Math.cos(unit.yaw) * cosP).normalize();
 
@@ -3909,7 +3934,7 @@ export class GameEngine {
       }
       const hit = this.raycastTargets(unit.team, eyePos, dir, ju.range || 45, false);
       const endPt = hit ? hit.point : eyePos.clone().addScaledVector(dir, ju.range || 45);
-      this.abilities.vfx.spawnElementalBeam(eyePos.clone().addScaledVector(dir, 0.4), endPt, 'wind', 0x38bdf8, 0.045, 0.16);
+      this.abilities.vfx.spawnJettKnifeProj(eyePos.clone().addScaledVector(dir, 0.4), endPt, 0.16);
       if (hit && hit.target) {
         const tgt = hit.target;
         const res = applyDamage(unit, tgt, ju.dmg, 'physical', {
@@ -3932,7 +3957,7 @@ export class GameEngine {
         for (let i = 0; i < slots.length; i++) {
           slots[i].visible = i < ju.knives;
         }
-        this.fpWeapon.userData.recoilKick = throwAll ? 0.85 : 0.35;
+        this.fpWeapon.userData.recoilKick = (throwAll ? 0.85 : 0.35) * (unit.isCrouching ? 0.60 : 1.0);
       }
     }
 
@@ -4065,7 +4090,7 @@ export class GameEngine {
     }
   }
 
-  _updateNeonContinuousLaser(p) {
+  _updateNeonContinuousLaser(p, dt = 0.016) {
     const active = Boolean(
       p?.alive &&
       p.agent?.id === 'neon' &&
@@ -4079,32 +4104,11 @@ export class GameEngine {
       return;
     }
     if (!this._neonLaserGroup) {
-      const grp = new THREE.Group();
-      const outerGeo = new THREE.CylinderGeometry(0.055, 0.055, 1, 10, 1, true);
-      const outerMat = new THREE.MeshBasicMaterial({
-        color: 0x38bdf8,
-        transparent: true,
-        opacity: 0.65,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      });
-      const outerMesh = new THREE.Mesh(outerGeo, outerMat);
-      const innerGeo = new THREE.CylinderGeometry(0.022, 0.022, 1, 8, 1, true);
-      const innerMat = new THREE.MeshBasicMaterial({
-        color: 0xe0f2fe,
-        transparent: true,
-        opacity: 0.96,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      });
-      const innerMesh = new THREE.Mesh(innerGeo, innerMat);
-      grp.add(outerMesh, innerMesh);
-      grp.frustumCulled = false;
-      this.scene.add(grp);
-      this._neonLaserGroup = grp;
+      this._neonLaserGroup = this.abilities.vfx.createNeonOverdriveLaserGroup();
+      this.scene.add(this._neonLaserGroup);
     }
 
-    const eyePos = new THREE.Vector3(p.pos.x, p.pos.y + 1.55, p.pos.z);
+    const eyePos = new THREE.Vector3(p.pos.x, p.pos.y + this._getEyeHeight(p, 1.55), p.pos.z);
     const cosP = Math.cos(p.pitch || 0);
     const dir = new THREE.Vector3(-Math.sin(p.yaw) * cosP, Math.sin(p.pitch || 0), -Math.cos(p.yaw) * cosP).normalize();
     const hit = this.raycastTargets(p.team, eyePos, dir, 34, false);
@@ -4119,19 +4123,14 @@ export class GameEngine {
       .addScaledVector(upVec, -0.10)
       .addScaledVector(dir, 0.48);
 
-    const delta = new THREE.Vector3().subVectors(endPt, startPt);
-    const len = Math.max(0.1, delta.length());
-    this._neonLaserGroup.visible = true;
-    this._neonLaserGroup.position.copy(startPt).addScaledVector(delta, 0.5);
-    this._neonLaserGroup.scale.set(1, len, 1);
-    this._neonLaserGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
+    this.abilities.vfx.updateNeonOverdriveLaserGroup(this._neonLaserGroup, startPt, endPt, dt, this.time);
   }
 
   _updateCameraAndWeapon(dt) {
     const p = this.localPlayer;
     if (!p) return;
     if (p.alive) {
-      this.camera.position.set(p.pos.x, p.pos.y + 1.62, p.pos.z);
+      this.camera.position.set(p.pos.x, p.pos.y + this._getEyeHeight(p, 1.62), p.pos.z);
     } else {
       this.camera.position.set(p.pos.x, 7.5, p.pos.z + 7.5);
     }
@@ -4331,7 +4330,7 @@ export class GameEngine {
     if (this.practiceZeroCd && this.localPlayer) {
       this._resetUnitCooldowns(this.localPlayer);
     }
-    this._updateNeonContinuousLaser(p);
+    this._updateNeonContinuousLaser(p, dt);
     this._updateSteveAndPlacementPreviews(p, dt);
 
     const now = this.time;
@@ -4486,6 +4485,7 @@ export class GameEngine {
       cdBtn.textContent = 'Hồi chiêu 0s: TẮT';
     }
 
+    if (this._neonLaserGroup) this._neonLaserGroup.visible = false;
     this.abilities?.clearAll?.();
     this.entities?.resetToInitial?.();
 
@@ -4530,7 +4530,8 @@ export class GameEngine {
       this.resetPracticeMap();
     } else {
       this.entities?.clearDummies?.();
-      this.abilities?.clearAll?.();
+      if (this._neonLaserGroup) this._neonLaserGroup.visible = false;
+    this.abilities?.clearAll?.();
       const worldLayer = document.getElementById('world-ui-layer');
       if (worldLayer) worldLayer.innerHTML = '';
       this.hud?.worldBars?.clear?.();
