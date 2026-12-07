@@ -3771,6 +3771,65 @@ function createStatusEffectRig() {
   return rig;
 }
 
+// ==================== REYNA DISMISS PURPLE LIGHT STREAM ====================
+function createReynaStreamGroup() {
+  const grp = new THREE.Group();
+  grp.visible = false;
+
+  const core = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.22, 0.36, 2.05, 16, 1, true),
+    new THREE.MeshStandardMaterial({
+      color: 0x9333ea,
+      emissive: 0xc084fc,
+      emissiveIntensity: 1.05,
+      roughness: 0.2,
+      metalness: 0.1,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  core.position.y = 1.08;
+  grp.add(core);
+
+  const orb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.30, 16, 12),
+    new THREE.MeshBasicMaterial({
+      color: 0xe879f9,
+      transparent: true,
+      opacity: 0.88,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  orb.position.y = 1.14;
+  grp.add(orb);
+
+  const ringColors = [0xe879f9, 0x7e22ce, 0xc084fc];
+  const rings = [];
+  for (let i = 0; i < 3; i++) {
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.45 + i * 0.08, 0.032, 8, 28),
+      new THREE.MeshBasicMaterial({
+        color: ringColors[i],
+        transparent: true,
+        opacity: 0.86,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    ring.position.y = 0.72 + i * 0.42;
+    ring.rotation.x = Math.PI * 0.36 + (i - 1) * 0.26;
+    ring.rotation.z = (i - 1) * 0.55;
+    grp.add(ring);
+    rings.push(ring);
+  }
+
+  grp.userData = { core, orb, rings, phase: 0 };
+  return grp;
+}
+
 // ==================== PUBLIC API: createChampionMesh & animateChampionMesh ====================
 export function createChampionMesh(agent, team = 'blue', opts = {}) {
   const showWeapon = opts.showWeapon !== false && !agent?.noGun;
@@ -3830,6 +3889,12 @@ export function createChampionMesh(agent, team = 'blue', opts = {}) {
   const body = new THREE.Group();
   root.add(body);
 
+  let reynaStreamGrp = null;
+  if (agent.id === 'reyna') {
+    reynaStreamGrp = createReynaStreamGroup();
+    root.add(reynaStreamGrp);
+  }
+
   // Dedicated body-space tactical weapon anchor (positioned at chest/hand height, guaranteed horizontal forward +Z!)
   const weaponAnchor = new THREE.Group();
   weaponAnchor.position.set(-0.22, 1.36, 0.36);
@@ -3853,6 +3918,7 @@ export function createChampionMesh(agent, team = 'blue', opts = {}) {
     shieldBubble,
     recallAura,
     ccRig,
+    reynaStreamGrp,
     weaponAnchor,
     weaponMount: weaponAnchor,
     weaponAnchorIsBody: true,
@@ -4097,6 +4163,38 @@ export function animateChampionMesh(mesh, dt, state) {
   }
 
   mesh.visible = state.visible !== false;
+
+  if (state.alive && state.reynaStream && state.visible !== false) {
+    if (!u.reynaStreamGrp) {
+      u.reynaStreamGrp = createReynaStreamGroup();
+      mesh.add(u.reynaStreamGrp);
+    }
+    u.body.visible = false;
+    if (u.weaponAnchor) u.weaponAnchor.visible = false;
+    u.reynaStreamGrp.visible = true;
+    const rs = u.reynaStreamGrp.userData;
+    rs.phase = (rs.phase || 0) + dt;
+    const t = rs.phase;
+    u.reynaStreamGrp.position.y = Math.sin(t * 5.2) * 0.1;
+    if (rs.core) {
+      rs.core.rotation.y = t * 4.2;
+      const pulse = 0.92 + 0.14 * Math.sin(t * 7.5);
+      rs.core.scale.set(pulse, 1 + 0.06 * Math.sin(t * 6.0), pulse);
+    }
+    if (rs.orb) {
+      rs.orb.scale.setScalar(0.9 + 0.18 * Math.sin(t * 8.4));
+    }
+    if (rs.rings) {
+      for (let i = 0; i < rs.rings.length; i++) {
+        const ring = rs.rings[i];
+        ring.rotation.y = t * (3.6 + i * 1.4) * (i % 2 === 0 ? 1 : -1);
+        ring.rotation.z = Math.sin(t * 3.0 + i * 1.2) * 0.45 + (i - 1) * 0.55;
+      }
+    }
+    return;
+  }
+  if (u.reynaStreamGrp) u.reynaStreamGrp.visible = false;
+  u.body.visible = true;
 
   if (u.wasInAir && !state.inAir && state.alive) {
     u.landTimer = 0.22;

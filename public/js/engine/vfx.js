@@ -36,6 +36,7 @@ import {
   buildPulseDetonationVfx,
   buildSkyMissileVfx,
   buildTejoArmageddonCorridorVfx,
+  buildTejoDomeExplosionVfx,
   buildTrapTriggerBurstVfx,
   buildDeployableMesh,
 } from './vfx_zones.js';
@@ -433,7 +434,7 @@ export class ElementalVFX {
 
   createLandingReticle(x, z, radius, color) {
     const mesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(radius * 2, radius * 2),
+      new THREE.CircleGeometry(radius, 44),
       new THREE.MeshBasicMaterial({
         map: this.tex.runeRing,
         color,
@@ -797,7 +798,8 @@ export class ElementalVFX {
   }
 
   spawnThemedDash(start, end, agentId, element, color) {
-    return spawnThemedDashVfx(this, start, end, agentId, element, color);
+    const eff = spawnThemedDashVfx(this, start, end, agentId, element, color);
+    return this._tagSegmentEffect(eff, start, end, false, 0.6);
   }
 
   createElementalSmoke(element, radius, color, agentId = null, opts = {}) {
@@ -831,8 +833,21 @@ export class ElementalVFX {
     }
   }
 
+  _tagSegmentEffect(eff, start, end, clipZ = false, defaultY = 1.0) {
+    if (!eff?.mesh || !start || !end) return eff;
+    const ud = eff.mesh.userData;
+    ud.occludeStart = { x: start.x || 0, y: start.y ?? defaultY, z: start.z || 0 };
+    ud.occludeEnd = { x: end.x || 0, y: end.y ?? defaultY, z: end.z || 0 };
+    if (clipZ) {
+      ud.clipZ = true;
+      ud.baseScaleZ = eff.mesh.scale.z || 1;
+    }
+    return eff;
+  }
+
   spawnElementalBeam(start, end, element, color, radius = 0.22, duration = 0.32) {
-    return spawnElementalBeamVfx(this, start, end, element, color, radius, duration);
+    const eff = spawnElementalBeamVfx(this, start, end, element, color, radius, duration);
+    return this._tagSegmentEffect(eff, start, end, true, 1.0);
   }
 
   spawnMeleeSlash(pos, yaw, element, color, radius = 3.2) {
@@ -873,8 +888,40 @@ export class ElementalVFX {
   spawnTejoArmageddonCorridor(ox, oz, ux, uz, range = 36, width = 7.0, waves = 6, color = 0xf97316) {
     const res = buildTejoArmageddonCorridorVfx(ox, oz, ux, uz, range, width, waves, color);
     if (res?.mesh) {
+      this._tagSegmentEffect(res, { x: ox, y: 0.1, z: oz }, { x: ox + ux * range, y: 0.1, z: oz + uz * range }, false, 0.1);
       this.scene.add(res.mesh);
       this.effects.push(res);
+    }
+  }
+
+  spawnTejoDomeExplosion(x, z, radius = 5.0, duration = 1.15, color = 0xf97316) {
+    const res = buildTejoDomeExplosionVfx(x, z, radius, duration, color);
+    if (res?.mesh) {
+      this.scene.add(res.mesh);
+      this.effects.push(res);
+    }
+    const count = 16;
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * Math.PI * 2 + Math.random() * 0.35;
+      const elev = 0.25 + Math.random() * 0.65;
+      const spd = (2.5 + Math.random() * 4.5) * Math.max(0.75, radius / 5.0);
+      this._addParticle({
+        x: x + Math.cos(ang) * 0.35,
+        y: 0.35 + Math.random() * 0.4,
+        z: z + Math.sin(ang) * 0.35,
+        vx: Math.cos(ang) * spd,
+        vy: elev * spd * 1.4,
+        vz: Math.sin(ang) * spd,
+        gravity: 9.5,
+        drag: 0.94,
+        size: i % 2 === 0 ? 0.85 : 0.42,
+        endSize: 0.08,
+        color: i % 3 === 0 ? 0xfef08a : color,
+        map: i % 2 === 0 ? this.tex.flame : this.tex.softGlow,
+        opacity: 0.92,
+        duration: Math.min(duration * 0.75, 0.45 + Math.random() * 0.25),
+        additive: true,
+      });
     }
   }
 
@@ -1195,6 +1242,69 @@ export class ElementalVFX {
     }
   }
 
+  applyLocalVisibility(isVisibleFn, clipFractionFn = null) {
+    if (typeof isVisibleFn !== 'function') return;
+    for (let i = 0; i < this.effects.length; i++) {
+      const e = this.effects[i];
+      if (!e?.mesh) continue;
+      if (e.mesh.userData?.isVisionOccluder === true) continue;
+      if (e.age < 0) {
+        e.mesh.visible = false;
+        continue;
+      }
+      const ud = e.mesh.userData;
+      if (ud?.occludeStart && ud?.occludeEnd) {
+        const s = ud.occludeStart;
+        const en = ud.occludeEnd;
+        const visS = isVisibleFn(s.x, s.z, s.y ?? 0);
+        const visE = isVisibleFn(en.x, en.z, en.y ?? 0);
+        if (ud.clipZ && typeof clipFractionFn === 'function') {
+          if (!visS) {
+            e.mesh.visible = false;
+          } else if (visE) {
+            e.mesh.visible = true;
+            e.mesh.scale.z = ud.baseScaleZ ?? 1;
+          } else {
+            const frac = clipFractionFn(s.x, s.z, en.x, en.z, s.y ?? 0);
+            if (frac <= 0.01) {
+              e.mesh.visible = false;
+            } else {
+              e.mesh.visible = true;
+              e.mesh.scale.z = (ud.baseScaleZ ?? 1) * frac;
+            }
+          }
+        } else {
+          e.mesh.visible = visS && visE;
+        }
+      } else {
+        const p = ud?.occludePos || e.mesh.position;
+        e.mesh.visible = isVisibleFn(p.x, p.z, p.y ?? 0);
+      }
+    }
+    for (let i = 0; i < this.particles.length; i++) {
+      const p = this.particles[i];
+      if (p?.sprite) {
+        p.sprite.visible = isVisibleFn(p.sprite.position.x, p.sprite.position.z, p.sprite.position.y ?? 0);
+      }
+    }
+    for (let i = 0; i < this.tracers.length; i++) {
+      const tr = this.tracers[i];
+      if (tr?.mesh) {
+        tr.mesh.visible = isVisibleFn(tr.mesh.position.x, tr.mesh.position.z, tr.mesh.position.y ?? 0);
+      }
+    }
+    for (let i = 0; i < this.missiles.length; i++) {
+      const m = this.missiles[i];
+      const vis = isVisibleFn(m.targetX, m.targetZ, 0);
+      if (m.rocket) {
+        m.rocket.visible = (m.elapsed >= m.delay && (m.elapsed - m.delay) < m.flightDur) && vis;
+      }
+      if (m.beacon) {
+        m.beacon.visible = vis;
+      }
+    }
+  }
+
   spawnBlackShockwave(x, z, radius = 22) {
     const res = buildBlackShockwaveVfx(x, z, radius);
     if (res?.mesh) {
@@ -1402,8 +1512,12 @@ export class ElementalVFX {
 
     pivot.add(carpet, bar, sideL, sideR);
     pivot.scale.z = 0.02;
+    const ux = -Math.sin(yaw || 0);
+    const uz = -Math.cos(yaw || 0);
+    const sweepEff = { mesh: pivot, age: 0, duration: 1.0, sweepZ: true };
+    this._tagSegmentEffect(sweepEff, { x: pos.x, y: 0.14, z: pos.z }, { x: pos.x + ux * range, y: 0.14, z: pos.z + uz * range }, false, 0.14);
     this.scene.add(pivot);
-    this.effects.push({ mesh: pivot, age: 0, duration: 1.0, sweepZ: true });
+    this.effects.push(sweepEff);
   }
 
   spawnRazeUltExplosion(x, z, radius = 8.5) {
@@ -1528,31 +1642,38 @@ export class ElementalVFX {
   }
 
   spawnOmenParanoia(ox, oz, ux, uz, range = 10, radius = 2.5, duration = 0.55) {
-    return spawnOmenParanoiaVfx(this, ox, oz, ux, uz, range, radius, duration);
+    const eff = spawnOmenParanoiaVfx(this, ox, oz, ux, uz, range, radius, duration);
+    return this._tagSegmentEffect(eff, { x: ox, y: 0.5, z: oz }, { x: ox + ux * range, y: 0.5, z: oz + uz * range }, false, 0.5);
   }
 
   spawnMiksBassquake(ox, oz, ux, uz, range = 24, width = 4.2, duration = 0.72) {
-    return spawnMiksBassquake(this, ox, oz, ux, uz, range, width, duration);
+    const eff = spawnMiksBassquake(this, ox, oz, ux, uz, range, width, duration);
+    return this._tagSegmentEffect(eff, { x: ox, y: 0.5, z: oz }, { x: ox + ux * range, y: 0.5, z: oz + uz * range }, false, 0.5);
   }
 
   spawnIsoUndercut(ox, oz, ux, uz, range = 20, width = 3.6, duration = 0.62) {
-    return spawnIsoUndercut(this, ox, oz, ux, uz, range, width, duration);
+    const eff = spawnIsoUndercut(this, ox, oz, ux, uz, range, width, duration);
+    return this._tagSegmentEffect(eff, { x: ox, y: 0.5, z: oz }, { x: ox + ux * range, y: 0.5, z: oz + uz * range }, false, 0.5);
   }
 
   spawnWaylayConvergentPaths(ox, oz, ux, uz, range = 24, width = 5.2, duration = 0.75) {
-    return spawnWaylayConvergentPaths(this, ox, oz, ux, uz, range, width, duration);
+    const eff = spawnWaylayConvergentPaths(this, ox, oz, ux, uz, range, width, duration);
+    return this._tagSegmentEffect(eff, { x: ox, y: 0.5, z: oz }, { x: ox + ux * range, y: 0.5, z: oz + uz * range }, false, 0.5);
   }
 
   spawnSovaFuryBeam(start, end, duration = 0.45) {
-    return spawnSovaFuryBeam(this, start, end, duration);
+    const eff = spawnSovaFuryBeam(this, start, end, duration);
+    return this._tagSegmentEffect(eff, start, end, true, 1.5);
   }
 
   spawnJettKnifeProj(start, end, duration = 0.16) {
-    return spawnJettKnifeProj(this, start, end, duration);
+    const eff = spawnJettKnifeProj(this, start, end, duration);
+    return this._tagSegmentEffect(eff, start, end, true, 1.5);
   }
 
   spawnChamberShotBeam(start, end, isUlt = false, duration = 0.24) {
-    return spawnChamberShotBeam(this, start, end, isUlt, duration);
+    const eff = spawnChamberShotBeam(this, start, end, isUlt, duration);
+    return this._tagSegmentEffect(eff, start, end, true, 1.5);
   }
 
   spawnNeonRelayBolt(startOrX, endOrZ, radiusOrColor = 4.5, maybeColor = 0x22d3ee) {
@@ -1560,7 +1681,8 @@ export class ElementalVFX {
   }
 
   spawnDeadlockHookTether(start, end, duration = 0.45) {
-    return spawnDeadlockHookTetherVfx(this, start, end, duration);
+    const eff = spawnDeadlockHookTetherVfx(this, start, end, duration);
+    return this._tagSegmentEffect(eff, start, end, false, 1.0);
   }
 
   createNeonOverdriveLaserGroup() {
@@ -1590,7 +1712,14 @@ export class ElementalVFX {
   }
 
   spawnInkTethers(cx, cz, targets = [], color = 0x1e1b4b, duration = 2.0) {
-    return spawnInkTethersVfx(this, { x: cx, y: 0.65, z: cz }, targets, duration, color);
+    const created = spawnInkTethersVfx(this, { x: cx, y: 0.65, z: cz }, targets, duration, color);
+    if (Array.isArray(created) && Array.isArray(targets)) {
+      const validTargets = targets.map((t) => t?.pos || t).filter(Boolean);
+      for (let i = 0; i < created.length && i < validTargets.length; i++) {
+        this._tagSegmentEffect(created[i], { x: cx, y: 0.65, z: cz }, validTargets[i], false, 1.0);
+      }
+    }
+    return created;
   }
 
   spawnAstraStarPlacement(x, z, color = 0xc084fc, duration = 0.42) {
@@ -1649,19 +1778,23 @@ export class ElementalVFX {
   }
 
   spawnGekkoDizzyBolt(start, end, duration = 0.24) {
-    return spawnGekkoDizzyBolt(this, start, end, duration);
+    const eff = spawnGekkoDizzyBolt(this, start, end, duration);
+    return this._tagSegmentEffect(eff, start, end, false, 1.3);
   }
 
   spawnTurretPulseTracer(start, end, duration = 0.14) {
-    return spawnTurretPulseTracer(this, start, end, duration);
+    const eff = spawnTurretPulseTracer(this, start, end, duration);
+    return this._tagSegmentEffect(eff, start, end, true, 1.1);
   }
 
   spawnVetoInterceptorZap(start, end, duration = 0.22) {
-    return spawnVetoInterceptorZap(this, start, end, duration);
+    const eff = spawnVetoInterceptorZap(this, start, end, duration);
+    return this._tagSegmentEffect(eff, start, end, true, 0.9);
   }
 
   spawnSteveFishingLine(start, end, isHooked = false, duration = 0.30) {
-    return spawnSteveFishingLine(this, start, end, isHooked, duration);
+    const eff = spawnSteveFishingLine(this, start, end, isHooked, duration);
+    return this._tagSegmentEffect(eff, start, end, false, 1.2);
   }
 
   spawnVetoEvolutionBurst(pos, duration = 0.85) {
@@ -1669,7 +1802,8 @@ export class ElementalVFX {
   }
 
   spawnSageHealOrb(casterPos, targetPos, duration = 0.65) {
-    return spawnSageHealOrbVfx(this, casterPos, targetPos, duration);
+    const eff = spawnSageHealOrbVfx(this, casterPos, targetPos, duration);
+    return this._tagSegmentEffect(eff, casterPos, targetPos, false, 1.0);
   }
 
   spawnSageResurrection(pos, duration = 1.1) {
@@ -1735,7 +1869,8 @@ export class ElementalVFX {
   }
 
   spawnSkyeHealTether(fromPos, toPos, duration = 0.28) {
-    return spawnSkyeHealTetherVfx(this, fromPos, toPos, duration);
+    const eff = spawnSkyeHealTetherVfx(this, fromPos, toPos, duration);
+    return this._tagSegmentEffect(eff, fromPos, toPos, false, 1.15);
   }
 
   spawnPhoenixRebirthTeleport(fromX, fromZ, toX, toZ) {

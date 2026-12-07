@@ -27,8 +27,8 @@ from tests.test_browser_e2e import (
 BASELINE_AGENTS_SHA256 = {
     "public/js/config/agents.js": "b480b1d868eda86d2157130de8633ca9404b499ef1661ba16438c64ecb2702f6",
     "public/js/config/agents_crossover.js": "2c0591fb428295118a6c5dfd14f2429960e112846d27e0b31e6df1ab9a0d1665",
-    "public/js/config/agents_marksman_mage_support.js": "5878d71d6fe9c12600be99b9862d746dce086cee503984558d40d05b2da6ba8f",
-    "public/js/config/agents_tank_assassin.js": "c6b4c57ca0a014ce26d6229580a62d9074283efa9a3558037dfdeb3b5d5598b6",
+    "public/js/config/agents_marksman_mage_support.js": "cec0a033f9372c3bc45bc2b575b995f10f8d1154483ad6f3cb06157e868bbef3",
+    "public/js/config/agents_tank_assassin.js": "6a8e666b4d8c9a204df07a1e17bcdf971fb37c8b9284356f84c48f33887eddc0",
 }
 
 VFX_ENGINE_FILES = [

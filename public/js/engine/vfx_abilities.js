@@ -264,6 +264,10 @@ export function spawnElementalBeamVfx(vfxCtx, start, end, element = 'cosmic', co
 
   grp.position.copy(sVec);
   grp.lookAt(eVec);
+  grp.userData.occludeStart = sVec.clone();
+  grp.userData.occludeEnd = eVec.clone();
+  grp.userData.clipZ = true;
+  grp.userData.baseScaleZ = grp.scale.z;
 
   const eff = _pushEffect(vfxCtx, grp, duration, {
     onUpdate: (e, dt, alpha) => {
@@ -304,6 +308,8 @@ export function spawnMiksBassquake(vfxCtx, ox, oz, ux, uz, range = 30, width = 7
   const grp = new THREE.Group();
   grp.position.set(ox, 0.08, oz);
   grp.rotation.y = yaw;
+  grp.userData.occludeStart = new THREE.Vector3(ox, 0.5, oz);
+  grp.userData.occludeEnd = new THREE.Vector3(ox + ux * range, 0.5, oz + uz * range);
 
   // 1. Ground subwoofer equalizer distortion carpet along corridor
   const carpetMat = createAnimatedShaderMaterial('sonic_wave', {
@@ -462,6 +468,8 @@ export function spawnOmenParanoiaVfx(vfxCtx, ox, oz, ux, uz, range = 10, radius 
   const root = new THREE.Group();
   root.position.set(ox, 0, oz);
   root.rotation.y = yaw;
+  root.userData.occludeStart = new THREE.Vector3(ox, 1.35, oz);
+  root.userData.occludeEnd = new THREE.Vector3(ox + ux * range, 1.35, oz + uz * range);
 
   // 1. Trailing dark smoky tunnel ribbon along corridor (shadow_wraith shader, ZERO lightning!)
   const tunnelMat = createAnimatedShaderMaterial('shadow_wraith', {
@@ -596,6 +604,8 @@ export function spawnIsoUndercut(vfxCtx, ox, oz, ux, uz, range = 26, width = 4.0
   const root = new THREE.Group();
   root.position.set(ox, 0.08, oz);
   root.rotation.y = yaw;
+  root.userData.occludeStart = new THREE.Vector3(ox, 0.5, oz);
+  root.userData.occludeEnd = new THREE.Vector3(ox + ux * range, 0.5, oz + uz * range);
 
   // Floor radianite corridor carpet (iso_prism shader)
   const carpetMat = createAnimatedShaderMaterial('iso_prism', {
@@ -684,6 +694,8 @@ export function spawnWaylayConvergentPaths(vfxCtx, ox, oz, ux, uz, range = 32, w
   const root = new THREE.Group();
   root.position.set(ox, 0.08, oz);
   root.rotation.y = yaw;
+  root.userData.occludeStart = new THREE.Vector3(ox, 0.5, oz);
+  root.userData.occludeEnd = new THREE.Vector3(ox + ux * range, 0.5, oz + uz * range);
 
   // Radiant golden-cyan prism light corridor carpet
   const prismMat = createAnimatedShaderMaterial('prism_light', {
@@ -854,6 +866,10 @@ export function spawnSovaFuryBeam(vfxCtx, start, end, duration = 0.45) {
 
   grp.position.copy(sVec);
   grp.lookAt(eVec);
+  grp.userData.occludeStart = sVec.clone();
+  grp.userData.occludeEnd = eVec.clone();
+  grp.userData.clipZ = true;
+  grp.userData.baseScaleZ = grp.scale.z;
 
   const eff = _pushEffect(vfxCtx, grp, duration, {
     onUpdate: (e, dt) => {
@@ -901,6 +917,8 @@ export function spawnJettKnifeProj(vfxCtx, start, end, duration = 0.16) {
   const root = new THREE.Group();
   root.position.copy(sVec);
   root.lookAt(eVec);
+  root.userData.occludeStart = sVec.clone();
+  root.userData.occludeEnd = eVec.clone();
 
   // Sharp translucent wind-slice ribbon along trajectory
   const ribbonMat = createAnimatedShaderMaterial('beam_flow', {
@@ -966,6 +984,10 @@ export function spawnChamberShotBeam(vfxCtx, start, end, isUlt = false, duration
   const root = new THREE.Group();
   root.position.copy(sVec);
   root.lookAt(eVec);
+  root.userData.occludeStart = sVec.clone();
+  root.userData.occludeEnd = eVec.clone();
+  root.userData.clipZ = true;
+  root.userData.baseScaleZ = root.scale.z;
 
   // Precision gold-white rail core
   const rad = isUlt ? 0.09 : 0.05;
@@ -1198,6 +1220,8 @@ export function spawnDeadlockHookTetherVfx(vfxCtx, start, end, duration = 0.45) 
   const grp = new THREE.Group();
   grp.position.copy(sVec);
   grp.lookAt(eVec);
+  grp.userData.occludeStart = sVec.clone();
+  grp.userData.occludeEnd = eVec.clone();
 
   const wireMat = createAnimatedShaderMaterial('beam_flow', {
     colorA: 0x38bdf8,
@@ -1225,6 +1249,8 @@ export function spawnDeadlockHookTetherVfx(vfxCtx, start, end, duration = 0.45) 
     grp.add(r);
     rings.push(r);
   }
+
+  grp.userData.occludePos = eVec.clone();
 
   return _pushEffect(vfxCtx, grp, duration, {
     onUpdate: (e) => {
@@ -1389,6 +1415,8 @@ export function spawnInkTethersVfx(vfxCtx, center, targets = [], duration = 2.0,
 
     grp.position.copy(cVec);
     grp.lookAt(endVec);
+    grp.userData.occludeStart = cVec.clone();
+    grp.userData.occludeEnd = endVec.clone();
 
     const eff = _pushEffect(vfxCtx, grp, duration, {
       onUpdate: (e) => {
@@ -1398,6 +1426,7 @@ export function spawnInkTethersVfx(vfxCtx, center, targets = [], duration = 2.0,
         ribA.scale.z = dNow;
         ribB.scale.z = dNow;
         grp.lookAt(curPos);
+        grp.userData.occludeEnd.copy(curPos);
       },
     });
     created.push(eff);
@@ -1417,6 +1446,8 @@ export function spawnSkyeHealTetherVfx(vfxCtx, src, dst, duration = 0.34) {
   const grp = new THREE.Group();
   grp.position.copy(sVec);
   grp.lookAt(dVec);
+  grp.userData.occludeStart = sVec.clone();
+  grp.userData.occludeEnd = dVec.clone();
 
   const healMat = createAnimatedShaderMaterial('beam_flow', {
     colorA: 0x4ade80,
@@ -1509,6 +1540,8 @@ export function spawnGekkoDizzyBolt(vfxCtx, start, end, duration = 0.32) {
   }
 
   const arcH = Math.min(2.5, Math.max(0.6, len * 0.14));
+  grp.userData.occludePos = eVec.clone();
+
   return _pushEffect(vfxCtx, grp, duration, {
     onUpdate: (e) => {
       if (e.age < 0) return;
@@ -1672,6 +1705,10 @@ export function spawnSteveFishingLine(vfxCtx, start, end, isHooked = false, dura
     ring.scale.setScalar(0.65);
     grp.add(ring);
   }
+
+  grp.userData.occludePos = eVec.clone();
+  grp.userData.occludeStart = sVec.clone();
+  grp.userData.occludeEnd = eVec.clone();
 
   return _pushEffect(vfxCtx, grp, duration, {
     onUpdate: (e) => {
@@ -1849,6 +1886,8 @@ export function spawnVetoEvolutionBurst(vfxCtx, pos, duration = 0.85) {
   ring.position.y = 0.12;
   ring.scale.setScalar(1.4);
   grp.add(ring);
+
+  grp.userData.occludePos = pVec.clone();
 
   return _pushEffect(vfxCtx, grp, duration, {
     onUpdate: (e) => {
@@ -2235,6 +2274,53 @@ export function buildThrownOrbMesh(element = 'cosmic', color = 0x38bdf8, styleHi
     return grp;
   }
 
+  if (hint === 'jett_smoke') {
+    const core = _makeSharedMesh(
+      geos.unitSphere,
+      new THREE.MeshStandardMaterial({
+        color: 0xe2e8f0,
+        emissive: color || 0xbae6fd,
+        emissiveIntensity: 0.75,
+        transparent: true,
+        opacity: 0.88,
+        roughness: 0.3,
+      }),
+      0.88
+    );
+    core.scale.setScalar(0.30);
+    const w1 = _makeSharedMesh(
+      geos.unitTorus,
+      new THREE.MeshBasicMaterial({
+        color: 0xbae6fd,
+        transparent: true,
+        opacity: 0.84,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+      0.84
+    );
+    w1.scale.setScalar(0.46);
+    w1.rotation.x = Math.PI * 0.32;
+    const w2 = _makeSharedMesh(
+      geos.unitTorus,
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.78,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+      0.78
+    );
+    w2.scale.setScalar(0.54);
+    w2.rotation.y = Math.PI * 0.42;
+    const mistSp = _makeSprite(texs.smoke, color || 0xe2e8f0, 0.82, false);
+    mistSp.scale.set(0.95, 0.95, 1);
+    grp.add(core, w1, w2, mistSp);
+    grp.userData.orbitRings = [w1, w2];
+    return grp;
+  }
+
   if (hint === 'fade_haunt' || hint === 'neon_bolt' || hint === 'waylay_light' || hint === 'astra_star') {
     const coreCol = hint === 'fade_haunt' ? 0x09091a : hint === 'neon_bolt' ? 0x38bdf8 : hint === 'waylay_light' ? 0xfef08a : 0xc084fc;
     const ringCol = hint === 'fade_haunt' ? 0x38bdf8 : hint === 'neon_bolt' ? 0xfef08a : hint === 'waylay_light' ? 0x22d3ee : 0xfacc15;
@@ -2383,6 +2469,75 @@ export function buildAnchorBeaconMesh(agentId = null, color = 0x38bdf8) {
     baseRing.position.y = -0.85;
     baseRing.scale.setScalar(1.1);
     grp.add(spire, ember, baseRing);
+    return grp;
+  }
+
+  if (agentId === 'tejo') {
+    const amberCol = color || 0xf59e0b;
+    const metalMat = new THREE.MeshStandardMaterial({
+      color: 0x292524,
+      metalness: 0.84,
+      roughness: 0.24,
+    });
+    const coreMat = new THREE.MeshStandardMaterial({
+      color: 0xb45309,
+      emissive: amberCol,
+      emissiveIntensity: 0.95,
+      metalness: 0.72,
+      roughness: 0.22,
+    });
+    const holoMat = new THREE.MeshBasicMaterial({
+      color: amberCol,
+      transparent: true,
+      opacity: 0.92,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const basePad = _makeSharedMesh(geos.unitCylinder, metalMat);
+    basePad.scale.set(0.52, 0.08, 0.52);
+    basePad.position.y = -0.88;
+
+    const baseRing = _makeSharedMesh(geos.unitRingThin, holoMat, 0.92);
+    baseRing.rotation.x = -Math.PI / 2;
+    baseRing.position.y = -0.88;
+    baseRing.scale.setScalar(1.05);
+
+    const pylon = _makeSharedMesh(geos.unitOctahedron, coreMat);
+    pylon.scale.set(0.28, 0.52, 0.28);
+    pylon.position.y = 0.05;
+
+    const frame = _makeSharedMesh(
+      geos.diamondRing,
+      new THREE.MeshBasicMaterial({
+        color: 0xfacc15,
+        transparent: true,
+        opacity: 0.90,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+      0.90
+    );
+    frame.scale.setScalar(0.62);
+
+    const orbitRing = _makeSharedMesh(geos.unitTorus, holoMat, 0.92);
+    orbitRing.scale.setScalar(0.52);
+    orbitRing.rotation.x = Math.PI * 0.38;
+
+    const glow = _makeSprite(texs.softGlow, amberCol, 0.85, true);
+    glow.scale.set(1.3, 1.3, 1);
+
+    grp.add(basePad, baseRing, pylon, frame, orbitRing, glow);
+    grp.userData.spinMesh = pylon;
+    grp.userData.orbitRings = [orbitRing];
+    grp.userData.animate = (dt, elapsed) => {
+      const t = Number.isFinite(elapsed) ? elapsed : VFX_SHARED_TIME.value;
+      pylon.position.y = 0.05 + Math.sin(t * 3.2) * 0.12;
+      pylon.rotation.y = t * 1.8;
+      frame.rotation.z = t * 1.6;
+      orbitRing.rotation.z = -t * 2.4;
+    };
     return grp;
   }
 

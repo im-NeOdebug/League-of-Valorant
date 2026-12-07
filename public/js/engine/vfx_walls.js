@@ -145,6 +145,7 @@ function _buildSageWall(width = 13, height = 5.0, color = 0x2dd4bf, opts = {}) {
   _applyAlongZ(content, width, opts);
 
   grp.userData.wallKind = 'sage';
+  grp.userData.isVisionOccluder = true;
   grp.userData.hpRatio = 1.0;
   grp.userData.fadeAlpha = 1.0;
   grp.userData.hpMaterials = hpMaterials;
@@ -177,7 +178,7 @@ function _buildPhoenixWall(width = 14, height = 4.5, color = 0xf97316, opts = {}
     colorA: 0xfef08a,
     colorB: color || 0xf97316,
     colorC: 0xb91c1c,
-    opacity: 0.94,
+    opacity: 0.98,
     depthWrite: true,
     width,
     height,
@@ -189,7 +190,7 @@ function _buildPhoenixWall(width = 14, height = 4.5, color = 0xf97316, opts = {}
     colorA: 0xfde047,
     colorB: 0xea580c,
     colorC: 0x991b1b,
-    opacity: 0.90,
+    opacity: 0.94,
     depthWrite: false,
     width,
     height,
@@ -210,11 +211,11 @@ function _buildPhoenixWall(width = 14, height = 4.5, color = 0xf97316, opts = {}
     waveAmp: 0.75,
   });
 
-  const curtainA = _makeSharedMesh(planeGeo, flameMatA, 0.94);
+  const curtainA = _makeSharedMesh(planeGeo, flameMatA, 0.98);
   curtainA.scale.set(width, height * 1.12, 1);
   curtainA.position.set(0, height * 0.54, -0.18);
 
-  const curtainB = _makeSharedMesh(planeGeo, flameMatB, 0.90);
+  const curtainB = _makeSharedMesh(planeGeo, flameMatB, 0.94);
   curtainB.scale.set(width, height * 1.06, 1);
   curtainB.position.set(0, height * 0.51, 0.18);
 
@@ -262,6 +263,7 @@ function _buildPhoenixWall(width = 14, height = 4.5, color = 0xf97316, opts = {}
   _applyAlongZ(content, width, opts);
 
   grp.userData.wallKind = 'phoenix';
+  grp.userData.isVisionOccluder = true;
   grp.userData.hpRatio = 1.0;
   grp.userData.fadeAlpha = 1.0;
   grp.userData.animate = (dt, elapsed) => {
@@ -293,7 +295,7 @@ function _buildViperWall(width = 26, height = 5.0, color = 0x22c55e, opts = {}) 
     colorA: 0xbef264,
     colorB: color || 0x22c55e,
     colorC: 0x064e3b,
-    opacity: 0.90,
+    opacity: 0.97,
     depthWrite: true,
     width,
     height,
@@ -305,7 +307,7 @@ function _buildViperWall(width = 26, height = 5.0, color = 0x22c55e, opts = {}) 
     colorA: 0x86efac,
     colorB: 0x16a34a,
     colorC: 0x052e16,
-    opacity: 0.84,
+    opacity: 0.92,
     depthWrite: false,
     width,
     height,
@@ -313,11 +315,11 @@ function _buildViperWall(width = 26, height = 5.0, color = 0x22c55e, opts = {}) 
     waveAmp: 1.2,
   });
 
-  const curtainA = _makeSharedMesh(planeGeo, vaporMatA, 0.90);
+  const curtainA = _makeSharedMesh(planeGeo, vaporMatA, 0.97);
   curtainA.scale.set(width, height * 1.12, 1);
   curtainA.position.set(0, height * 0.54, -0.18);
 
-  const curtainB = _makeSharedMesh(planeGeo, vaporMatB, 0.84);
+  const curtainB = _makeSharedMesh(planeGeo, vaporMatB, 0.92);
   curtainB.scale.set(width, height * 1.06, 1);
   curtainB.position.set(0, height * 0.51, 0.18);
   content.add(curtainA, curtainB);
@@ -370,6 +372,7 @@ function _buildViperWall(width = 26, height = 5.0, color = 0x22c55e, opts = {}) 
   _applyAlongZ(content, width, opts);
 
   grp.userData.wallKind = 'viper';
+  grp.userData.isVisionOccluder = true;
   grp.userData.hpRatio = 1.0;
   grp.userData.fadeAlpha = 1.0;
   grp.userData.animate = (dt, elapsed) => {
@@ -465,6 +468,7 @@ function _buildHarborWall(width = 18, height = 5.0, color = 0x0ea5e9, opts = {})
   _applyAlongZ(content, width, opts);
 
   grp.userData.wallKind = 'harbor';
+  grp.userData.isVisionOccluder = true;
   grp.userData.hpRatio = 1.0;
   grp.userData.fadeAlpha = 1.0;
   grp.userData.animate = (dt, elapsed) => {
@@ -485,8 +489,8 @@ function _buildNeonWall(width = 20, height = 4.5, color = 0x06b6d4, opts = {}) {
     colorA: 0x38bdf8,
     colorB: color || 0x0284c7,
     colorC: 0xfef08a,
-    opacity: 0.88,
-    depthWrite: false,
+    opacity: 0.97,
+    depthWrite: true,
     width,
     height,
     phase: 0.0,
@@ -497,7 +501,7 @@ function _buildNeonWall(width = 20, height = 4.5, color = 0x06b6d4, opts = {}) {
     colorA: 0x22d3ee,
     colorB: 0x1d4ed8,
     colorC: 0xfde047,
-    opacity: 0.72,
+    opacity: 0.86,
     additive: true,
     depthWrite: false,
     width,
@@ -506,11 +510,11 @@ function _buildNeonWall(width = 20, height = 4.5, color = 0x06b6d4, opts = {}) {
     waveAmp: 1.2,
   });
 
-  const sheetA = _makeSharedMesh(planeGeo, plasmaMatA, 0.88);
+  const sheetA = _makeSharedMesh(planeGeo, plasmaMatA, 0.97);
   sheetA.scale.set(width, height * 1.04, 1);
   sheetA.position.set(0, height * 0.52, -0.10);
 
-  const sheetB = _makeSharedMesh(planeGeo, plasmaMatB, 0.72);
+  const sheetB = _makeSharedMesh(planeGeo, plasmaMatB, 0.86);
   sheetB.scale.set(width, height * 1.0, 1);
   sheetB.position.set(0, height * 0.50, 0.10);
   content.add(sheetA, sheetB);
@@ -555,6 +559,7 @@ function _buildNeonWall(width = 20, height = 4.5, color = 0x06b6d4, opts = {}) {
   _applyAlongZ(content, width, opts);
 
   grp.userData.wallKind = 'neon';
+  grp.userData.isVisionOccluder = true;
   grp.userData.hpRatio = 1.0;
   grp.userData.fadeAlpha = 1.0;
   grp.userData.animate = (dt, elapsed) => {
@@ -577,8 +582,8 @@ function _buildIsoWall(width = 10, height = 4.5, color = 0x8b5cf6, opts = {}) {
     colorA: color || 0x8b5cf6,
     colorB: 0x1e0b3a,
     colorC: 0x22d3ee,
-    opacity: 0.90,
-    depthWrite: false,
+    opacity: 0.97,
+    depthWrite: true,
     width,
     height,
     phase: 0.0,
@@ -588,18 +593,18 @@ function _buildIsoWall(width = 10, height = 4.5, color = 0x8b5cf6, opts = {}) {
     colorA: 0xa855f7,
     colorB: 0x0f172a,
     colorC: 0x38bdf8,
-    opacity: 0.82,
-    depthWrite: false,
+    opacity: 0.92,
+    depthWrite: true,
     width,
     height,
     phase: 1.2,
   });
 
-  const faceA = _makeSharedMesh(planeGeo, prismMatFront, 0.90);
+  const faceA = _makeSharedMesh(planeGeo, prismMatFront, 0.97);
   faceA.scale.set(width, height, 1);
   faceA.position.set(0, height * 0.52, 0.14);
 
-  const faceB = _makeSharedMesh(planeGeo, prismMatBack, 0.82);
+  const faceB = _makeSharedMesh(planeGeo, prismMatBack, 0.92);
   faceB.scale.set(width, height, 1);
   faceB.position.set(0, height * 0.52, -0.14);
   content.add(faceA, faceB);
@@ -639,6 +644,7 @@ function _buildIsoWall(width = 10, height = 4.5, color = 0x8b5cf6, opts = {}) {
   _applyAlongZ(content, width, opts);
 
   grp.userData.wallKind = 'iso';
+  grp.userData.isVisionOccluder = true;
   grp.userData.hpRatio = 1.0;
   grp.userData.fadeAlpha = 1.0;
   grp.userData.animate = (dt, elapsed) => {
@@ -662,7 +668,7 @@ function _buildAstraWall(width = 45, height = 10.0, color = 0xa855f7, opts = {})
     colorA: color || 0x9333ea,
     colorB: 0x1e093b,
     colorC: 0xfacc15,
-    opacity: 0.92,
+    opacity: 0.98,
     depthWrite: true,
     width,
     height,
@@ -673,18 +679,18 @@ function _buildAstraWall(width = 45, height = 10.0, color = 0xa855f7, opts = {})
     colorA: 0xc084fc,
     colorB: 0x2e1065,
     colorC: 0xfde047,
-    opacity: 0.78,
+    opacity: 0.90,
     depthWrite: false,
     width,
     height,
     phase: 2.3,
   });
 
-  const curtainA = _makeSharedMesh(planeGeo, nebulaMatA, 0.92);
+  const curtainA = _makeSharedMesh(planeGeo, nebulaMatA, 0.98);
   curtainA.scale.set(width, height, 1);
   curtainA.position.set(0, height * 0.5, -0.22);
 
-  const curtainB = _makeSharedMesh(planeGeo, nebulaMatB, 0.78);
+  const curtainB = _makeSharedMesh(planeGeo, nebulaMatB, 0.90);
   curtainB.scale.set(width, height, 1);
   curtainB.position.set(0, height * 0.5, 0.22);
   content.add(curtainA, curtainB);
@@ -730,6 +736,7 @@ function _buildAstraWall(width = 45, height = 10.0, color = 0xa855f7, opts = {})
   _applyAlongZ(content, width, opts);
 
   grp.userData.wallKind = 'astra';
+  grp.userData.isVisionOccluder = true;
   grp.userData.hpRatio = 1.0;
   grp.userData.fadeAlpha = 1.0;
   grp.userData.animate = (dt, elapsed) => {
@@ -940,6 +947,7 @@ export function buildIsoArenaWallMesh(width = 10.5, height = 6.2, depth = 0.9, c
   _applyAlongZ(content, width, opts);
 
   grp.userData.wallKind = 'iso_arena';
+  grp.userData.isVisionOccluder = true;
   grp.userData.hpRatio = 1.0;
   grp.userData.fadeAlpha = 1.0;
   grp.userData.animate = (dt, elapsed) => {

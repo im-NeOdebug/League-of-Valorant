@@ -214,8 +214,8 @@ export const AGENTS_TANK_ASSASSIN = [
     abilities: {
       C: {
         name: 'Bùng Nổ Mây (Cloudburst)', icon: './assets/icons/abilities/jett/cloudburst.png', cd: [11, 10, 9, 8, 7], mana: [35, 35, 35, 35, 35], maxRank: 5,
-        desc: 'Ném cầu mây che tầm nhìn trong 5s, gây 15 ST Phép/s và Làm chậm 25% địch bước vào.',
-        kind: 'smoke', params: { fpProp: 'jett_wind', range: 20, radius: 5.0, duration: 5.0, cc: 'slow', dmgPerSec: 15, color: 0xe2e8f0 },
+        desc: 'Trang bị cầu mây, nhấn Chuột trái ném thẳng về phía trước tạo khói che tầm nhìn trong 5s, gây 15 ST Phép/s và Làm chậm 25% địch bước vào.',
+        kind: 'smoke', params: { fpProp: 'jett_wind', thrown: true, range: 20, radius: 5.0, duration: 5.0, cc: 'slow', dmgPerSec: 15, color: 0xe2e8f0 },
       },
       Q: {
         name: 'Gió Cuốn Lên (Updraft)', icon: './assets/icons/abilities/jett/updraft.png', cd: [12, 11, 10, 9, 8], mana: [45, 45, 45, 45, 45], maxRank: 5,

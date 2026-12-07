@@ -445,7 +445,12 @@ export class GameEngine {
         this.abilities.vfx.warmup(this.renderer, this.scene, this.camera);
       } else {
         this.renderer.compile(this.scene, this.camera);
-        this.renderer.render(this.scene, this.camera);
+        const isVisibleFn = (x, z, y = 0) => this.isPositionVisibleToLocalViewer(x, z, y);
+    const clipFracFn = (sx, sz, ex, ez, sy = 0) => this._clipSegmentFractionToLocalVision(sx, sz, ex, ez, sy);
+    this.abilities?.applyLocalOcclusion?.(isVisibleFn);
+    this.abilities?.vfx?.applyLocalVisibility?.(isVisibleFn, clipFracFn);
+
+    this.renderer.render(this.scene, this.camera);
       }
       if (u?.flash && u.flashSprite?.material) {
         u.flash.visible = !!prevFlashVis;
@@ -698,6 +703,7 @@ export class GameEngine {
       this._neonLaserGroup.visible = false;
     }
     c.reynaUltUntil = 0;
+    c.reynaDismissUntil = 0;
     c.yoruUltUntil = 0;
     c.yoruExiting = false;
     c.ultFormUntil = 0;
@@ -1220,6 +1226,16 @@ export class GameEngine {
       } else if (!u.alive && u.chamberUlt?.active) {
         u.chamberUlt.active = false;
       }
+      if (typeof msg.reynaUltActive === 'boolean') {
+        u.reynaUltUntil = msg.reynaUltActive && u.alive ? this.time + 0.5 : 0;
+      } else if (!u.alive) {
+        u.reynaUltUntil = 0;
+      }
+      if (typeof msg.reynaDismissActive === 'boolean') {
+        u.reynaDismissUntil = msg.reynaDismissActive && u.alive ? this.time + 0.5 : 0;
+      } else if (!u.alive) {
+        u.reynaDismissUntil = 0;
+      }
       if (msg.revealed) u.revealedUntil = Math.max(u.revealedUntil || 0, this.time + 0.5);
       u.kills = msg.kills; u.deaths = msg.deaths; u.assists = msg.assists; u.cs = msg.cs;
       if (Array.isArray(msg.items)) u.items = msg.items;
@@ -1238,6 +1254,14 @@ export class GameEngine {
         }
       }
       u.yaw = msg.yaw; u.pitch = msg.pitch;
+      if (msg.sovaDraw) {
+        this.abilities.fireSovaUltShot(u, { isRemote: true });
+        return;
+      }
+      if (msg.sovaFire) {
+        this.abilities._executeSovaUltShot(u, { skipRemoteSend: true });
+        return;
+      }
       if (msg.skyeHealStop) {
         if (u.skyeHealChannel) u.skyeHealChannel.isRemoteStop = true;
         this.abilities.stopSkyeHealChannel(u, true);
@@ -1335,6 +1359,16 @@ export class GameEngine {
           b.hp = bSnap.hp; b.maxHp = bSnap.maxHp;
           b.alive = bSnap.alive; b.level = bSnap.level; b.gunId = bSnap.gunId;
           b.kills = bSnap.kills; b.deaths = bSnap.deaths; b.assists = bSnap.assists; b.cs = bSnap.cs;
+          if (typeof bSnap.reynaUltActive === 'boolean') {
+            b.reynaUltUntil = bSnap.reynaUltActive && b.alive ? this.time + 0.5 : 0;
+          } else if (!b.alive) {
+            b.reynaUltUntil = 0;
+          }
+          if (typeof bSnap.reynaDismissActive === 'boolean') {
+            b.reynaDismissUntil = bSnap.reynaDismissActive && b.alive ? this.time + 0.5 : 0;
+          } else if (!b.alive) {
+            b.reynaDismissUntil = 0;
+          }
         }
       }
       if (msg.entities) this.entities.applyEntitiesSync(msg.entities);
@@ -1453,7 +1487,7 @@ export class GameEngine {
     }
     if (this._enemyTargetCache[team]) return this._enemyTargetCache[team];
     const res = [];
-    for (const c of this.champions) if (c.team !== team && c.alive && !((c.yoruUltUntil || 0) > this.time)) res.push(c);
+    for (const c of this.champions) if (c.team !== team && c.alive && !((c.yoruUltUntil || 0) > this.time) && !((c.reynaDismissUntil || 0) > this.time)) res.push(c);
     for (const m of this.entities.minions) if (m.team !== team && m.alive) res.push(m);
     for (const t of this.entities.turrets) if (t.team !== team && t.alive) res.push(t);
     for (const inh of this.entities.inhibs) if (inh.team !== team && inh.alive) res.push(inh);
@@ -1561,31 +1595,70 @@ export class GameEngine {
     return tMin <= tMax && tMax >= 0 && tMin <= 1;
   }
 
-  _isVisionLineBlocked(ox, oz, ux, uz) {
+  _isSegmentOccludedByWallOrSmoke(ox, oz, ux, uz, isUnderground = false) {
     const dx = ux - ox;
     const dz = uz - oz;
     const dist = Math.hypot(dx, dz);
-    if (dist <= 1.2) return false;
-    const nx = dx / dist;
-    const nz = dz / dist;
-    if (dist > 1.8) {
-      const hitWall = raycastMapWalls({ x: ox, y: 1.2, z: oz }, { x: nx, y: 0, z: nz }, dist - 0.5);
-      if (hitWall !== null) return true;
-    }
-    for (const sm of this.abilities.smokes) {
-      const uIn = Math.hypot(ux - sm.x, uz - sm.z) <= sm.radius;
-      const oIn = Math.hypot(ox - sm.x, oz - sm.z) <= sm.radius;
-      if (uIn !== oIn) return true;
-      if (!uIn && !oIn && this._segIntersectsCircleXZ(ox, oz, ux, uz, sm.x, sm.z, sm.radius * 0.92)) {
-        return true;
+    if (dist <= 0.05) return false;
+    if (!isUnderground) {
+      if (dist > 1.8) {
+        const nx = dx / dist;
+        const nz = dz / dist;
+        const hitWall = raycastMapWalls({ x: ox, y: 1.2, z: oz }, { x: nx, y: 0, z: nz }, dist - 0.5);
+        if (hitWall !== null) return true;
       }
-    }
-    for (const dw of this.abilities.walls) {
-      if (this._segIntersectsWallXZ(ox, oz, ux, uz, dw)) {
-        return true;
+      for (const sm of this.abilities?.smokes || []) {
+        const uIn = Math.hypot(ux - sm.x, uz - sm.z) <= sm.radius;
+        const oIn = Math.hypot(ox - sm.x, oz - sm.z) <= sm.radius;
+        if (uIn !== oIn) return true;
+        if (!uIn && !oIn && dist > 1e-4 && this._segIntersectsCircleXZ(ox, oz, ux, uz, sm.x, sm.z, sm.radius * 0.96)) {
+          return true;
+        }
+      }
+      for (const dw of this.abilities?.walls || []) {
+        if (!dw || dw.isIsoArenaWall || (dw.baseY ?? 0) < -5.0 || dw.occludesVision === false) continue;
+        if (this._segIntersectsWallXZ(ox, oz, ux, uz, dw)) return true;
+      }
+    } else {
+      for (const dw of this.abilities?.walls || []) {
+        if (!dw?.isIsoArenaWall) continue;
+        if (this._segIntersectsWallXZ(ox, oz, ux, uz, dw)) return true;
       }
     }
     return false;
+  }
+
+  isPositionVisibleToLocalViewer(ux, uz, uy = 0) {
+    const lp = this.localPlayer;
+    if (!lp || !lp.pos) return true;
+    const viewerUnder = (lp.pos.y ?? 0) < -5.0;
+    const targetUnder = (uy ?? 0) < -5.0;
+    if (viewerUnder !== targetUnder) return false;
+    return !this._isSegmentOccludedByWallOrSmoke(lp.pos.x, lp.pos.z, ux, uz, viewerUnder);
+  }
+
+  _clipSegmentFractionToLocalVision(sx, sz, ex, ez, sy = 0) {
+    if (!this.localPlayer) return 1;
+    if (!this.isPositionVisibleToLocalViewer(sx, sz, sy)) return 0;
+    if ((sy ?? 0) < -5.0) return 1;
+    if (!this._isSegmentOccludedByWallOrSmoke(sx, sz, ex, ez, false)) return 1;
+    let lo = 0;
+    let hi = 1;
+    for (let i = 0; i < 12; i++) {
+      const mid = (lo + hi) * 0.5;
+      const mx = sx + (ex - sx) * mid;
+      const mz = sz + (ez - sz) * mid;
+      if (this._isSegmentOccludedByWallOrSmoke(sx, sz, mx, mz, false)) {
+        hi = mid;
+      } else {
+        lo = mid;
+      }
+    }
+    return Math.max(0, lo);
+  }
+
+  _isVisionLineBlocked(ox, oz, ux, uz, isUnderground = false) {
+    return this._isSegmentOccludedByWallOrSmoke(ox, oz, ux, uz, isUnderground);
   }
 
   isUnitVisibleToTeam(unit, observerTeam) {
@@ -1617,45 +1690,52 @@ export class GameEngine {
 
     const ux = unit.pos.x;
     const uz = unit.pos.z;
+    const targetUnder = (unit.pos.y ?? 0) < -5.0;
 
     if (unit.brushId && (unit.brushRevealedUntil || 0) <= now) {
       for (const ally of this.champions) {
         if (!ally.alive || ally.team !== observerTeam) continue;
+        if (((ally.pos.y ?? 0) < -5.0) !== targetUnder) continue;
         if ((ally.brushId === unit.brushId || Math.hypot(ally.pos.x - ux, ally.pos.z - uz) <= 3.5) &&
-            !this._isVisionLineBlocked(ally.pos.x, ally.pos.z, ux, uz)) {
+            !this._isVisionLineBlocked(ally.pos.x, ally.pos.z, ux, uz, targetUnder)) {
           return true;
         }
       }
-      for (const w of this.entities.wards) {
-        if (w.team === observerTeam && (w.until || 0) > now &&
-            Math.hypot(w.x - ux, w.z - uz) <= (w.radius || 14) &&
-            !this._isVisionLineBlocked(w.x, w.z, ux, uz)) {
-          return true;
+      if (!targetUnder) {
+        for (const w of this.entities.wards) {
+          if (w.team === observerTeam && (w.until || 0) > now &&
+              Math.hypot(w.x - ux, w.z - uz) <= (w.radius || 14) &&
+              !this._isVisionLineBlocked(w.x, w.z, ux, uz, false)) {
+            return true;
+          }
         }
       }
       return false;
     }
 
-    for (const w of this.entities.wards) {
-      if (w.team === observerTeam && (w.until || 0) > now &&
-          Math.hypot(w.x - ux, w.z - uz) <= (w.radius || 14) &&
-          !this._isVisionLineBlocked(w.x, w.z, ux, uz)) {
-        return true;
+    if (!targetUnder) {
+      for (const w of this.entities.wards) {
+        if (w.team === observerTeam && (w.until || 0) > now &&
+            Math.hypot(w.x - ux, w.z - uz) <= (w.radius || 14) &&
+            !this._isVisionLineBlocked(w.x, w.z, ux, uz, false)) {
+          return true;
+        }
       }
-    }
 
-    for (const t of this.entities.turrets) {
-      if (t.alive && t.team === observerTeam && isInTurretRange(t, ux, uz) &&
-          !this._isVisionLineBlocked(t.pos.x, t.pos.z, ux, uz)) {
-        return true;
+      for (const t of this.entities.turrets) {
+        if (t.alive && t.team === observerTeam && isInTurretRange(t, ux, uz) &&
+            !this._isVisionLineBlocked(t.pos.x, t.pos.z, ux, uz, false)) {
+          return true;
+        }
       }
     }
 
     const CHAMP_VISION_RANGE = 38;
     for (const obs of this.champions) {
       if (!obs.alive || obs.team !== observerTeam) continue;
+      if (((obs.pos.y ?? 0) < -5.0) !== targetUnder) continue;
       if (Math.hypot(obs.pos.x - ux, obs.pos.z - uz) <= CHAMP_VISION_RANGE &&
-          !this._isVisionLineBlocked(obs.pos.x, obs.pos.z, ux, uz)) {
+          !this._isVisionLineBlocked(obs.pos.x, obs.pos.z, ux, uz, targetUnder)) {
         return true;
       }
     }
@@ -1816,6 +1896,7 @@ export class GameEngine {
 
   tryFireWeapon(unit, isBot = false, isAirburst = false) {
     if (!unit.alive || unit.stasis || unit.knockup || unit.stunUntil > this.time || unit.suppressUntil > this.time || (unit.detainUntil || 0) > this.time) return;
+    if (unit.sovaUlt?.active) return;
     if (unit.equippedAbility) return;
     if ((unit.yoruUltUntil || 0) > this.time) return;
     if (unit.steveShieldBlocking) return;
@@ -3393,7 +3474,7 @@ export class GameEngine {
         const psh = Math.round(p.shield || 0);
         const pmp = Math.round(p.mp || 0);
         const itemsSig = Array.isArray(p.items) ? p.items.join(',') : '';
-        const coreSig = `${px}|${py}|${pz}|${pyaw}|${ppitch}|${php}|${pmaxHp}|${psh}|${pmp}|${p.level}|${p.alive ? 1 : 0}|${p.isMoving ? 1 : 0}|${p.isCrouching ? 1 : 0}|${p.gunId}|${p.chamberUlt?.active ? 1 : 0}|${(p.revealedUntil || 0) > this.time ? 1 : 0}|${p.kills}|${p.deaths}|${p.assists}|${p.cs}|${itemsSig}`;
+        const coreSig = `${px}|${py}|${pz}|${pyaw}|${ppitch}|${php}|${pmaxHp}|${psh}|${pmp}|${p.level}|${p.alive ? 1 : 0}|${p.isMoving ? 1 : 0}|${p.isCrouching ? 1 : 0}|${p.gunId}|${p.chamberUlt?.active ? 1 : 0}|${(p.reynaUltUntil || 0) > this.time ? 1 : 0}|${(p.reynaDismissUntil || 0) > this.time ? 1 : 0}|${(p.revealedUntil || 0) > this.time ? 1 : 0}|${p.kills}|${p.deaths}|${p.assists}|${p.cs}|${itemsSig}`;
         const sendItems = itemsSig !== this._lastNetItemsSig || (this.time - (this._lastNetFullSync || 0)) >= 1.0;
         if (coreSig !== this._lastNetStateSig || (this.time - (this._lastNetStateSentAt || 0)) >= 0.25) {
           this._lastNetStateSig = coreSig;
@@ -3411,7 +3492,10 @@ export class GameEngine {
             respawnRem: !p.alive ? Math.max(0, Math.round(((p.respawnAt || 0) - this.time) * 10) / 10) : 0,
             moving: !!p.isMoving,
             crouching: !!p.isCrouching,
-            gunId: p.gunId, chamberUltActive: !!p.chamberUlt?.active, revealed: (p.revealedUntil || 0) > this.time,
+            gunId: p.gunId, chamberUltActive: !!p.chamberUlt?.active,
+            reynaUltActive: (p.reynaUltUntil || 0) > this.time,
+            reynaDismissActive: (p.reynaDismissUntil || 0) > this.time,
+            revealed: (p.revealedUntil || 0) > this.time,
             kills: p.kills, deaths: p.deaths, assists: p.assists, cs: p.cs,
           };
           if (sendItems) psPayload.items = p.items;
@@ -3428,6 +3512,8 @@ export class GameEngine {
             id: b.id, x: Number(b.pos.x.toFixed(1)), y: Number(b.pos.y.toFixed(1)), z: Number(b.pos.z.toFixed(1)),
             yaw: Number(b.yaw.toFixed(2)), hp: Math.round(b.hp), maxHp: b.maxHp,
             alive: b.alive, level: b.level, gunId: b.gunId,
+            reynaUltActive: (b.reynaUltUntil || 0) > this.time,
+            reynaDismissActive: (b.reynaDismissUntil || 0) > this.time,
             kills: b.kills, deaths: b.deaths, assists: b.assists, cs: b.cs,
           })),
           entities: this.entities.serializeEntitiesForSync(),
@@ -3447,6 +3533,11 @@ export class GameEngine {
       }
     }
 
+    const isVisibleFn = (x, z, y = 0) => this.isPositionVisibleToLocalViewer(x, z, y);
+    const clipFracFn = (sx, sz, ex, ez, sy = 0) => this._clipSegmentFractionToLocalVision(sx, sz, ex, ez, sy);
+    this.abilities?.applyLocalOcclusion?.(isVisibleFn);
+    this.abilities?.vfx?.applyLocalVisibility?.(isVisibleFn, clipFracFn);
+
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -3458,7 +3549,9 @@ export class GameEngine {
     for (const c of this.champions) {
       c._matchTime = now;
       if (!c.alive) {
-        animateChampionMesh(c.mesh, dt, { alive: false });
+        const deadVis = c.isLocalPlayer || !this.localPlayer || this.isPositionVisibleToLocalViewer(c.pos.x, c.pos.z, c.pos.y ?? 0);
+        if (c.glowOutline) c.glowOutline.visible = false;
+        animateChampionMesh(c.mesh, dt, { alive: false, visible: deadVis });
         // PvP Fix: Every human client ALWAYS respawns its own localPlayer when timer hits 0!
         if (c.isLocalPlayer && (!c.respawnAt || c.respawnAt <= 0)) {
           c.respawnAt = now + 8 + c.level * 1.6;
@@ -3637,7 +3730,7 @@ export class GameEngine {
           c.deadmansStacks = Math.min(100, (c.deadmansStacks || 0) + 45 * dt);
         }
 
-        if (c.equippedAbility?.isSovaBow && c.equippedAbility.charging) {
+        if (c.equippedAbility?.isSovaBow && !c.sovaUlt?.active && c.equippedAbility.charging) {
           if (c.knockup || c.stasis || (c.stunUntil || 0) > now) {
             c.equippedAbility.charging = false;
           } else {
@@ -3751,12 +3844,15 @@ export class GameEngine {
 
       c.mesh.rotation.y = c.yaw + Math.PI;
       c.mesh.scale.setScalar((c.agent?.id === 'steve' && (c.steveUltUntil || 0) > now) ? 1.2 : 1.0);
-      const visibleToLocal = this.localPlayer ? this.isUnitVisibleToTeam(c, this.localPlayer.team) : true;
+      const occludedFromLocal = !c.isLocalPlayer && this.localPlayer
+        ? !this.isPositionVisibleToLocalViewer(c.pos.x, c.pos.z, c.pos.y ?? 0)
+        : false;
+      const visibleToLocal = !occludedFromLocal && (this.localPlayer ? this.isUnitVisibleToTeam(c, this.localPlayer.team) : true);
       const distToCam = this.localPlayer ? Math.hypot(c.pos.x - this.localPlayer.pos.x, c.pos.z - this.localPlayer.pos.z) : 0;
       const inRange80 = distToCam <= 80 || (!!this.abilities?.isUnitInIsoDuel?.(c) && !!this.abilities?.isUnitInIsoDuel?.(this.localPlayer));
       if (c.glowOutline) {
         const isEnemyToLocal = !this.localPlayer || c.team !== this.localPlayer.team;
-        const isGlowing = !c.isLocalPlayer && isEnemyToLocal && c.alive && ((c.glowingUntil || 0) > now || (c.revealedUntil || 0) > now || (c.sovaGlowUntil || 0) > now);
+        const isGlowing = !occludedFromLocal && !c.isLocalPlayer && isEnemyToLocal && c.alive && ((c.glowingUntil || 0) > now || (c.revealedUntil || 0) > now || (c.sovaGlowUntil || 0) > now);
         c.glowOutline.visible = isGlowing;
         if (isGlowing) this.abilities?.vfx?.updateTargetGlowOutline?.(c.glowOutline, now);
       }
@@ -3764,6 +3860,8 @@ export class GameEngine {
       c.crouchBlend = (c.crouchBlend || 0) + (targetCrouch - (c.crouchBlend || 0)) * Math.min(1, dt * 14);
       if (c.crouchBlend < 0.002 && !targetCrouch) c.crouchBlend = 0;
 
+      const champVisible = !c.isLocalPlayer && !occludedFromLocal && visibleToLocal && (inRange80 || !!c.glowOutline?.visible);
+      const reynaStream = !c.isLocalPlayer && c.alive && (c.reynaDismissUntil || 0) > now && !((c.reynaUltUntil || 0) > now) && !((c.skillStealthUntil || 0) > now);
       const shouldAnim = c.isLocalPlayer || ((inRange80 || c.glowOutline?.visible) && (distToCam < 52 || ((this._frameCounter + (c.slot || 0)) % 3 === 0)));
       if (shouldAnim) {
         animateChampionMesh(c.mesh, distToCam >= 52 ? dt * 3 : dt, {
@@ -3782,10 +3880,11 @@ export class GameEngine {
           throwing: (c.throwAnimUntil || 0) > now,
           castAnim: c.castAnim,
           ultFormActive: (c.ultFormUntil || 0) > now,
+          reynaStream,
           gunId: c.chamberUlt?.active ? 'tour_de_force' : c.gunId,
           hasShield: c.shield > 0,
           stasis: c.stasis,
-          visible: !c.isLocalPlayer && visibleToLocal && (inRange80 || !!c.glowOutline?.visible),
+          visible: champVisible,
           ccFlags: {
             blind: (c.blindUntil || 0) > now,
             nearsight: (c.nearsightUntil || 0) > now,
@@ -3797,7 +3896,7 @@ export class GameEngine {
           },
         });
       } else {
-        c.mesh.visible = !c.isLocalPlayer && visibleToLocal && (inRange80 || !!c.glowOutline?.visible);
+        c.mesh.visible = champVisible;
       }
     }
 
@@ -3881,6 +3980,7 @@ export class GameEngine {
       orb.pos.addScaledVector(orb.dir, step);
       orb.traveled += step;
       orb.mesh.position.copy(orb.pos);
+      orb.mesh.visible = this.isPositionVisibleToLocalViewer(orb.pos.x, orb.pos.z, orb.pos.y ?? 0);
       if (Math.random() < 0.65 && this.abilities?.vfx) {
         this.abilities.vfx.emitThrowTrail(orb.pos, 'cosmic', 0xf472b6);
       }
@@ -4093,6 +4193,44 @@ export class GameEngine {
     } else if (this._yoruClonePreviewMesh) {
       this._yoruClonePreviewMesh.visible = false;
     }
+
+    if (eqKind === 'anchor_tp' && (p.agent?.id === 'tejo' || p.equippedAbility.p?.aimGroundPlace)) {
+      const col = p.equippedAbility.color || 0xf59e0b;
+      if (!this._tejoTpPreviewMesh) {
+        this._tejoTpPreviewMesh = new THREE.Mesh(
+          new THREE.RingGeometry(0.65, 0.96, 28),
+          new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.80, side: THREE.DoubleSide, depthWrite: false })
+        );
+        this._tejoTpPreviewMesh.rotation.x = -Math.PI / 2;
+        this.scene.add(this._tejoTpPreviewMesh);
+      }
+      const tgt = this.abilities._aimGroundPoint(p, p.equippedAbility.p?.range || 24);
+      this._tejoTpPreviewMesh.material.color.setHex(col);
+      this._tejoTpPreviewMesh.visible = true;
+      this._tejoTpPreviewMesh.position.set(tgt.x, getGroundHeight(tgt.x, tgt.z) + 0.14, tgt.z);
+    } else if (this._tejoTpPreviewMesh) {
+      this._tejoTpPreviewMesh.visible = false;
+    }
+
+    if (eqKind === 'smoke' && (p.equippedAbility.p?.thrown || p.agent?.id === 'jett')) {
+      const col = p.equippedAbility.color || p.agent?.colors?.accent || 0xe2e8f0;
+      const rad = Math.min(2.2, (p.equippedAbility.p?.radius || 5) * 0.45);
+      if (!this._smokeThrowPreviewMesh) {
+        this._smokeThrowPreviewMesh = new THREE.Mesh(
+          new THREE.RingGeometry(0.78, 1.0, 32),
+          new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false })
+        );
+        this._smokeThrowPreviewMesh.rotation.x = -Math.PI / 2;
+        this.scene.add(this._smokeThrowPreviewMesh);
+      }
+      const tgt = this.abilities._aimGroundPoint(p, p.equippedAbility.p?.range || 20);
+      this._smokeThrowPreviewMesh.material.color.setHex(col);
+      this._smokeThrowPreviewMesh.scale.set(rad, rad, 1);
+      this._smokeThrowPreviewMesh.visible = true;
+      this._smokeThrowPreviewMesh.position.set(tgt.x, getGroundHeight(tgt.x, tgt.z) + 0.14, tgt.z);
+    } else if (this._smokeThrowPreviewMesh) {
+      this._smokeThrowPreviewMesh.visible = false;
+    }
   }
 
   _updateNeonContinuousLaser(p, dt = 0.016) {
@@ -4128,7 +4266,16 @@ export class GameEngine {
       .addScaledVector(upVec, -0.10)
       .addScaledVector(dir, 0.48);
 
-    this.abilities.vfx.updateNeonOverdriveLaserGroup(this._neonLaserGroup, startPt, endPt, dt, this.time);
+    const clipFrac = this._clipSegmentFractionToLocalVision(startPt.x, startPt.z, endPt.x, endPt.z, startPt.y ?? 0);
+    if (clipFrac <= 0.01) {
+      this._neonLaserGroup.visible = false;
+      return;
+    }
+    const visEndPt = clipFrac < 0.999 ? startPt.clone().lerp(endPt, clipFrac) : endPt;
+    this.abilities.vfx.updateNeonOverdriveLaserGroup(this._neonLaserGroup, startPt, visEndPt, dt, this.time);
+    if (this._neonLaserGroup.visible) {
+      this._neonLaserGroup.visible = this.isPositionVisibleToLocalViewer(startPt.x, startPt.z, startPt.y ?? 0);
+    }
   }
 
   _updateCameraAndWeapon(dt) {
@@ -4195,7 +4342,14 @@ export class GameEngine {
         this.fpEquippedAbilityRig.visible = true;
         this.fpEquippedAbilityRig.userData?.mixer?.update(dt);
         if (eq.isSovaBow) {
-          setSovaBowDraw(this.fpEquippedAbilityRig, eq.charging ? (eq.charge01 || 0) : 0);
+          if (eq.isSovaUlt && p.sovaUlt?.active) {
+            const draw01 = p.sovaUlt.drawing
+              ? 0.15 + Math.min(1, Math.max(0, (this.time - p.sovaUlt.drawStart) / (p.sovaUlt.drawDuration || 1.0))) * 0.85
+              : 0.15;
+            setSovaBowDraw(this.fpEquippedAbilityRig, draw01);
+          } else {
+            setSovaBowDraw(this.fpEquippedAbilityRig, eq.charging ? (eq.charge01 || 0) : 0);
+          }
           this.fpEquippedAbilityRig.position.y = Math.sin(this.time * 2.5) * 0.004;
         } else {
           const pv = this.fpEquippedAbilityRig.userData?.pivot;
@@ -4341,13 +4495,15 @@ export class GameEngine {
     const now = this.time;
     const isBlinded = p.alive && (p.blindUntil || 0) > now;
     const isNearsighted = p.alive && (p.nearsightUntil || 0) > now;
-    const inSmoke = p.alive && this.abilities.smokes.some((sm) => Math.hypot(p.pos.x - sm.x, p.pos.z - sm.z) <= sm.radius);
+    const inViperPit = p.alive && (p.pos.y ?? 0) >= -5.0 && this.abilities.smokes.some(
+      (sm) => sm.viperPit && (!sm.owner || sm.owner.team !== p.team) && Math.hypot(p.pos.x - sm.x, p.pos.z - sm.z) <= sm.radius
+    );
 
-    // Vision-reducing fog for Smoke interior / Blind / Nearsight
+    // Vision-reducing fog ONLY for Enemy Viper X (Viper's Pit) / Nearsight / Blind (no blanket smoke fog)
     if (this.scene.fog) {
-      const targetDens = inSmoke ? 0.38 : isNearsighted ? 0.21 : isBlinded ? 0.17 : this._baseFogDensity;
+      const targetDens = inViperPit ? 0.28 : isNearsighted ? 0.21 : isBlinded ? 0.17 : this._baseFogDensity;
       this.scene.fog.density += (targetDens - this.scene.fog.density) * Math.min(1, dt * 10);
-      const targetCol = inSmoke ? this._fogColSmoke : isNearsighted ? this._fogColNear : isBlinded ? this._fogColBlind : this._baseFogColor;
+      const targetCol = inViperPit ? this._fogColSmoke : isNearsighted ? this._fogColNear : isBlinded ? this._fogColBlind : this._baseFogColor;
       this.scene.fog.color.lerp(targetCol, Math.min(1, dt * 10));
     }
 
@@ -4356,7 +4512,7 @@ export class GameEngine {
       if (el) el.style.opacity = cond ? '1' : '0';
     };
     setFx('fx-blind', isBlinded);
-    setFx('fx-nearsight', isNearsighted);
+    setFx('fx-nearsight', isNearsighted || inViperPit);
     setFx('fx-freddy-scratch', p.alive && (p.freddyScratchUntil || 0) > now);
     setFx('fx-concuss', (p.concussUntil || 0) > now);
     setFx('fx-stasis', p.stasis);
@@ -4433,17 +4589,21 @@ export class GameEngine {
           activeUltClass = 'ult-freddy';
         }
       }
-      const nextSig = activeUltClass ? (isUltExpireRed ? `${activeUltClass}|exp` : activeUltClass) : '';
+      const isReynaDismissFx = !activeUltClass && p.alive && p.agent?.id === 'reyna' && (p.reynaDismissUntil || 0) > now;
+      const targetOpacity = activeUltClass ? '1' : isReynaDismissFx ? '0.42' : '0';
+      const nextSig = activeUltClass
+        ? (isUltExpireRed ? `${activeUltClass}|exp` : activeUltClass)
+        : (isReynaDismissFx ? 'reyna-dismiss' : '');
       if (nextSig !== this._lastUltBorderSig) {
         this._lastUltBorderSig = nextSig;
         ultBorderEl.classList.remove(...ULT_BORDER_CLASSES);
         if (activeUltClass) {
           ultBorderEl.classList.add(activeUltClass);
           if (isUltExpireRed) ultBorderEl.classList.add('ult-expire-red');
-          ultBorderEl.style.opacity = '1';
-        } else {
-          ultBorderEl.style.opacity = '0';
+        } else if (isReynaDismissFx) {
+          ultBorderEl.classList.add('ult-reyna');
         }
+        ultBorderEl.style.opacity = targetOpacity;
       }
     }
 

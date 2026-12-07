@@ -89,10 +89,10 @@ function _createInnerRuneAccent(radius, color, opacity = 0.42, y = 0.07) {
     depthWrite: false,
     blending: THREE.AdditiveBlending,
   });
-  const disc = _makeSharedMesh(geos.unitPlane, mat, opacity);
+  const disc = _makeSharedMesh(geos.unitDisc, mat, opacity);
   disc.rotation.x = -Math.PI / 2;
   disc.position.y = y;
-  disc.scale.set(radius * 2, radius * 2, 1);
+  disc.scale.set(radius, radius, 1);
   return disc;
 }
 
@@ -103,10 +103,10 @@ function _createGroundShaderDisc(radius, shaderKind, shaderParams = {}, y = 0.06
     depthWrite: false,
     ...shaderParams,
   });
-  const disc = _makeSharedMesh(geos.unitPlane, mat, baseOp);
+  const disc = _makeSharedMesh(geos.unitDisc, mat, baseOp);
   disc.rotation.x = -Math.PI / 2;
   disc.position.y = y;
-  disc.scale.set(radius * 2, radius * 2, 1);
+  disc.scale.set(radius, radius, 1);
   return disc;
 }
 
@@ -140,10 +140,10 @@ function _createTexDisc(radius, texKey, color, opacity = 0.72, y = 0.065, additi
     depthWrite: false,
     blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
   });
-  const m = _makeSharedMesh(geos.unitPlane, mat, opacity);
+  const m = _makeSharedMesh(geos.unitDisc, mat, opacity);
   m.rotation.x = -Math.PI / 2;
   m.position.y = y;
-  m.scale.set(radius * 2, radius * 2, 1);
+  m.scale.set(radius, radius, 1);
   return m;
 }
 
@@ -1967,10 +1967,10 @@ export function buildChamberSlowFieldMesh(radius = 5.5, color = 0xfacc15, opts =
     width: radius * 2,
     height: radius * 2,
   });
-  const disc = _makeSharedMesh(geos.unitPlane, latticeMat, 0.82);
+  const disc = _makeSharedMesh(geos.unitDisc, latticeMat, 0.82);
   disc.rotation.x = -Math.PI / 2;
   disc.position.y = 0.06;
-  disc.scale.set(radius * 2, radius * 2, 1);
+  disc.scale.set(radius, radius, 1);
 
   const goldTexDisc = _createTexDisc(radius * 0.96, 'goldGeo', color || 0xfacc15, 0.72, 0.068, true);
   const border = _createPerimeterRing(radius, color || 0xfacc15, 0.96, 0.085);
@@ -2932,6 +2932,97 @@ export function buildBlackShockwaveVfx(x, z, radius = 22) {
   return { mesh: grp, age: 0, duration: 0.85, expand: 4.8 };
 }
 
+export function buildTejoDomeExplosionVfx(x, z, radius = 5.0, duration = 1.15, color = 0xf97316) {
+  const grp = new THREE.Group();
+  const geos = _getZoneGeos();
+  const mainCol = color || 0xf97316;
+  grp.position.set(x, 0.08, z);
+
+  const blastDisc = _createGroundShaderDisc(radius, 'zone_ground', {
+    colorA: 0xfef08a,
+    colorB: 0x431407,
+    colorC: mainCol,
+    opacity: 0.88,
+    width: radius * 2,
+    height: radius * 2,
+  }, 0.02, 0.88);
+
+  const shockRing = _createPerimeterRing(radius, 0xfacc15, 0.95, 0.05);
+  shockRing.scale.set(radius * 0.35, radius * 0.35, 1);
+
+  const innerRing = _makeSharedMesh(
+    geos.unitRingMid,
+    new THREE.MeshBasicMaterial({
+      color: 0xfef08a,
+      transparent: true,
+      opacity: 0.86,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }),
+    0.86
+  );
+  innerRing.rotation.x = -Math.PI / 2;
+  innerRing.position.y = 0.04;
+  innerRing.scale.set(radius * 0.25, radius * 0.25, 1);
+
+  const domeMat = createAnimatedShaderMaterial('phoenix_blaze', {
+    colorA: 0xfef08a,
+    colorB: mainCol,
+    colorC: 0xb45309,
+    opacity: 0.54,
+    additive: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    width: radius * 2,
+    height: radius,
+    vertexWave: false,
+  });
+  const dome = _makeSharedMesh(geos.unitDome55, domeMat, 0.54);
+  dome.scale.setScalar(radius * 0.28);
+
+  const domeWireMat = new THREE.LineBasicMaterial({
+    color: 0xfacc15,
+    transparent: true,
+    opacity: 0.48,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const domeWire = _makeSharedLines(geos.unitDomeWire, domeWireMat, 0.48);
+  domeWire.scale.setScalar(radius * 0.30);
+
+  grp.add(blastDisc, shockRing, innerRing, dome, domeWire);
+
+  return {
+    mesh: grp,
+    age: 0,
+    duration: Math.max(0.1, duration || 1.15),
+    onUpdate: (e, dt, alpha) => {
+      if (e.age < 0) return;
+      const dur = Math.max(0.05, e.duration || duration || 1.15);
+      const a = alpha !== undefined ? alpha : Math.max(0, 1 - e.age / dur);
+      const p = Math.min(1, Math.max(0, 1 - a));
+      const easeOut = 1 - Math.pow(1 - p, 3);
+      const domeSc = radius * (0.28 + 0.72 * easeOut);
+      dome.scale.setScalar(domeSc);
+      domeWire.scale.setScalar(domeSc * 1.02);
+      domeWire.rotation.y += (dt || 0.016) * 0.9;
+      const ringSc = radius * (0.35 + 0.70 * easeOut);
+      shockRing.scale.set(ringSc, ringSc, 1);
+      const inSc = radius * (0.25 + 0.68 * Math.min(1, p * 1.4));
+      innerRing.scale.set(inSc, inSc, 1);
+      const discSc = radius * (0.65 + 0.35 * easeOut);
+      blastDisc.scale.set(discSc, discSc, 1);
+
+      blastDisc.material.opacity = a * (blastDisc.userData.baseOp ?? 0.88);
+      shockRing.material.opacity = a * (shockRing.userData.baseOp ?? 0.95);
+      innerRing.material.opacity = a * (innerRing.userData.baseOp ?? 0.86);
+      domeMat.opacity = a * (dome.userData.baseOp ?? 0.54);
+      domeWireMat.opacity = a * (domeWire.userData.baseOp ?? 0.48);
+    },
+  };
+}
+
 // ==================== IMPACT BURSTS & PULSE DETONATIONS ====================
 
 const BURST_STYLE_PALETTES = {
@@ -2981,7 +3072,7 @@ export function buildImpactBurstVfx(x, y, z, radius, element, color, duration = 
 
   // Expanding crisp perimeter shockwave ring
   const ring = _makeSharedMesh(
-    geos.unitPlane,
+    geos.unitDisc,
     new THREE.MeshBasicMaterial({
       map: getSharedTexture('runeRing'),
       color: ringCol,
@@ -2994,7 +3085,7 @@ export function buildImpactBurstVfx(x, y, z, radius, element, color, duration = 
     0.92
   );
   ring.rotation.x = -Math.PI / 2;
-  const rSz = Math.max(1.8, radius * 1.9);
+  const rSz = Math.max(0.9, radius * 0.95);
   ring.scale.set(rSz, rSz, 1);
 
   // Inner sharp geometric / shock ring
@@ -3305,6 +3396,11 @@ export function buildTejoArmageddonCorridorVfx(ox, oz, ux, uz, range = 36, width
   grp.add(lane, sweepBar);
   grp.position.set(cx, 0.10, cz);
   grp.rotation.y = yaw;
+  const dirLen = Math.hypot(ux, uz) || 1;
+  const dx = ux / dirLen;
+  const dz = uz / dirLen;
+  grp.userData.occludeStart = new THREE.Vector3(cx - dx * (range * 0.5), 0.10, cz - dz * (range * 0.5));
+  grp.userData.occludeEnd = new THREE.Vector3(cx + dx * (range * 0.5), 0.10, cz + dz * (range * 0.5));
 
   const duration = Math.max(1.2, waves * 0.24);
   return {

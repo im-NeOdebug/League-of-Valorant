@@ -2600,6 +2600,9 @@ export class EntityManager {
         }
       }
 
+      if (t.currentTarget && (t.currentTarget.reynaDismissUntil || 0) > now) {
+        t.currentTarget = null;
+      }
       if (!isClientFollower && now >= t.nextShot) {
         const enemyPool = [
           ...this.minions.filter((m) => m.alive && m.team !== t.team),
@@ -2608,6 +2611,7 @@ export class EntityManager {
               c.alive &&
               c.team !== t.team &&
               !((c.yoruUltUntil || 0) > now) &&
+              !((c.reynaDismissUntil || 0) > now) &&
               !this.game.abilities?.isUnitInIsoDuel?.(c) &&
               (c.pos.y ?? 0) >= -5.0
           ),
@@ -2695,6 +2699,7 @@ export class EntityManager {
         fb.pos.y += dy * invD * step;
         fb.pos.z += dz * invD * step;
         fb.mesh.position.copy(fb.pos);
+        fb.mesh.visible = !this.game.isPositionVisibleToLocalViewer || this.game.isPositionVisibleToLocalViewer(fb.pos.x, fb.pos.z, fb.pos.y ?? 0);
         // Aim fireball aerodynamic nose along velocity vector and spin inner plasma core!
         fb.mesh.lookAt(fb.lastTargetPos);
         if (fb.coreWrap) fb.coreWrap.rotation.z += dt * 9.5;
@@ -2710,15 +2715,14 @@ export class EntityManager {
 
     // Move single persistent fireball PointLight to closest active fireball (intensity=0 when none -> ZERO shader recompile!)
     if (this.turretFireLight) {
-      if (this.turretFireballs.length > 0) {
-        let bestFb = this.turretFireballs[0];
-        if (localP && this.turretFireballs.length > 1) {
-          let bestD = Infinity;
-          for (const fb of this.turretFireballs) {
-            const d = Math.hypot(fb.pos.x - localP.pos.x, fb.pos.z - localP.pos.z);
-            if (d < bestD) { bestD = d; bestFb = fb; }
-          }
-        }
+      let bestFb = null;
+      let bestD = Infinity;
+      for (const fb of this.turretFireballs) {
+        if (fb.mesh && !fb.mesh.visible) continue;
+        const d = localP ? Math.hypot(fb.pos.x - localP.pos.x, fb.pos.z - localP.pos.z) : 0;
+        if (d < bestD) { bestD = d; bestFb = fb; }
+      }
+      if (bestFb) {
         this.turretFireLight.position.copy(bestFb.pos);
         this.turretFireLight.color.setHex(bestFb.color || 0xff7a22);
         this.turretFireLight.intensity = 4.2;
@@ -2756,6 +2760,7 @@ export class EntityManager {
         mp.pos.y += (dy / d) * step;
         mp.pos.z += (dz / d) * step;
         mp.mesh.position.copy(mp.pos);
+        mp.mesh.visible = !this.game.isPositionVisibleToLocalViewer || this.game.isPositionVisibleToLocalViewer(mp.pos.x, mp.pos.z, mp.pos.y ?? 0);
       }
     }
 
@@ -2774,6 +2779,7 @@ export class EntityManager {
         const MINION_SIGHT_RANGE = 11.5;
         const isEnemyChampVisible = (e) => {
           if (!e || !e.alive) return false;
+          if ((e.reynaDismissUntil || 0) > now) return false;
           if (this.game.abilities?.isUnitInIsoDuel?.(e)) return false;
           if (!this.game.isUnitVisibleToTeam(e, m.team)) return false;
           if (
@@ -2882,8 +2888,9 @@ export class EntityManager {
       }
       if (m.mesh) {
         const inView = !localP || Math.hypot(m.pos.x - localP.pos.x, m.pos.z - localP.pos.z) <= 80;
-        m.mesh.visible = inView;
-        if (inView) this._animateMinion(m, dt, now);
+        const occluded = !!(this.game.isPositionVisibleToLocalViewer && !this.game.isPositionVisibleToLocalViewer(m.pos.x, m.pos.z, m.pos.y ?? 0));
+        m.mesh.visible = inView && !occluded;
+        if (m.mesh.visible) this._animateMinion(m, dt, now);
       }
     }
 
@@ -2896,6 +2903,7 @@ export class EntityManager {
       const cz = mp.sz + (mp.tz - mp.sz) * frac;
       const cy = mp.sy + (mp.ty - mp.sy) * frac + Math.sin(frac * Math.PI) * mp.arcHeight;
       mp.mesh.position.set(cx, cy, cz);
+      mp.mesh.visible = !this.game.isPositionVisibleToLocalViewer || this.game.isPositionVisibleToLocalViewer(cx, cz, cy);
       mp.mesh.rotation.y += dt * 8;
       if (Math.random() < 0.7 && this.game.abilities?.vfx) {
         this.game.abilities.vfx.emitThrowTrail(mp.mesh.position, mp.element, mp.color);
@@ -2924,7 +2932,10 @@ export class EntityManager {
     for (let i = this.monsterHazards.length - 1; i >= 0; i--) {
       const hz = this.monsterHazards[i];
       hz.elapsed += dt;
-      if (hz.ring) hz.ring.rotation.z += dt * 3.0;
+      if (hz.ring) {
+        hz.ring.rotation.z += dt * 3.0;
+        hz.ring.visible = !this.game.isPositionVisibleToLocalViewer || this.game.isPositionVisibleToLocalViewer(hz.x, hz.z, 0);
+      }
       if (hz.elapsed >= hz.delay) {
         this.game.scene.remove(hz.ring);
         if (this.game.abilities?.vfx) {
@@ -2969,7 +2980,9 @@ export class EntityManager {
           c.lungeTimer = 0;
           c.attackAnimTimer = 0;
           c.mesh.rotation.y = c.homeYaw ?? 0;
-          c.mesh.visible = !localP || Math.hypot(c.pos.x - localP.pos.x, c.pos.z - localP.pos.z) <= 80;
+          const campRespawnInView = !localP || Math.hypot(c.pos.x - localP.pos.x, c.pos.z - localP.pos.z) <= 80;
+          const campRespawnOcc = !!(this.game.isPositionVisibleToLocalViewer && !this.game.isPositionVisibleToLocalViewer(c.pos.x, c.pos.z, c.pos.y ?? 0));
+          c.mesh.visible = campRespawnInView && !campRespawnOcc;
           c.respawnAt = 0;
           if (c.type === 'drake') {
             soundEngine.playAnnouncer('drake_spawn');
@@ -2997,6 +3010,7 @@ export class EntityManager {
 
           if (
             !tgt.alive ||
+            (tgt.reynaDismissUntil || 0) > now ||
             timeSinceHit >= 5.0 ||
             tgtDistHome > c.leashRadius ||
             selfDistHome > c.leashRadius + 1.5 ||
@@ -3169,8 +3183,9 @@ export class EntityManager {
       }
 
       const campInView = !localP || Math.hypot(c.pos.x - localP.pos.x, c.pos.z - localP.pos.z) <= 80;
-      c.mesh.visible = campInView;
-      if (campInView) this._animateMonster(c, dt, now);
+      const campOccluded = !!(this.game.isPositionVisibleToLocalViewer && !this.game.isPositionVisibleToLocalViewer(c.pos.x, c.pos.z, c.pos.y ?? 0));
+      c.mesh.visible = campInView && !campOccluded;
+      if (c.mesh.visible) this._animateMonster(c, dt, now);
     }
 
     for (const dm of this.dummies) {
@@ -3230,15 +3245,16 @@ export class EntityManager {
           this.game.abilities?._onKnockupLanded?.(dm, ku);
         }
       }
+      const dmVisible = !this.game.isPositionVisibleToLocalViewer || this.game.isPositionVisibleToLocalViewer(dm.pos.x, dm.pos.z, dm.pos.y ?? 0);
       if (dm.glowOutline) {
-        const isGlowing = (dm.glowingUntil || 0) > now || (dm.revealedUntil || 0) > now || (dm.sovaGlowUntil || 0) > now;
+        const isGlowing = dmVisible && ((dm.glowingUntil || 0) > now || (dm.revealedUntil || 0) > now || (dm.sovaGlowUntil || 0) > now);
         dm.glowOutline.visible = isGlowing;
         if (isGlowing) this.game.abilities?.vfx?.updateTargetGlowOutline?.(dm.glowOutline, now);
       }
       if (dm.mesh) {
         animateChampionMesh(dm.mesh, dt, {
           alive: true,
-          visible: true,
+          visible: dmVisible,
           inAir: dm.pos.y > dmFloorY + 0.08,
           velY: dm.velY || 0,
           ccFlags: {
@@ -3260,8 +3276,35 @@ export class EntityManager {
         this._cleanupWard(w);
         this.wards.splice(i, 1);
       } else {
+        if (w.mesh) {
+          const wardInView = !localP || Math.hypot(w.x - localP.pos.x, w.z - localP.pos.z) <= 80;
+          const wardOccluded = !!(this.game.isPositionVisibleToLocalViewer && !this.game.isPositionVisibleToLocalViewer(w.x, w.z, w.mesh.position?.y ?? 0));
+          w.mesh.visible = wardInView && !wardOccluded;
+        }
         w.mixer?.update(dt);
         if (w.teamGem) w.teamGem.rotation.y += dt * 1.8;
+      }
+    }
+
+    const isVisFn = this.game.isPositionVisibleToLocalViewer
+      ? (x, z, y = 0) => this.game.isPositionVisibleToLocalViewer(x, z, y)
+      : null;
+    if (isVisFn) {
+      for (let i = 0; i < this.turretFireballs.length; i++) {
+        const fb = this.turretFireballs[i];
+        if (fb?.mesh) fb.mesh.visible = isVisFn(fb.pos.x, fb.pos.z, fb.pos.y ?? 0);
+      }
+      for (let i = 0; i < this.minionProjectiles.length; i++) {
+        const mp = this.minionProjectiles[i];
+        if (mp?.mesh) mp.mesh.visible = isVisFn(mp.pos.x, mp.pos.z, mp.pos.y ?? 0);
+      }
+      for (let i = 0; i < this.monsterProjectiles.length; i++) {
+        const mp = this.monsterProjectiles[i];
+        if (mp?.mesh) mp.mesh.visible = isVisFn(mp.mesh.position.x, mp.mesh.position.z, mp.mesh.position.y ?? 0);
+      }
+      for (let i = 0; i < this.monsterHazards.length; i++) {
+        const hz = this.monsterHazards[i];
+        if (hz?.ring) hz.ring.visible = isVisFn(hz.x, hz.z, 0);
       }
     }
   }

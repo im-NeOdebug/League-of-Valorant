@@ -282,6 +282,8 @@ export class HudUI {
     this._hitTarget = null;
     this._hitTargetUntil = 0;
     document.getElementById('hit-target-hp')?.classList.add('hidden');
+    const sovaBarInit = document.getElementById('sova-bow-bar');
+    if (sovaBarInit) sovaBarInit.style.display = 'none';
     const worldLayer = document.getElementById('world-ui-layer');
     if (worldLayer) worldLayer.innerHTML = '';
 
@@ -467,6 +469,9 @@ export class HudUI {
   }
 
   spawnDamagePopup(worldPos, textOrOpts, color = '#fff') {
+    if (worldPos && this.game?.isPositionVisibleToLocalViewer && !this.game.isPositionVisibleToLocalViewer(worldPos.x, worldPos.z, worldPos.y ?? 0)) {
+      return;
+    }
     const layer = document.getElementById('world-ui-layer');
     if (!layer || !this.game) return;
     const v = new THREE.Vector3(worldPos.x, worldPos.y + 2.2, worldPos.z).project(this.game.camera);
@@ -927,6 +932,31 @@ export class HudUI {
     const isChamberScoped = isChamberUlt && g.mouseDownRight && !g.shop.isOpen() && !this.isChatOpen();
     if (chWrap) chWrap.style.display = isChamberScoped ? 'none' : '';
     const gunImg = document.getElementById('hud-gun-img');
+    const sovaUltActive = !!(p.alive && p.sovaUlt?.active);
+    let sovaBowBar = document.getElementById('sova-bow-bar');
+    if (sovaUltActive && !sovaBowBar) {
+      const card = document.getElementById('hud-weapon-card') || document.querySelector('.hud-weapon-panel') || document.getElementById('hud-reload-hint')?.parentElement;
+      if (card) {
+        sovaBowBar = document.createElement('div');
+        sovaBowBar.id = 'sova-bow-bar';
+        sovaBowBar.style.cssText = 'width:100%;height:5px;background:rgba(15,23,42,0.85);border:1px solid rgba(56,189,248,0.45);border-radius:3px;overflow:hidden;margin:2px 0;display:none;';
+        sovaBowBar.innerHTML = '<div id="sova-bow-fill" style="height:100%;width:0%;background:linear-gradient(90deg,#38bdf8,#facc15);transition:none;"></div>';
+        const hintEl = document.getElementById('hud-reload-hint');
+        if (hintEl && hintEl.parentElement === card) card.insertBefore(sovaBowBar, hintEl);
+        else card.appendChild(sovaBowBar);
+      }
+    }
+    if (sovaBowBar) {
+      if (sovaUltActive) {
+        sovaBowBar.style.display = 'block';
+        const drawDur = p.sovaUlt.drawDuration || 1.0;
+        const drawFrac = p.sovaUlt.drawing ? Math.min(1, Math.max(0, (now - p.sovaUlt.drawStart) / drawDur)) : 0;
+        const fillEl = document.getElementById('sova-bow-fill');
+        if (fillEl) fillEl.style.width = `${Math.round(drawFrac * 100)}%`;
+      } else {
+        sovaBowBar.style.display = 'none';
+      }
+    }
     if (isEquippedAb) {
       if (gunImg) gunImg.style.display = 'none';
       const isSkyeChanneling = !!p.equippedAbility.isSkyeHeal && !!p.skyeHealChannel?.active;
@@ -939,8 +969,16 @@ export class HudUI {
         document.getElementById('hud-ammo-cur').textContent = p.sovaUlt?.active ? p.sovaUlt.shots : '1';
         document.getElementById('hud-ammo-max').textContent = p.sovaUlt?.active ? p.sovaUlt.maxShots : '1';
       }
+      let sovaHint = 'Giữ/Nhấn Chuột trái để bắn cung · Phím chiêu để cất';
+      if (p.sovaUlt?.active) {
+        const drawDur = p.sovaUlt.drawDuration || 1.0;
+        const drawElap = p.sovaUlt.drawing ? Math.min(drawDur, Math.max(0, now - p.sovaUlt.drawStart)) : 0;
+        sovaHint = p.sovaUlt.drawing
+          ? `ĐANG GIƯƠNG CUNG... ${drawElap.toFixed(1)}s/${drawDur.toFixed(1)}s (${p.sovaUlt.shots}/${p.sovaUlt.maxShots})`
+          : `Chuột trái: Giương cung 1.0s (${p.sovaUlt.shots}/${p.sovaUlt.maxShots} phát)`;
+      }
       document.getElementById('hud-reload-hint').textContent = p.equippedAbility.isSovaBow
-        ? (p.sovaUlt?.active ? 'Nhấn Chuột trái bắn Đại Tiễn (3 phát xuyên tường)' : 'Giữ/Nhấn Chuột trái để bắn cung · Phím chiêu để cất')
+        ? sovaHint
         : isSkyeChanneling
           ? 'Đang hồi máu đồng minh... Thả Chuột trái để dừng'
           : p.equippedAbility.isSkyeHeal
@@ -1101,6 +1139,7 @@ export class HudUI {
       yoru: '#3b82f6',
       chamber: '#f59e0b',
       phoenix: '#f97316',
+      tejo: '#f59e0b',
       veto: '#a855f7',
       waylay: '#fde047',
     };
@@ -1132,6 +1171,10 @@ export class HudUI {
         if (p.agent?.id === 'waylay') {
           ax = p.pos.x;
           az = p.pos.z;
+        } else if (p.agent?.id === 'tejo' || p.equippedAbility.p?.aimGroundPlace) {
+          const gp = abSys._aimGroundPoint(p, p.equippedAbility.p?.range || 24);
+          ax = gp.x;
+          az = gp.z;
         } else {
           const dir = abSys._forwardDir(p);
           ax = Math.max(-115, Math.min(115, p.pos.x + dir.x * 2.0));
@@ -1177,6 +1220,7 @@ export class HudUI {
 
     for (const c of g.entities.camps) {
       if (!c.alive) continue;
+      if (g.isPositionVisibleToLocalViewer && !g.isPositionVisibleToLocalViewer(c.pos.x, c.pos.z, c.pos.y ?? 0)) continue;
       const pt = toMini(c.pos.x, c.pos.z);
       ctx.fillStyle = c.type === 'baron' ? '#a855f7' : c.type === 'drake' ? '#f59e0b' : '#eab308';
       ctx.beginPath();
@@ -1201,6 +1245,7 @@ export class HudUI {
 
     for (const m of g.entities.minions) {
       if (!m.alive) continue;
+      if (g.isPositionVisibleToLocalViewer && !g.isPositionVisibleToLocalViewer(m.pos.x, m.pos.z, m.pos.y ?? 0)) continue;
       const pt = toMini(m.pos.x, m.pos.z);
       ctx.fillStyle = m.team === 'blue' ? '#7dd3fc' : '#fda4af';
       ctx.fillRect(pt.x - 1 * sc, pt.y - 1 * sc, 2 * sc, 2 * sc);
@@ -1235,6 +1280,7 @@ export class HudUI {
     // Allied Stealth Wards
     for (const w of g.entities.wards || []) {
       if (w.team !== p.team || (w.until || 0) <= g.time) continue;
+      if (g.isPositionVisibleToLocalViewer && !g.isPositionVisibleToLocalViewer(w.x, w.z, w.mesh?.position?.y ?? 0)) continue;
       const pt = toMini(w.x, w.z);
       ctx.fillStyle = '#34d399';
       ctx.beginPath();
@@ -1247,6 +1293,7 @@ export class HudUI {
 
     for (const c of g.champions) {
       if (!c.alive || !g.isUnitVisibleToTeam(c, p.team)) continue;
+      if (!c.isLocalPlayer && g.isPositionVisibleToLocalViewer && !g.isPositionVisibleToLocalViewer(c.pos.x, c.pos.z, c.pos.y ?? 0)) continue;
       const pt = toMini(c.pos.x, c.pos.z);
       const rad = (c.isLocalPlayer ? 8.5 : 6.8) * Math.min(1.85, sc);
       const ringCol = c.isLocalPlayer ? '#facc15' : c.team === 'blue' ? '#0ac8b9' : '#e84057';
@@ -1277,6 +1324,7 @@ export class HudUI {
     // Skye X Seekers (3 creatures shown as green dots for Skye & allies while alive)
     for (const pr of g.abilities?.projectiles || []) {
       if (pr.petType !== 'skye_seeker' || pr.team !== p.team) continue;
+      if (g.isPositionVisibleToLocalViewer && !g.isPositionVisibleToLocalViewer(pr.x, pr.z, pr.y ?? 0)) continue;
       const pt = toMini(pr.x, pr.z);
       const r = 4.2 * Math.min(1.85, sc);
       ctx.fillStyle = 'rgba(34, 197, 94, 0.34)';
@@ -1387,7 +1435,8 @@ export class HudUI {
     const t = this._hitTarget;
     const p = this.game?.localPlayer;
     const hiddenByFog = t && t.isChampion && p && !this.game.isUnitVisibleToTeam(t, p.team);
-    if (!t || !t.alive || hiddenByFog || performance.now() > this._hitTargetUntil) {
+    const occluded = t && this.game?.isPositionVisibleToLocalViewer && !this.game.isPositionVisibleToLocalViewer(t.pos.x, t.pos.z, t.pos.y ?? 0);
+    if (!t || !t.alive || hiddenByFog || occluded || performance.now() > this._hitTargetUntil) {
       wrap.classList.add('hidden');
       if (!t?.alive || performance.now() > this._hitTargetUntil) this._hitTarget = null;
       return;
@@ -1418,6 +1467,7 @@ export class HudUI {
     ];
 
     for (const u of candidates) {
+      if (!u.isTurret && g.isPositionVisibleToLocalViewer && !g.isPositionVisibleToLocalViewer(u.pos.x, u.pos.z, u.pos.y ?? 0)) continue;
       const dist = Math.hypot(u.pos.x - p.pos.x, u.pos.z - p.pos.z);
       if (dist > 45) continue;
       const yOff = u.isTurret ? 11.2 : u.type === 'baron' ? 17.8 : u.type === 'drake' ? 5.2 : u.isMonster ? 4.0 : 2.55;

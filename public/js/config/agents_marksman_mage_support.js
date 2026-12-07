@@ -512,14 +512,14 @@ export const AGENTS_MARKSMAN_MAGE_SUPPORT = [
     passive: { name: 'Hệ Thống Dẫn Đường', icon: '🎯', desc: 'Kỹ năng nổ gây thêm +10% sát thương lên mục tiêu ngoài tầm bắn thường.' },
     abilities: {
       C: {
-        name: 'Drone Tàng Hình (Stealth Drone)', icon: './assets/icons/abilities/tejo/stealth_drone.png', cd: [15, 14, 13, 12, 11], mana: [50, 50, 50, 50, 50], maxRank: 5,
-        desc: 'Thả Drone quét trong 5s gây 65–145 (+50% AP) ST Phép, Áp chế 2.5s và Lộ vị trí.',
-        kind: 'seeker', params: { fpProp: 'tejo_tablet', petType: 'tejo_drone', flying: true, detectRange: 17, range: 28, speed: 15, radius: 9.0, duration: 5.0, cc: 'suppress', ccDur: 2.5, reveal: true, dmg: 65, dmgPerRank: 20, apRatio: 0.5, dmgType: 'magic', color: 0xf59e0b },
+        name: 'Điểm Dịch Chuyển (Tactical Beacon)', icon: './assets/icons/abilities/tejo/stealth_drone.png', cd: [16, 15, 14, 13, 12], mana: [50, 50, 50, 50, 50], maxRank: 5,
+        desc: 'Trang bị thiết bị định vị, nhấn Chuột trái để đặt điểm dịch chuyển (tồn tại 20s); tái kích hoạt [C] để dịch chuyển tới điểm đã đặt.',
+        kind: 'anchor_tp', params: { fpProp: 'tejo_tablet', aimGroundPlace: true, range: 24, duration: 20, tpDelay: 0.35, tpGold: true, color: 0xf59e0b },
       },
       Q: {
         name: 'Giao Hàng Đặc Biệt (Special Delivery)', icon: './assets/icons/abilities/tejo/special_delivery.png', cd: [12, 11, 10, 9, 8], mana: [50, 55, 60, 65, 70], maxRank: 5,
-        desc: 'Ném lựu đạn dính phát nổ gây 95–215 (+75% AP) ST Phép và Choáng 1.8s.',
-        kind: 'projectile_aoe', params: { fpProp: 'tejo_tablet', range: 26, radius: 5.0, speed: 34, dmg: 95, dmgPerRank: 30, apRatio: 0.75, cc: 'concuss', ccDur: 1.8, dmgType: 'magic', color: 0xfacc15 },
+        desc: 'Ném lựu đạn dính phát nổ tạo vòm năng lượng gây 95–215 (+75% AP) ST Phép diện rộng và Choáng 1.8s.',
+        kind: 'projectile_aoe', params: { fpProp: 'tejo_tablet', domeExplosion: true, range: 26, radius: 5.0, speed: 34, dmg: 95, dmgPerRank: 30, apRatio: 0.75, cc: 'concuss', ccDur: 1.8, dmgType: 'magic', color: 0xfacc15 },
       },
       E: {
         name: 'Loạt Tên Lửa Dẫn Đường (Guided Salvo)', icon: './assets/icons/abilities/tejo/guided_salvo.png', cd: [14, 13, 12, 11, 10], mana: [55, 60, 65, 70, 75], maxRank: 5,
